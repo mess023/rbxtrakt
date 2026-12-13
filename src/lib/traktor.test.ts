@@ -12,7 +12,7 @@ afterEach(() => {
 const importReport: TraktorImportReport = {
   imported: 2, existing: 1, skipped: [], fieldsFilled: 4, cuesAdded: 3, loopsAdded: 1, cuesAlreadyThere: 5,
   hotCuesAsMemory: 0, foldersCreated: 1, playlistsCreated: 2, playlistTracksAdded: 0, smartListsSkipped: [],
-  gridsNotImported: 2, tracks: [],
+  gridsNotImported: 2, autoGridCuesSkipped: 0, tracks: [],
 };
 
 const exportReport: TraktorExportReport = {
@@ -45,18 +45,19 @@ it("summarises a write into the Traktor collection with its playlists and memory
       + "Updated 5 and added 2 playlists. Hot cues beyond H that became memory cues: 3");
 });
 
-it("reports moved hot cues and unimported grids after an import even when nothing was skipped", async () => {
+it("reports moved hot cues, unimported grids and AutoGrid cues after an import even when nothing was skipped", async () => {
   const tell = vi.fn((_text: string, _title?: string) => Promise.resolve());
   __setBackend({
     onImportProgress: () => () => {},
-    importTraktor: () => Promise.resolve({ ...importReport, hotCuesAsMemory: 1 }),
+    importTraktor: () => Promise.resolve({ ...importReport, hotCuesAsMemory: 1, autoGridCuesSkipped: 4 }),
     tell,
   } as unknown as Backend);
 
   await importTraktorCollection(t, () => {}, () => Promise.resolve());
 
   expect(tell).toHaveBeenCalledWith(
-    "Hot cues moved to memory cues because their slot was taken: 1\nTraktor beat grids not imported (analysis sets the grid): 2",
+    "Hot cues moved to memory cues because their slot was taken: 1\nTraktor beat grids not imported (analysis sets the grid): 2"
+      + "\nTraktor's automatic AutoGrid cues skipped: 4",
     "Import Traktor collection",
   );
 });

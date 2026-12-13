@@ -2000,6 +2000,8 @@ export interface TraktorImportReport {
   playlistTracksAdded: number;
   smartListsSkipped: string[];
   gridsNotImported: number;
+  /** Traktor's automatic AutoGrid cues, left out because analysis sets the grid. */
+  autoGridCuesSkipped: number;
   tracks: { id: string; title: string }[];
 }
 

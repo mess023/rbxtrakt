@@ -3598,7 +3598,7 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       return wait({
         imported: 2, existing: 1, skipped: [], fieldsFilled: 4, cuesAdded: 3, loopsAdded: 1, cuesAlreadyThere: 0,
         hotCuesAsMemory: 0, foldersCreated: 1, playlistsCreated: 2, playlistTracksAdded: 3, smartListsSkipped: [],
-        gridsNotImported: 2, tracks: [],
+        gridsNotImported: 2, autoGridCuesSkipped: 2, tracks: [],
       });
     },
     exportTraktorNml: () => wait(null),

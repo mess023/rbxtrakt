@@ -96,7 +96,8 @@ async function withProgress(
  * File › Import Traktor collection: picks a `collection.nml` and imports only
  * what the library lacks. What landed goes to `landed` (playlist tree,
  * Auto Analysis); anything skipped or changed on the way in (smart
- * playlists, hot cues that became memory cues, beat grids left to analysis)
+ * playlists, hot cues that became memory cues, beat grids left to analysis,
+ * Traktor's AutoGrid cues)
  * is listed in a dialog afterwards.
  */
 export async function importTraktorCollection(
@@ -120,6 +121,9 @@ export async function importTraktorCollection(
         : []),
       ...(imported.gridsNotImported > 0
         ? [t("Traktor beat grids not imported (analysis sets the grid): {count}", { count: imported.gridsNotImported })]
+        : []),
+      ...(imported.autoGridCuesSkipped > 0
+        ? [t("Traktor's automatic AutoGrid cues skipped: {count}", { count: imported.autoGridCuesSkipped })]
         : []),
     ];
     if (imported.skipped.length > 0 || extra.length > 0) {
