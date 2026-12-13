@@ -95,7 +95,7 @@ How the merge treats Traktor's data:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Traktor colour number | 7 | 1 | 2 | 3 | 4 | 5 | 5 | 6 |
 
-Aqua and Blue share Traktor's 5, which imports as Aqua. Which colour each
+Aqua and Blue share Traktor's 5, which imports as Blue. Which colour each
 Traktor number shows is not confirmed yet; see [Open questions](#open-questions).
 
 ## Import: only fill in what is missing
