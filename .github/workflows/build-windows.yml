@@ -62,7 +62,7 @@ jobs:
 
       # No -D warnings: pedantic warnings elsewhere in these crates, or ones a
       # newer toolchain adds, must not block the installer. The step fails on
-      # any diagnostic in a file the Last played work added, and on any
+      # any diagnostic in a file the Last played work touched, and on any
       # non-zero exit: a compile error or deny-level lint anywhere stops Clippy
       # from linting the crates that depend on it.
       - name: Clippy Last played crates
@@ -74,17 +74,10 @@ jobs:
           cargo clippy --locked -p rbl-index -p rbl-db -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
-          # Gate only the files this work added. The other files it touched are
-          # large and older, and Clippy pedantic never ran on them in this fork,
-          # so their diagnostics are shown as a warning, not fatal.
-          added='(^|[ /\\])(crates[/\\]rbl-index[/\\]tests[/\\]last_played|src-tauri[/\\]src[/\\]last_played)\.rs:[0-9]+:[0-9]+: (warning|error)'
-          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\]src[/\\](lib|view|folder)|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](commands|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
-          if grep -E "$touched" "$log"; then
-            echo "::warning::Clippy reports the diagnostics above in older files the Last played work touched; check whether it added any."
-          fi
+          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](lib|view|folder)|tests[/\\]last_played)|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](commands|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
           failed=0
-          if grep -E "$added" "$log"; then
-            echo "::error::Clippy reports the diagnostics above in the files the Last played work added."
+          if grep -E "$touched" "$log"; then
+            echo "::error::Clippy reports the diagnostics above in files the Last played work touched."
             failed=1
           fi
           if [ "$status" -ne 0 ]; then
