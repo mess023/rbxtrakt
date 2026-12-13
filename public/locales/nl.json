@@ -1994,7 +1994,6 @@
   "The Traktor collection could not be read.": "De Traktor-verzameling kon niet worden gelezen.",
   "The Traktor collection could not be written.": "De Traktor-verzameling kon niet worden geschreven.",
   "Updated {updated} and added {added} playlists.": "{updated} afspeellijsten bijgewerkt en {added} toegevoegd.",
-  "Hot cues beyond H that became memory cues: {count}": "Hot cues voorbij H die memory cues werden: {count}",
   "That is Traktor's own collection. To update it, use Write into Traktor collection… instead: it backs the file up first and keeps what Traktor holds.": "Dat is de eigen verzameling van Traktor. Gebruik in plaats daarvan In Traktor-verzameling schrijven… om die bij te werken: dat maakt eerst een back-up van het bestand en behoudt wat Traktor erin heeft staan.",
   "Traktor's automatic AutoGrid cues skipped: {count}": "Automatische AutoGrid-cues van Traktor overgeslagen: {count}",
   "The Traktor collection is incomplete or damaged; nothing was written.": "De Traktor-verzameling is onvolledig of beschadigd; er is niets geschreven.",

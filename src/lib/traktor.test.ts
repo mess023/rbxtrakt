@@ -47,7 +47,9 @@ it("summarises a write into the Traktor collection with its playlists and memory
     .toBe("Updated 100 and added 20 tracks in the Traktor collection. Backup: B.nml");
   expect(writeTraktorSummary(t, { ...written, playlistsUpdated: 5, playlistsAdded: 2, hotCuesAsMemory: 3 }))
     .toBe("Updated 100 and added 20 tracks in the Traktor collection. Backup: B.nml "
-      + "Updated 5 and added 2 playlists. Hot cues beyond H that became memory cues: 3");
+      + "Updated 5 and added 2 playlists. 3 hot cues beyond H became memory cues.");
+  expect(writeTraktorSummary(t, { ...written, hotCuesAsMemory: 1 }))
+    .toBe("Updated 100 and added 20 tracks in the Traktor collection. Backup: B.nml 1 hot cue beyond H became a memory cue.");
 });
 
 it("reports moved hot cues, unimported grids and AutoGrid cues after an import even when nothing was skipped", async () => {

@@ -59,7 +59,11 @@ export function writeTraktorSummary(t: Translate, r: TraktorExportReport): strin
     r.playlistsUpdated + r.playlistsAdded > 0
       ? t("Updated {updated} and added {added} playlists.", { updated: r.playlistsUpdated, added: r.playlistsAdded })
       : "",
-    r.hotCuesAsMemory > 0 ? t("Hot cues beyond H that became memory cues: {count}", { count: r.hotCuesAsMemory }) : "",
+    r.hotCuesAsMemory > 0
+      ? t(r.hotCuesAsMemory === 1 ? "{count} hot cue beyond H became a memory cue." : "{count} hot cues beyond H became memory cues.", {
+        count: r.hotCuesAsMemory,
+      })
+      : "",
   ].filter((part) => part !== "").join(" ");
 }
 
