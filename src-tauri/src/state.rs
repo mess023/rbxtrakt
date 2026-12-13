@@ -266,6 +266,8 @@ struct OpenView {
 
 pub(crate) struct XmlExportSnapshot {
     pub(crate) library: Arc<Library>,
+    /// Where the library's analysis files are, for a Traktor export's grids.
+    pub(crate) share_root: std::path::PathBuf,
     master_db: std::path::PathBuf,
     file: Option<rbl_core::durable::FileIdentity>,
 }
@@ -465,6 +467,7 @@ impl AppState {
         })?;
         Ok(XmlExportSnapshot {
             library,
+            share_root: location.share_root.clone(),
             master_db: location.master_db.clone(),
             file: inner.library_file,
         })

@@ -620,6 +620,55 @@ pub struct XmlImportReportDto {
     pub same_named: Vec<String>,
 }
 
+/// A Traktor `collection.nml` found in its usual place.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TraktorCollectionDto {
+    pub path: String,
+    /// The version folder it sits in, such as `4.2.0`.
+    pub version: String,
+}
+
+/// What an export for Traktor wrote. The added and updated counts are 0 for
+/// a separate file.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TraktorExportReportDto {
+    pub tracks: u32,
+    pub with_grid: u32,
+    /// Hot cues beyond Traktor's eight, written as memory cues.
+    pub hot_cues_as_memory: u32,
+    pub playlists: u32,
+    pub skipped: Vec<String>,
+    pub tracks_added: u32,
+    pub tracks_updated: u32,
+    pub playlists_added: u32,
+    pub playlists_updated: u32,
+    /// Where the Traktor collection was backed up before it was written into.
+    pub backup: Option<String>,
+}
+
+/// What a Traktor collection import added, and what it left alone.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TraktorImportReportDto {
+    pub imported: u32,
+    pub existing: u32,
+    pub skipped: Vec<String>,
+    pub fields_filled: u32,
+    pub cues_added: u32,
+    pub loops_added: u32,
+    pub cues_already_there: u32,
+    pub hot_cues_as_memory: u32,
+    pub folders_created: u32,
+    pub playlists_created: u32,
+    pub playlist_tracks_added: u32,
+    pub smart_lists_skipped: Vec<String>,
+    pub grids_not_imported: u32,
+    /// The tracks that landed, so they can be queued for analysis.
+    pub tracks: Vec<ImportedTrackDto>,
+}
+
 /// An iTunes / Music library read for the Sync Manager's iTunes column: where
 /// its XML is, and its playlist tree to tick from. Nothing is imported yet.
 #[derive(Debug, Clone, Serialize)]

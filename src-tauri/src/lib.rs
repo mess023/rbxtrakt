@@ -50,6 +50,7 @@ mod preferences;
 mod browse_settings;
 mod protocol;
 mod relocate;
+mod traktor;
 mod missing_files;
 mod missing_files_request;
 mod sync_window;
@@ -761,6 +762,10 @@ pub fn run() {
             commands::itunes_library_at,
             commands::import_itunes_selected,
             commands::export_xml,
+            traktor::import_traktor,
+            traktor::export_traktor_nml,
+            traktor::traktor_default_collection,
+            traktor::write_traktor_collection,
             commands::list_backups,
             commands::backup_directory,
             commands::open_backup_directory,

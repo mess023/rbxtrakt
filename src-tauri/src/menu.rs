@@ -295,6 +295,23 @@ fn build_with_labels<R: Runtime>(
         label(labels, "Export Collection in xml format…"),
     )
     .build(app)?;
+    // Traktor Pro: its collection.nml in, the collection out as a separate
+    // file, or merged into Traktor's own collection after a backup.
+    let import_traktor = MenuItemBuilder::with_id(
+        "import-traktor",
+        label(labels, "Import Traktor collection (nml)…"),
+    )
+    .build(app)?;
+    let export_traktor = MenuItemBuilder::with_id(
+        "export-traktor",
+        label(labels, "Export Collection for Traktor (nml)…"),
+    )
+    .build(app)?;
+    let write_traktor = MenuItemBuilder::with_id(
+        "write-traktor",
+        label(labels, "Write into Traktor collection…"),
+    )
+    .build(app)?;
     // rekordbox calls its own "Update Manager"; the item is worded the way
     // every other Mac app words it, since that is where people look for it.
     let updates =
@@ -338,11 +355,14 @@ fn build_with_labels<R: Runtime>(
         .item(&import_folder)
         .item(&import_xml)
         .item(&import_itunes)
+        .item(&import_traktor)
         .separator()
         .item(&missing)
         .item(&duplicates)
         .separator()
         .item(&export_xml)
+        .item(&export_traktor)
+        .item(&write_traktor)
         .separator()
         .item(&PredefinedMenuItem::close_window(
             app,
