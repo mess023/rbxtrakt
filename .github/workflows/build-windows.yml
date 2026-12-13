@@ -92,8 +92,9 @@ jobs:
       # Cargo's lib-test executable does not get Tauri's app manifest. It
       # imports TaskDialogIndirect, which only Common Controls v6 has, so
       # without an activation manifest it dies at start with 0xc0000139
-      # before any test runs. Cargo reuses the executable in the test steps
-      # below for as long as they select it the same way (-p rbxport --lib).
+      # before any test runs. The test steps below run this executable
+      # directly: cargo test -p rbxport links it again on every call, because
+      # the Tauri build script always reruns, and that drops the manifest.
       - name: Embed the Common Controls manifest in the Tauri test binary
         if: ${{ !cancelled() }}
         shell: bash
@@ -114,6 +115,7 @@ jobs:
             exit 1
           fi
           MSYS_NO_PATHCONV=1 "$mt" -nologo -manifest 'src-tauri\windows\test-common-controls-v6.manifest' "-outputresource:$(cygpath -w "$exe");#1"
+          echo "RBXPORT_LIB_TEST=$(cygpath -m "$exe")" >> "$GITHUB_ENV"
 
       # Only the Traktor NML tests gate the installer: the rest of these
       # crates' suites has never run on Windows in this fork. One cargo test
@@ -135,13 +137,23 @@ jobs:
             fi
             return "$status"
           }
+          # The rbxport lib tests, from the executable that has the manifest.
+          lib() {
+            (cd src-tauri && "$RBXPORT_LIB_TEST" "$@") 2>&1 | tee "$out"
+            local status=${PIPESTATUS[0]}
+            if grep -q '^running 0 tests' "$out"; then
+              echo "::error::No test matched: rbxport lib $*"
+              return 1
+            fi
+            return "$status"
+          }
           check -p rbl-core --lib -- nml:: || failed=1
           check -p rbl-core --lib -- mpeg:: || failed=1
           check -p rbl-core --lib -- file_system::tests::the_volume_serial || failed=1
           check -p rbl-db --lib -- nml || failed=1
           check -p rbl-db --lib -- process_name_tests::traktor_process_names_are_recognised || failed=1
           check -p rbl-index --lib -- nml_export:: || failed=1
-          check -p rbxport --lib -- traktor:: || failed=1
+          lib traktor:: || failed=1
           for file in crates/rbl-db/tests/nml_*.rs crates/rbl-index/tests/nml_*.rs; do
             [ -e "$file" ] || continue
             crate=$(basename "$(dirname "$(dirname "$file")")")
@@ -203,12 +215,22 @@ jobs:
             fi
             return "$status"
           }
+          # The rbxport lib tests, from the executable that has the manifest.
+          lib() {
+            (cd src-tauri && "$RBXPORT_LIB_TEST" "$@") 2>&1 | tee "$out"
+            local status=${PIPESTATUS[0]}
+            if grep -q '^running 0 tests' "$out"; then
+              echo "::error::No test matched: rbxport lib $*"
+              return 1
+            fi
+            return "$status"
+          }
           check -p rbl-index --test last_played || failed=1
           # The tests that call record_play, which now goes through record_play_row.
           check -p rbl-db --test writes -- a_play_goes_on_todays_session a_recorded_play_names_the_history_row each_link_session_gets_its_own_history || failed=1
-          check -p rbxport --lib -- last_played:: || failed=1
+          lib last_played:: || failed=1
           # The history edit path, which now also refreshes Last played.
-          check -p rbxport --lib -- state::edit_refresh_tests::small_edits_refresh_and_persist --exact || failed=1
+          lib state::edit_refresh_tests::small_edits_refresh_and_persist --exact || failed=1
           exit "$failed"
 
       - name: Build the installer
