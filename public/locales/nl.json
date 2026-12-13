@@ -1987,5 +1987,10 @@
   "That is not a Traktor collection.": "Dat is geen Traktor-verzameling.",
   "Quit Traktor before writing into its collection.": "Sluit Traktor af voordat u in de verzameling schrijft.",
   "The Traktor collection could not be backed up; nothing was written.": "Er kon geen back-up van de Traktor-verzameling worden gemaakt; er is niets geschreven.",
-  "The Traktor collection changed while exporting. Nothing was written; try again.": "De Traktor-verzameling is tijdens het exporteren gewijzigd. Er is niets geschreven; probeer het opnieuw."
+  "The Traktor collection changed while exporting. Nothing was written; try again.": "De Traktor-verzameling is tijdens het exporteren gewijzigd. Er is niets geschreven; probeer het opnieuw.",
+  "Import Traktor collection (nml)…": "Traktor-verzameling importeren (nml)…",
+  "Export Collection for Traktor (nml)…": "Verzameling exporteren voor Traktor (nml)…",
+  "Write into Traktor collection…": "In Traktor-verzameling schrijven…",
+  "The Traktor collection could not be read.": "De Traktor-verzameling kon niet worden gelezen.",
+  "The Traktor collection could not be written.": "De Traktor-verzameling kon niet worden geschreven."
 }

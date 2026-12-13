@@ -1993,5 +1993,10 @@
   "That is not a Traktor collection.": "That is not a Traktor collection.",
   "Quit Traktor before writing into its collection.": "Quit Traktor before writing into its collection.",
   "The Traktor collection could not be backed up; nothing was written.": "The Traktor collection could not be backed up; nothing was written.",
-  "The Traktor collection changed while exporting. Nothing was written; try again.": "The Traktor collection changed while exporting. Nothing was written; try again."
+  "The Traktor collection changed while exporting. Nothing was written; try again.": "The Traktor collection changed while exporting. Nothing was written; try again.",
+  "Import Traktor collection (nml)…": "Import Traktor collection (nml)…",
+  "Export Collection for Traktor (nml)…": "Export Collection for Traktor (nml)…",
+  "Write into Traktor collection…": "Write into Traktor collection…",
+  "The Traktor collection could not be read.": "The Traktor collection could not be read.",
+  "The Traktor collection could not be written.": "The Traktor collection could not be written."
 }
