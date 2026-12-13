@@ -463,7 +463,7 @@ fn millis(secs: f64) -> u32 {
 
 /// A live folder or playlist under `parent` with this name and kind that this
 /// run has not used yet: the first in tree order.
-fn existing_node(
+pub(crate) fn existing_node(
     library: &Library,
     parent: &str,
     name: &str,

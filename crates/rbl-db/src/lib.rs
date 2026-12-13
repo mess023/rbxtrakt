@@ -26,6 +26,7 @@ pub mod tag_fields;
 pub mod locate;
 pub mod my_tag_comment;
 pub mod new_library;
+pub mod nml;
 pub mod nml_source;
 pub mod path_map;
 pub mod write;
