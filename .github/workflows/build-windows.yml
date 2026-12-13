@@ -47,6 +47,8 @@ jobs:
         run: |
           pnpm exec eslint src/app/App.tsx src/lib/session.ts src/lib/session.test.ts src/lib/traktor.ts src/lib/traktor.test.ts src/lib/menu.ts src/lib/menu.test.ts src/lib/nativeMenu.ts src/lib/nativeMenu.test.ts src/lib/exportProgress.ts src/ipc/client.ts src/ipc/types.ts src/ipc/backend-mock.ts --max-warnings 0
           pnpm exec vitest run src/lib/session.test.ts src/lib/splitter src/lib/traktor.test.ts src/lib/menu.test.ts src/lib/nativeMenu.test.ts src/ipc/xml-import.test.ts src/i18n/index.test.ts
+          pnpm exec eslint src/lib/columns.ts src/lib/columns.test.ts src/store/useColumns.ts src/views/browser/ColumnMenu.tsx src/views/browser/TrackTable.tsx src/views/subbrowser/SubBrowser.tsx src/views/palette/PlaylistPalette.tsx --max-warnings 0
+          pnpm exec vitest run src/lib/columns.test.ts src/canvas/waveform.test.ts src/views/player/cueLane.test.ts src/views/browser/TrackTable.colorColumn.test.ts src/views/browser/TrackTable.loaded.test.tsx src/views/subbrowser src/views/palette
 
       # Type-checks with tsc and writes dist/, which tauri::generate_context!
       # reads when the Rust crate compiles below.

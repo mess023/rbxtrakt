@@ -359,6 +359,7 @@ export const SubBrowser = memo(function SubBrowser({
         onColumnToggle={cols.toggle}
         onColumnAutoSize={cols.autoSize}
         onColumnAutoSizeAll={cols.autoSizeEvery}
+        onColumnSqueeze={cols.squeeze}
         libraryGeneration={libraryGeneration}
         {...list}
         onDropTracks={selected?.kind === "playlist" ? list.onDropTracks : undefined}

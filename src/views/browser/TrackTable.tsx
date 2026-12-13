@@ -903,6 +903,8 @@ export interface TrackTableProps {
   onColumnToggle: (key: ColumnKey) => void;
   onColumnAutoSize: (key: ColumnKey) => void;
   onColumnAutoSizeAll: () => void;
+  /** Fits the columns into the list's visible width; the menu offers it only when given. */
+  onColumnSqueeze?: (available: number) => void;
   /**
    * The row the player should show, as the selection moves, and where in
    * this list it was opened from, so the deck can go on to the row after it.
@@ -1167,7 +1169,7 @@ const SUMMARY_SORT_CHOICES = [
 export const TrackTable = memo(function TrackTable({
   loadedTracks = [], deckTrackIds = NO_DECKS, onShowCollection, onOpenPlaylist, spec, onSortChange, summarySort = false, onSelectionChange, onTotalsChange, title, query, onQueryChange, searchRef, searchField = "all", onSearchFieldChange,
   columns: layoutColumns, onColumnMove, onColumnResize, onColumnToggle, onColumnAutoSize,
-  onColumnAutoSizeAll, onFocusedRow, onDragTracks, dragging = false, onDropTracks, onDropFiles, onDragError, onRate, onComment, onReorder, onRenumber, subBrowser = false, onEditField, onEditColor, onRenameColors, onEditBlocked, seed, onFirstRows,
+  onColumnAutoSizeAll, onColumnSqueeze, onFocusedRow, onDragTracks, dragging = false, onDropTracks, onDropFiles, onDragError, onRate, onComment, onReorder, onRenumber, subBrowser = false, onEditField, onEditColor, onRenameColors, onEditBlocked, seed, onFirstRows,
   libraryGeneration, pendingEdits, pendingRows = 0, onSelectedTracks, onAnalyse,
   onShowInformation, onShowInFinder, onRemoveFromPlaylist, onRemoveFromHistory, onResetPlayCount,
   onRemoveFromCollection, onAutoRelocate, onRelocate, onConvertMemoryCues, readOnly = false,
@@ -2872,6 +2874,7 @@ export const TrackTable = memo(function TrackTable({
           onToggle={onColumnToggle}
           onAutoSize={onColumnAutoSize}
           onAutoSizeAll={onColumnAutoSizeAll}
+          onSqueezeAll={onColumnSqueeze ? () => onColumnSqueeze(scrollRef.current?.clientWidth ?? 0) : undefined}
           renumber={onRenumber && spec.sort !== "trackNo" ? { disabled: query !== "", onRenumber: renumber } : undefined}
           artworkMode={artworkMode}
           onClose={() => setMenu(null)}

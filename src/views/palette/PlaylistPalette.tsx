@@ -92,6 +92,7 @@ function SlotList({ node, libraryGeneration, list }: Pick<SlotProps, "libraryGen
       onColumnToggle={cols.toggle}
       onColumnAutoSize={cols.autoSize}
       onColumnAutoSizeAll={cols.autoSizeEvery}
+      onColumnSqueeze={cols.squeeze}
       libraryGeneration={libraryGeneration}
       {...list}
       onDropTracks={node.kind === "playlist" ? list.onDropTracks : undefined}

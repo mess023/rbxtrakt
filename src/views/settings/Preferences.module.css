@@ -52,7 +52,7 @@
   border-radius: 8px;
   background: var(--c-error);
   color: var(--c-on-error);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 55%);
+  box-shadow: 0 16px 48px rgb(5 8 24 / 55%);
 }
 .warningDialog:focus { outline: none; }
 .warningDialog h3 { margin: 0 0 12px; font-size: var(--f-size-pref-title); }

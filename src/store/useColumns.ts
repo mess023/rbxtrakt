@@ -18,6 +18,7 @@ import {
   resizeColumn,
   resolve,
   sanitise,
+  squeezeColumns,
   toggleColumn,
   type ColumnKey,
   type ColumnSpec,
@@ -109,6 +110,8 @@ export interface Columns {
   resize: (key: ColumnKey, width: number) => void;
   autoSize: (key: ColumnKey) => void;
   autoSizeEvery: () => void;
+  /** Fits every resizable column into `available` pixels, in proportion. */
+  squeeze: (available: number) => void;
   reset: () => void;
 }
 
@@ -151,6 +154,10 @@ export function useColumns(context: ColumnContext, mode: ArtworkMode = "partial"
   );
   const autoSize = useCallback((key: ColumnKey) => setLayout((l) => autoSizeColumn(l, key)), [setLayout]);
   const autoSizeEvery = useCallback(() => setLayout(autoSizeAll), [setLayout]);
+  const squeeze = useCallback(
+    (available: number) => setLayout((l) => squeezeColumns(l, resolve(l, mode), available)),
+    [setLayout, mode],
+  );
   const reset = useCallback(() => setLayout(defaultFor(context, mode)()), [setLayout, context, mode]);
 
   // Memoised as a whole, not just its callbacks. A fresh object on every
@@ -158,7 +165,7 @@ export function useColumns(context: ColumnContext, mode: ArtworkMode = "partial"
   // rather than its parts, and one such effect calling back into the app was
   // re-rendering the whole window several hundred times a second.
   return useMemo(
-    () => ({ layout, columns, toggle, move, resize, autoSize, autoSizeEvery, reset }),
-    [layout, columns, toggle, move, resize, autoSize, autoSizeEvery, reset],
+    () => ({ layout, columns, toggle, move, resize, autoSize, autoSizeEvery, squeeze, reset }),
+    [layout, columns, toggle, move, resize, autoSize, autoSizeEvery, squeeze, reset],
   );
 }

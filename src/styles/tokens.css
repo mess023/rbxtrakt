@@ -1,23 +1,27 @@
 /* Shipped CSS token values. Their measured design source is maintained privately. */
+/* rbxtrakt theme: every neutral grey and black below is re-tinted to a deep dark blue
+   (hue 228, more saturation on the dark end, less on light text greys). The comments
+   still describe the measured rekordbox originals the values were derived from.
+   Kept black: --c-cue-hot-text, the letter on a hot cue badge, which theme.ts mirrors. */
 :root {
-  --c-titlebar: #363738; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.33 PM: the window's title bar behind 'rekordbox', (54,55,56) at y 78..131 under the 1pt window-edge highlight; the old #262828 was sampled under a modal's dimming */
-  --c-black: #000000; /* player bg, splitters, status bar */
-  --c-top: #0F0F0F; /* top bar, odd rows */
-  --c-panel: #1E1E1E; /* tree, rails, column header, even rows */
-  --c-button: #2B2B2B; /* player buttons */
-  --c-raised: #323232; /* bottom bar, column dividers, inactive tab */
+  --c-titlebar: #232F61; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.33 PM: the window's title bar behind 'rekordbox', (54,55,56) at y 78..131 under the 1pt window-edge highlight; the old #262828 was sampled under a modal's dimming */
+  --c-black: #080C1C; /* player bg, splitters, status bar */
+  --c-top: #0B1025; /* top bar, odd rows */
+  --c-panel: #121A3D; /* tree, rails, column header, even rows */
+  --c-button: #1A2550; /* player buttons */
+  --c-raised: #1F2B5A; /* bottom bar, column dividers, inactive tab */
   --c-select: #314B67; /* measured, modal over both captures (100% / 86% purity) */
   --c-accent: #1373EB; /* active tab, sort arrow, MASTER border, Q */
-  --c-field: #000000; /* measured: search field interior is black; the old #4B4B4B was its magnifier glyph */
-  --c-field-placeholder: #4B4B4B; /* measured: search placeholder text and magnifier glyph */
+  --c-field: #080C1C; /* measured: search field interior is black; the old #4B4B4B was its magnifier glyph */
+  --c-field-placeholder: #34427A; /* measured: search placeholder text and magnifier glyph */
   --c-text: #E6E6E6;
-  --c-text-dim: #9A9A9A;
+  --c-text-dim: #9DA3B8;
   --c-played: #69B900; /* rekordbox 7.2.19 static: a played track's text in the track list, theme colour 0x30000e1 in the dark theme and the selected-row constant alike (ListViewer::findTextColour @0x1003efb70; the theme table from __GLOBAL__sub_I_ColorTheme.cpp, issue #540) */
-  --c-icon-off: #A0A0A0; /* skins/*_off.svg fill rgb(160,160,160) */
+  --c-icon-off: #A5AABE; /* skins/*_off.svg fill rgb(160,160,160) */
   --c-icon-on: #F0F0F0; /* skins/*_on.svg fill rgb(240,240,240) */
   --c-missing: #FF9600; /* measured: the orange [!] rekordbox 7.2.14 draws in the Attribute column for a track whose file is missing (Winrig chris-win11 2026-10-08, issue #201) */
-  --c-missing-manager: #191919; /* measured: rekordbox 7.2.14's Missing File Manager window and every other row of its list, (25,25,25), the rows between them black (Winrig chris-win11 2026-10-08, issue #201) */
-  --c-missing-manager-heading: #969696; /* measured: the Missing File Manager's column headings, (150,150,150) on #191919, rekordbox 7.2.14 on chris-win11 (Winrig 2026-10-17, issue #541); `MissingFileTableLookAndFeel` */
+  --c-missing-manager: #0F1735; /* measured: rekordbox 7.2.14's Missing File Manager window and every other row of its list, (25,25,25), the rows between them black (Winrig chris-win11 2026-10-08, issue #201) */
+  --c-missing-manager-heading: #999EB5; /* measured: the Missing File Manager's column headings, (150,150,150) on #191919, rekordbox 7.2.14 on chris-win11 (Winrig 2026-10-17, issue #541); `MissingFileTableLookAndFeel` */
   --c-wave-low: #0055E1; /* rekordbox's 3Band waveform, the low band standing alone; sampled from rekordbox in mixxxdj/mixxx#12326 and the same value our own capture measured */
   --c-wave-mid: #FFA600; /* rekordbox's 3Band waveform, the mid band standing alone (mixxxdj/mixxx#12326); our overview capture measured #FF8C00 where the mid stood mostly alone */
   --c-wave-high: #FFFFFF; /* rekordbox's 3Band waveform, the high band standing alone (mixxxdj/mixxx#12326) */
@@ -25,11 +29,11 @@
   --c-wave-low-high: #D2DCFA; /* rekordbox's 3Band waveform where the low and high bands overlap without the mid (mixxxdj/mixxx#12326) */
   --c-wave-mid-high: #FFF0D7; /* rekordbox's 3Band waveform where the mid and high bands overlap without the low (mixxxdj/mixxx#12326) */
   --c-wave-all: #F5EBD7; /* rekordbox's 3Band waveform where all three bands overlap, the cream core (mixxxdj/mixxx#12326); our capture measured #F5EAD6 */
-  --c-scrub: #6B6B6B; /* docs/screenshots at 2x: the unplayed position bar, y 310..315 outline only */
-  --c-scrub-played: #C8C8C8; /* docs/screenshots at 2x: the position bar left of the playhead is solid */
+  --c-scrub: #56649C; /* docs/screenshots at 2x: the unplayed position bar, y 310..315 outline only */
+  --c-scrub-played: #D6D8E1; /* docs/screenshots at 2x: the position bar left of the playhead is solid */
   --c-cue-hot: #3CEB50; /* rekordbox 7 static getPadColor(21) desktop palette */
   --c-cue-hot-text: #000000; /* docs/screenshots at 2x: the letter inside that badge, cap height 14px */
-  --c-meter-track: #323232; /* capture of rekordbox's top bar: the unlit part of both meters */
+  --c-meter-track: #1F2B5A; /* capture of rekordbox's top bar: the unlit part of both meters */
   --c-error: #E23B2E; /* UNMEASURED — failures in the status bar; the same red the meter's clip band uses, so the app has one alarm colour */
   --c-device-copy-short: #C00000; /* rekordbox 7.2.19 static: importFromDeviceCopySettingWindow colours its free space 0xFFC00000 when the files do not fit (@0x1001d7558) */
   --c-on-error: #FFFFFF; /* UNMEASURED — text on a filled alarm band, where the red is the background rather than the ink */
@@ -38,11 +42,11 @@
   --c-meter-yellow: #E8C020; /* UNMEASURED — the same convention: yellow from -6 dB to -3 */
   --c-meter-red: #E23B2E; /* UNMEASURED — the same convention: red in the last 3 dB before clipping */
   --c-meter-fill: #3D72E9; /* capture of rekordbox's top bar: the knob's arc and the CPU meter's lit part */
-  --c-menu: #1A1A1A; /* the layout menu's panel in a capture of rekordbox 7.2.11 */
-  --c-menu-border: #8C8C8C; /* the light hairline around that panel */
-  --c-eject: #CDCDCD; /* sampled from a capture of the sleeve hovered: the eject glyph is a flat (205,205,205) */
-  --c-eject-scrim: #000000; /* INFERRED — the sampled sleeve is uniform there, so the darkening cannot be separated from the artwork; without it the glyph is unreadable over bright art */
-  --c-zoom-scrim: rgb(0 0 0 / 80%); /* INFERRED — the zoom cluster sits over the detail waveform, so it needs a ground the waveform still reads through; 55% left the rings competing with a bright transient behind them */
+  --c-menu: #101837; /* the layout menu's panel in a capture of rekordbox 7.2.11 */
+  --c-menu-border: #8A91AE; /* the light hairline around that panel */
+  --c-eject: #DCDEE6; /* sampled from a capture of the sleeve hovered: the eject glyph is a flat (205,205,205) */
+  --c-eject-scrim: #080C1C; /* INFERRED — the sampled sleeve is uniform there, so the darkening cannot be separated from the artwork; without it the glyph is unreadable over bright art */
+  --c-zoom-scrim: rgb(5 8 24 / 80%); /* INFERRED — the zoom cluster sits over the detail waveform, so it needs a ground the waveform still reads through; 55% left the rings competing with a bright transient behind them */
   --c-playhead-armed: #FF0000; /* rekordbox 7.2.19 static: the paused head's red is juce::Colour(0xff, 0x00, 0x00) on the overview (WidgetLoudView::drawTextures @0x100fd1700) and the detail (WidgetWaveView::drawCurrentCursorGL @0x10211f1a8); #393's capture of 7.2.14 sampled the detail's as flat (255,0,0). Was #EA3323, the cue head's red, unmeasured (#570) */
   --c-playhead: #E0E0E0; /* #393, the same rig (rekordbox-07-deck-playing-1x.png): the playing detail playhead, two device columns of flat (224,224,224) */
   --c-cue-head: #EA3323; /* docs/screenshots at 2x: the 3x6px head at a cue, left of the hot cue badge sharing its position */
@@ -61,51 +65,51 @@
   --c-play-ring: #36642A; /* sampled from the PLAY circle's stroke in a 2x capture of rekordbox 7.2.11, deck stopped */
   --c-play-ring-on: #60D330; /* sampled from a capture of the PLAY button with the deck running: the ring lights from the resting green */
   --c-play-glyph-on: #FFFFFF; /* sampled from the same capture: the triangle is a flat 255,255,255 while the deck runs, against #A0A0A0 at rest */
-  --c-beat: #4C4C4C; /* measured from docs/screenshots; the detail band runs y 358..650: a beat marker's line */
+  --c-beat: #35437B; /* measured from docs/screenshots; the detail band runs y 358..650: a beat marker's line */
   --c-pad-active: #3571E3; /* measured from the pad row in a 2x capture of rekordbox 7.2.11: the AU and Q buttons when on */
   --c-pad-set: #3CEB50; /* measured from the pad row in a 2x capture of rekordbox 7.2.11: the square inside a hot-cue pad that holds a cue */
-  --c-pad-well: #0F0F0F; /* measured from the pad row in a 2x capture of rekordbox 7.2.11: a hot-cue pad's own background */
-  --c-pad-label: #646464; /* measured from the pad row in a 2x capture of rekordbox 7.2.11: the text on an inactive button, e.g. MA */
+  --c-pad-well: #0B1025; /* measured from the pad row in a 2x capture of rekordbox 7.2.11: a hot-cue pad's own background */
+  --c-pad-label: #4E5C95; /* measured from the pad row in a 2x capture of rekordbox 7.2.11: the text on an inactive button, e.g. MA */
   --c-tab-active: #457FE5; /* measured from docs/screenshots (rekordbox 7.2.11, 2x): the selected MEMORY/HOT CUE/INFO tab — a lighter blue than the pad buttons' #3571E3 */
-  --c-outline: #646464; /* measured from docs/screenshots (rekordbox 7.2.11, 2x): the border on an unselected panel tab */
-  --c-beat-head: #7C7C7C; /* measured from docs/screenshots; the detail band runs y 358..650: a beat marker's triangle heads, lighter than its line */
+  --c-outline: #4E5C95; /* measured from docs/screenshots (rekordbox 7.2.11, 2x): the border on an unselected panel tab */
+  --c-beat-head: #707BA6; /* measured from docs/screenshots; the detail band runs y 358..650: a beat marker's triangle heads, lighter than its line */
   --c-downbeat-head: #EA3323; /* measured from docs/screenshots; the detail band runs y 358..650: a downbeat's triangle heads — the red is the head, not the line */
   --c-bars-label: #367BDA; /* measured from docs/screenshots; the detail band runs y 358..650: the bar count above the playhead */
-  --c-mixer-band: #282828; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the HIGH/MID/LOW buttons */
-  --c-mixer-knob: #1C1C1C; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the A-GAIN ring, barely above the panel it sits on */
-  --c-mixer-knob-pointer: #D0D0D0; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the knob's tick, the one bright thing in the gain block */
-  --c-mixer-label: #414141; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the 0.0dB readout and the A-GAIN caption, both greyed */
-  --c-mixer-ab: #969696; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the A and B letters above and below the crossfader */
-  --c-simple-dim: #878787; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the artist and the elapsed time, solid (135,135,135) inside the strokes */
-  --c-simple-head: #707070; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the position marker over the overview, a 1pt (112,112,112) line while the deck sits paused; whether it lights when the deck runs is not captured */
-  --c-play-glyph: #646464; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the triangle inside the resting PLAY ring, a flat (100,100,100) */
+  --c-mixer-band: #18224C; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the HIGH/MID/LOW buttons */
+  --c-mixer-knob: #11193A; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the A-GAIN ring, barely above the panel it sits on */
+  --c-mixer-knob-pointer: #E0E2E8; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the knob's tick, the one bright thing in the gain block */
+  --c-mixer-label: #2B396E; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the 0.0dB readout and the A-GAIN caption, both greyed */
+  --c-mixer-ab: #999EB5; /* measured from the 2-player capture docs/screenshots (rekordbox 7.2.11, 2x): the A and B letters above and below the crossfader */
+  --c-simple-dim: #828BAB; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the artist and the elapsed time, solid (135,135,135) inside the strokes */
+  --c-simple-head: #5C6AA1; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the position marker over the overview, a 1pt (112,112,112) line while the deck sits paused; whether it lights when the deck runs is not captured */
+  --c-play-glyph: #4E5C95; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the triangle inside the resting PLAY ring, a flat (100,100,100) */
   --c-cue-point: #F1A84C; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the triangle under the overview marking the cue point, (241,168,76) */
-  --c-simple-well: #0F0F0F; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the empty sleeve's ground and the rating box's field, both (15,15,15) */
-  --c-simple-disc: #1E1E1E; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the record drawn on the empty sleeve, (30,30,30) with a (15,15,15) hole */
-  --c-rail-box: #606060; /* capture 2026-09-09 9.09.26 PM at 2x: the outline of each box in the right-hand icon column reads (96,96,96) across its stroke */
-  --c-filter-label: #969696; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): the BPM / KEY / RATING / COLOR / tag headings, MASTER PLAYER, OR and RST */
+  --c-simple-well: #0B1025; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the empty sleeve's ground and the rating box's field, both (15,15,15) */
+  --c-simple-disc: #121A3D; /* sampled from the simple player capture docs/screenshots (Screenshot 2026-09-09 at 9.03.41 PM, rekordbox 7.2.11, 2x): the record drawn on the empty sleeve, (30,30,30) with a (15,15,15) hole */
+  --c-rail-box: #4A5891; /* capture 2026-09-09 9.09.26 PM at 2x: the outline of each box in the right-hand icon column reads (96,96,96) across its stroke */
+  --c-filter-label: #999EB5; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): the BPM / KEY / RATING / COLOR / tag headings, MASTER PLAYER, OR and RST */
   --c-filter-text: #FFFFFF; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): list rows (123, Abm, Pink) and the toggle glyph */
   --c-filter-accent: #3571E3; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): the picked row, the tick boxes and AND; the same value the pads' AU / Q use */
-  --c-mytag-heading: #191919; /* measured, rekordbox 7.2.14 for Windows (Winrig chris-win11 2026-10-17, issue #539, rekordbox-08): a My Tag category's row, (25,25,25) under 'Lexicon Tags' and each 'Empty Category' */
-  --c-mytag-heading-text: #969696; /* measured, same capture: the category name, (150,150,150) at its stems */
+  --c-mytag-heading: #0F1735; /* measured, rekordbox 7.2.14 for Windows (Winrig chris-win11 2026-10-17, issue #539, rekordbox-08): a My Tag category's row, (25,25,25) under 'Lexicon Tags' and each 'Empty Category' */
+  --c-mytag-heading-text: #999EB5; /* measured, same capture: the category name, (150,150,150) at its stems */
   --c-mytag-text: #FFFFFF; /* measured, same capture: a tag's name with a track selected */
-  --c-mytag-text-off: #7F7F7F; /* measured, rekordbox-05 (no track selected): a tag's name, greyed with its tick box */
-  --c-mytag-check: #282828; /* measured, rekordbox-08: a tick box with a track selected, (40,40,40) across its 12px face */
-  --c-mytag-check-off: #1E1E1E; /* measured, rekordbox-05: a tick box with no track selected */
-  --c-mytag-check-edge: #050505; /* measured, rekordbox-08: the 1px ring round the enabled face, its corners left black */
-  --c-mytag-check-off-edge: #010101; /* measured, rekordbox-05: the same ring round a greyed face */
+  --c-mytag-text-off: #757FA7; /* measured, rekordbox-05 (no track selected): a tag's name, greyed with its tick box */
+  --c-mytag-check: #18224C; /* measured, rekordbox-08: a tick box with a track selected, (40,40,40) across its 12px face */
+  --c-mytag-check-off: #121A3D; /* measured, rekordbox-05: a tick box with no track selected */
+  --c-mytag-check-edge: #080C1C; /* measured, rekordbox-08: the 1px ring round the enabled face, its corners left black */
+  --c-mytag-check-off-edge: #080C1C; /* measured, rekordbox-05: the same ring round a greyed face */
   --c-mytag-check-on: #1473EB; /* skins/checkbox_mark.png, the face ColourThemeLookAndFeel::drawTickBox (@0x1000842b8, rekordbox 7.2.19) draws for a ticked box */
   --c-mytag-check-on-edge: #040B13; /* the same png's anti-aliased edge once drawTickBox stretches it from 16px to the 14px drawToggleButton (@0x10008462c) asks for: a 1px ring at about an eighth of the face */
   --c-mytag-tick: #FFFFFF; /* skins/checkbox_on.svg's tick, rgb(255,255,255), the tick of checkbox_mark.png */
   --c-mytag-check-on-off: #144480; /* a ticked box greyed: drawTickBox draws both pngs at 50% opacity (checkbox_common #282828, then checkbox_mark) */
-  --c-mytag-tick-off: #8A8A8A; /* the white tick of the same greyed box, at 50% over it */
-  --c-mytag-edit-text: #969696; /* a name being renamed: BaseLookAndFeel's Label::textWhenEditingColourId, Colour(150,150,150) (ctor @0x101b5f80c, static init @0x101b672d0) */
-  --c-mytag-edit-select: #7D7D7D; /* the selection in that box: MyTagItemComponent's ctor sets TextEditor::highlightColourId to Colour(125,125,125) (@0x10066c18c) */
-  --c-mytag-edit-select-text: #191919; /* the selected text: highlightedTextColourId from the default look's colour 0x1000900, Colour(25,25,25) (@0x10066c1a4, @0x101b5f660) */
-  --c-mytag-add: #969696; /* skins/brws_tree_addIcon.svg circle rgb(150,150,150), and measured so on the rig; its plus is the svg's rgb(25,25,25) */
-  --c-filter-strip: #282828; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): the MASTER PLAYER strip behind the arrows, x 920..1634 */
-  --c-filter-chip: #040404; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): a My Tag chip's ground */
-  --c-filter-chip-text: #4F4F4F; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): a My Tag chip's text */
+  --c-mytag-tick-off: #878FAD; /* the white tick of the same greyed box, at 50% over it */
+  --c-mytag-edit-text: #999EB5; /* a name being renamed: BaseLookAndFeel's Label::textWhenEditingColourId, Colour(150,150,150) (ctor @0x101b5f80c, static init @0x101b672d0) */
+  --c-mytag-edit-select: #727CA6; /* the selection in that box: MyTagItemComponent's ctor sets TextEditor::highlightColourId to Colour(125,125,125) (@0x10066c18c) */
+  --c-mytag-edit-select-text: #0F1735; /* the selected text: highlightedTextColourId from the default look's colour 0x1000900, Colour(25,25,25) (@0x10066c1a4, @0x101b5f660) */
+  --c-mytag-add: #999EB5; /* skins/brws_tree_addIcon.svg circle rgb(150,150,150), and measured so on the rig; its plus is the svg's rgb(25,25,25) */
+  --c-filter-strip: #18224C; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): the MASTER PLAYER strip behind the arrows, x 920..1634 */
+  --c-filter-chip: #080C1C; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): a My Tag chip's ground */
+  --c-filter-chip-text: #38467F; /* measured from the track-filter capture docs/screenshots (rekordbox 7.2.11, 2x, 9.10.17 PM): a My Tag chip's text */
   --c-comment-pink: #F870F8; /* rekordbox::cPink (248,112,248), rekordbox 7.2.19 ColorTheme static init; BrowseHelper::findBallColour gives it to the track list's Color column, the filter's colour list and the deck's info tab. The old value was a macOS capture colour-managed into Display P3 */
   --c-comment-red: #F80000; /* rekordbox::cRed (248,0,0), rekordbox 7.2.19 ColorTheme static init; BrowseHelper::findBallColour gives it to the track list's Color column, the filter's colour list and the deck's info tab. The old value was a macOS capture colour-managed into Display P3 [OBS Winrig chris-win11 rekordbox 7, issue #312: the Color column's ball reads exactly this] */
   --c-comment-orange: #F8A030; /* rekordbox::cOrange (248,160,48), rekordbox 7.2.19 ColorTheme static init; BrowseHelper::findBallColour gives it to the track list's Color column, the filter's colour list and the deck's info tab. The old value was a macOS capture colour-managed into Display P3 */
@@ -115,12 +119,12 @@
   --c-comment-blue: #0050F8; /* rekordbox::cBlue (0,80,248), rekordbox 7.2.19 ColorTheme static init; BrowseHelper::findBallColour gives it to the track list's Color column, the filter's colour list and the deck's info tab. The old value was a macOS capture colour-managed into Display P3 */
   --c-comment-purple: #9808F8; /* rekordbox::cPurple (152,8,248), rekordbox 7.2.19 ColorTheme static init; BrowseHelper::findBallColour gives it to the track list's Color column, the filter's colour list and the deck's info tab. The old value was a macOS capture colour-managed into Display P3 */
   --c-device-tab-on: #3571E3; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the selected tab of the six on a device, which is not the browser's accent blue */
-  --c-device-label: #969696; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the field captions (Device Name, Waveform color, Inactive Categories) and the space table's left column */
-  --c-device-disabled: #808080; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): a greyed radio label (Half Waveform / Full Waveform) */
-  --c-device-disabled-ring: #4C4C4C; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the ring of a greyed radio */
-  --c-device-list-dim: #646464; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): a fixed item in the Active list (TRACK, PLAYLIST, HISTORY, SEARCH, FOLDER, DEFAULT, ALPHABET) */
-  --c-device-row: #191919; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): a colour-comment row and the three image buttons */
-  --c-device-arrow: #969696; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the two arrows between the Inactive and Active lists */
+  --c-device-label: #999EB5; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the field captions (Device Name, Waveform color, Inactive Categories) and the space table's left column */
+  --c-device-disabled: #7781A8; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): a greyed radio label (Half Waveform / Full Waveform) */
+  --c-device-disabled-ring: #35437B; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the ring of a greyed radio */
+  --c-device-list-dim: #4E5C95; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): a fixed item in the Active list (TRACK, PLAYLIST, HISTORY, SEARCH, FOLDER, DEFAULT, ALPHABET) */
+  --c-device-row: #0F1735; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): a colour-comment row and the three image buttons */
+  --c-device-arrow: #999EB5; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the two arrows between the Inactive and Active lists */
   --c-label-pink: #E778F1; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the Pink dot on the Color tab */
   --c-label-red: #E33122; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the Red dot */
   --c-label-orange: #EBA44A; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the Orange dot */
@@ -130,68 +134,69 @@
   --c-label-blue: #204FEF; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the Blue dot */
   --c-label-purple: #8B1EEF; /* measured from the device-panel captures docs/screenshots (rekordbox 7.2.11, 2x, 9.08.22 to 9.08.41 PM): the Purple dot */
   --c-info-tab-active: #3571E3; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the selected tab's fill, (53,113,227) */
-  --c-info-tab-active-text: #000000; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the selected tab's label is black on the blue */
-  --c-info-tab-text: #969696; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): an unselected tab's label, (150,150,150); its fill is the raised #323232 */
-  --c-info-tab-disabled: #242424; /* rekordbox 7 on Windows 11, Information Window with three tracks selected (issue #112 parity capture rekordbox-multi3-info.png): the greyed Summary tab's fill, (36,36,36) */
-  --c-info-tab-disabled-text: #464646; /* same capture: the greyed Summary tab's label, (70,70,70) */
-  --c-info-label: #878787; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Summary tab's field labels, (135,135,135) */
+  --c-info-tab-active-text: #080C1C; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the selected tab's label is black on the blue */
+  --c-info-tab-text: #999EB5; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): an unselected tab's label, (150,150,150); its fill is the raised #323232 */
+  --c-info-tab-disabled: #151F46; /* rekordbox 7 on Windows 11, Information Window with three tracks selected (issue #112 parity capture rekordbox-multi3-info.png): the greyed Summary tab's fill, (36,36,36) */
+  --c-info-tab-disabled-text: #303D74; /* same capture: the greyed Summary tab's label, (70,70,70) */
+  --c-info-label: #828BAB; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Summary tab's field labels, (135,135,135) */
   --c-info-value: #FFFFFF; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Summary tab's values, a flat (255,255,255) */
-  --c-info-form-text: #969696; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Info tab's labels, field text and empty stars, all (150,150,150) */
-  --c-info-field: #0F0F0F; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Info tab's input boxes and the Summary sleeve's fill, (15,15,15) */
-  --c-info-field-disabled: #191919; /* rekordbox 7 on Windows 11, Information Window with three tracks selected (issue #112 parity capture rekordbox-multi3-info.png): the greyed Track Title box, (25,25,25) against (15,15,15) for the boxes that take an edit */
-  --c-info-sleeve-border: #4B4B4B; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the 1px border of the Summary tab's sleeve, (75,75,75) */
-  --c-info-spinner: #646464; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the up/down chevrons in the Key, Genre, Color and Release Date boxes, (100,100,100) */
-  --c-info-check-off: #282828; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the unticked Publish box, (40,40,40); the ticked one is the active-tab blue with a white tick */
-  --c-info-button: #7D7D7D; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Artwork tab's import and delete buttons, (125,125,125) with a black glyph */
-  --c-cue-row: #0F0F0F; /* capture docs/screenshots 2026-09-09 at 9.08.22 PM (rekordbox 7.2.11, 2x), the MEMORY list beside the deck: each row's box reads (15,15,15) on the (30,30,30) panel; ten boxes whether or not a cue fills them */
-  --c-cue-delete: #969696; /* capture docs/screenshots 2026-09-09 at 9.08.22 PM (rekordbox 7.2.11, 2x), the MEMORY list beside the deck: the ✕ on a row that holds a cue, (150,150,150) at its brightest */
+  --c-info-form-text: #999EB5; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Info tab's labels, field text and empty stars, all (150,150,150) */
+  --c-info-field: #0B1025; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Info tab's input boxes and the Summary sleeve's fill, (15,15,15) */
+  --c-info-field-disabled: #0F1735; /* rekordbox 7 on Windows 11, Information Window with three tracks selected (issue #112 parity capture rekordbox-multi3-info.png): the greyed Track Title box, (25,25,25) against (15,15,15) for the boxes that take an edit */
+  --c-info-sleeve-border: #34427A; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the 1px border of the Summary tab's sleeve, (75,75,75) */
+  --c-info-spinner: #4E5C95; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the up/down chevrons in the Key, Genre, Color and Release Date boxes, (100,100,100) */
+  --c-info-check-off: #18224C; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the unticked Publish box, (40,40,40); the ticked one is the active-tab blue with a white tick */
+  --c-info-button: #727CA6; /* docs/screenshots 9.09.33/36/45 PM (rekordbox 7.2.11, 2x, the Information Window's Summary, Info and Artwork tabs): the Artwork tab's import and delete buttons, (125,125,125) with a black glyph */
+  --c-cue-row: #0B1025; /* capture docs/screenshots 2026-09-09 at 9.08.22 PM (rekordbox 7.2.11, 2x), the MEMORY list beside the deck: each row's box reads (15,15,15) on the (30,30,30) panel; ten boxes whether or not a cue fills them */
+  --c-cue-delete: #999EB5; /* capture docs/screenshots 2026-09-09 at 9.08.22 PM (rekordbox 7.2.11, 2x), the MEMORY list beside the deck: the ✕ on a row that holds a cue, (150,150,150) at its brightest */
   --c-cue-loop-icon: #FF8205; /* rekordbox 7 skins/cueLoopIcon.svg fill rgb(255,130,5): the loop mark on a HOT CUE or MEMORY row that holds a saved loop (manual p.72-73, item 4) */
   --c-cue-loop-icon-active: #E63737; /* rekordbox 7 MemoryCueComp ctor @0x100685374 recolours cueLoopIcon.svg rgb(255,130,5) -> rgb(230,55,55) for the toggled-on state, the Active Loop (manual p.72 item 4, p.101: 'the icon is changed to (in red)') */
-  --c-cue-delete-empty: #454545; /* capture docs/screenshots 2026-09-09 at 9.08.22 PM (rekordbox 7.2.11, 2x), the MEMORY list beside the deck: the ✕ on an empty row, (69,69,69) at its brightest */
-  --c-titlebar-text: #B2B3B4; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.33 PM: the title bar's 'rekordbox', (178,179,180) across its stems */
+  --c-cue-delete-empty: #2F3C73; /* capture docs/screenshots 2026-09-09 at 9.08.22 PM (rekordbox 7.2.11, 2x), the MEMORY list beside the deck: the ✕ on an empty row, (69,69,69) at its brightest */
+  --c-titlebar-text: #BCC0CF; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.33 PM: the title bar's 'rekordbox', (178,179,180) across its stems */
   --c-rail-lit: #3571E3; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.33 PM: the open Information box's fill in the right-hand icon column, (53,113,227) solid across x 3664..3709; the open sub-browser's in 9.09.26 PM is the same */
-  --c-scroll-thumb: #323232; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.10.38 PM: the tree's and the list's scrollbar thumbs, (50,50,50) across their width; the horizontal thumb under the list in 9.09.33 PM is the same */
-  --c-scroll-track: #000000; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.10.38 PM: the 12pt column each thumb runs in is black, x 3638..3661 beside the list and x 742..765 beside the tree, with no end buttons */
-  --c-search-glyph: #5C5C5C; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.33 PM: the magnifier in the search field peaks at (97,97,97) on a 1pt stroke; the solid triangle beside it is (84,84,84). Between the two, since the stroke's peak is under its true colour */
-  --c-status-text: #969696; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.26 PM: '1 List, 952.2 MB' at the bottom right of the window, (150,150,150) across its stems */
-  --c-context-menu: #1E1E1E; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): the panel interior, a flat (30,30,30) in both. The scale: the tree's Latin row under the one menu and the selected track row above the other both read 50px, the 25pt row */
-  --c-context-menu-border: #979797; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): the 2px hairline round the panel, (151,151,151), square corners */
-  --c-context-menu-inner: #272727; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): the 1px line at 2x just inside the hairline, (39,39,39) on all four sides */
+  --c-scroll-thumb: #C8561A; /* rbxtrakt: a deep orange for contrast against the dark-blue track; the measured rekordbox grey was #323232, docs/screenshots (rekordbox 7.2.11, 2x) 9.10.38 PM: the tree's and the list's scrollbar thumbs, (50,50,50) across their width; the horizontal thumb under the list in 9.09.33 PM is the same */
+  --c-scroll-thumb-hover: #E66A24; /* rbxtrakt: the same orange lit under the pointer */
+  --c-scroll-track: #080C1C; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.10.38 PM: the 12pt column each thumb runs in is black, x 3638..3661 beside the list and x 742..765 beside the tree, with no end buttons */
+  --c-search-glyph: #45548D; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.33 PM: the magnifier in the search field peaks at (97,97,97) on a 1pt stroke; the solid triangle beside it is (84,84,84). Between the two, since the stroke's peak is under its true colour */
+  --c-status-text: #999EB5; /* docs/screenshots (rekordbox 7.2.11, 2x) 9.09.26 PM: '1 List, 952.2 MB' at the bottom right of the window, (150,150,150) across its stems */
+  --c-context-menu: #121A3D; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): the panel interior, a flat (30,30,30) in both. The scale: the tree's Latin row under the one menu and the selected track row above the other both read 50px, the 25pt row */
+  --c-context-menu-border: #9A9FB6; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): the 2px hairline round the panel, (151,151,151), square corners */
+  --c-context-menu-inner: #17224B; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): the 1px line at 2x just inside the hairline, (39,39,39) on all four sides */
   --c-context-menu-text: #FFFFFF; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): an enabled entry's ink peaks at (255,255,255); so does its arrow */
-  --c-context-menu-text-dim: #616161; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): a greyed entry's ink peaks at (97,97,97), its arrow at (98,98,98) */
-  --c-context-menu-separator: #191919; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): the 2px rule between groups, (25,25,25), a shade darker than the panel */
+  --c-context-menu-text-dim: #4B5992; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): a greyed entry's ink peaks at (97,97,97), its arrow at (98,98,98) */
+  --c-context-menu-separator: #0F1735; /* docs/screenshots context-menu-tree@2x / context-menu-track@2x (rekordbox 7.2.11, 2x): the 2px rule between groups, (25,25,25), a shade darker than the panel */
   --c-cue-line: #FFFFFF; /* the user's 2x crop of a hot cue on the detail waveform (cue-badge.png, 268x406, rekordbox 7.2.11; the 28px phrase bar at its top is the 14pt one, so 2x): under the badge a 2px line of flat (255,255,255) runs y 126..333, over the waveform. It is the downbeat's white, and that cue sits on a downbeat, so whether a cue off the grid draws one is [ASSUME]d from the user's reading of the crop, not measured */
-  --c-deck-button: #282828; /* the 2-player capture docs/screenshots (Screenshot 2026-09-08 at 3.00.12 PM, rekordbox 7.2.11, 2x, both decks loaded; window x 0..1920pt, the pair y 56..477): the control row's buttons and the transport's, a flat (40,40,40) — the same grey the mixer's kill buttons are */
+  --c-deck-button: #18224C; /* the 2-player capture docs/screenshots (Screenshot 2026-09-08 at 3.00.12 PM, rekordbox 7.2.11, 2x, both decks loaded; window x 0..1920pt, the pair y 56..477): the control row's buttons and the transport's, a flat (40,40,40) — the same grey the mixer's kill buttons are */
   --c-pref-select: #3571E3; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the selected sidebar row, the selected tab, a toggle that is on, the ring of a checked radio and the fill of a checked checkbox, (53,113,227); not the browser's accent */
-  --c-pref-text: #AAAAAA; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): an unselected sidebar row's label and an unselected tab's text, (170,170,170) */
-  --c-pref-control-off: #969696; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): a toggle that is off and an unchecked radio, (150,150,150) */
-  --c-pref-button-top: #323336; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the top of the Reset to defaults button's gradient, (50,51,54) */
-  --c-pref-button-bottom: #19191C; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the bottom of that gradient, (25,25,28) */
-  --c-pref-button-border: #0B0B0B; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the 1pt edge around that button, (11,11,11) */
-  --c-pref-key-badge: #222222; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the key badge beside a shortcut on the Keyboard pane, (34,34,34) */
-  --c-traffic-master: #282828; /* measured from the 2-player capture docs/screenshots (Screenshot 2026-09-08 at 3.00.12 PM, rekordbox 7.2.11, 2x): the MASTER menu's box above the track list, (40,40,40); its 1pt underline is padActive */
+  --c-pref-text: #B1B5C7; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): an unselected sidebar row's label and an unselected tab's text, (170,170,170) */
+  --c-pref-control-off: #999EB5; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): a toggle that is off and an unchecked radio, (150,150,150) */
+  --c-pref-button-top: #212D5C; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the top of the Reset to defaults button's gradient, (50,51,54) */
+  --c-pref-button-bottom: #101837; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the bottom of that gradient, (25,25,28) */
+  --c-pref-button-border: #090D1E; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the 1pt edge around that button, (11,11,11) */
+  --c-pref-key-badge: #141E43; /* measured from the Preferences captures docs/screenshots (rekordbox 7.2.11, 2x, 9.46.53 to 9.49.51 PM): the key badge beside a shortcut on the Keyboard pane, (34,34,34) */
+  --c-traffic-master: #18224C; /* measured from the 2-player capture docs/screenshots (Screenshot 2026-09-08 at 3.00.12 PM, rekordbox 7.2.11, 2x): the MASTER menu's box above the track list, (40,40,40); its 1pt underline is padActive */
   --c-traffic-light: #64FF00; /* UNMEASURED - the lit key cell in a capture pasted into chat on 2026-09-10 that is not on disk: a bright green with black text; re-sample when the capture lands in docs/screenshots */
-  --c-link-strip: #282828; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the band behind the LINK button and the decks, (40,40,40); the deck and mixer boxes are the same grey, cut from it by a 1pt black line */
-  --c-link-button: #191919; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the LINK button's fill, (25,25,25); with LINK off it is the 1pt rounded border on a band-grey button */
-  --c-link-strip-off: #323232; /* docs/screenshots 2026-09-13 11.18.36 AM (rekordbox 7.2.11 EXPORT, 2x, LINK off): the band with LINK off, (50,50,50), the LINK button the same */
+  --c-link-strip: #18224C; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the band behind the LINK button and the decks, (40,40,40); the deck and mixer boxes are the same grey, cut from it by a 1pt black line */
+  --c-link-button: #0F1735; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the LINK button's fill, (25,25,25); with LINK off it is the 1pt rounded border on a band-grey button */
+  --c-link-strip-off: #1F2B5A; /* docs/screenshots 2026-09-13 11.18.36 AM (rekordbox 7.2.11 EXPORT, 2x, LINK off): the band with LINK off, (50,50,50), the LINK button the same */
   --c-link-ink: #FFFFFF; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the LINK glyph and label, (255,255,255) */
-  --c-link-ink-off: #C8C8C8; /* docs/screenshots 2026-09-13 11.18.36 AM (rekordbox 7.2.11 EXPORT, 2x, LINK off): the LINK glyph and label, (200,200,200) */
-  --c-link-dim: #646464; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): MASTER and SYNC on a player, MASTER on the mixer, (100,100,100) */
+  --c-link-ink-off: #D6D8E1; /* docs/screenshots 2026-09-13 11.18.36 AM (rekordbox 7.2.11 EXPORT, 2x, LINK off): the LINK glyph and label, (200,200,200) */
+  --c-link-dim: #4E5C95; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): MASTER and SYNC on a player, MASTER on the mixer, (100,100,100) */
   --c-link-loaded: #DD8C35; /* docs/screenshots 2026-09-13 11.16.49 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, tracks loaded): the player-number box and CUE once a track is loaded, (221,140,53) */
-  --c-link-number-edge: #969696; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the 1pt border of an empty player's number box, (150,150,150), on a (30,30,30) fill */
-  --c-link-mixer-edge: #363636; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the 1pt border of the MIXER box, (54,54,54), on a (30,30,30) fill */
-  --c-link-mixer-text: #4B4B4B; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): MIXER, (75,75,75) */
-  --c-pad-edit-off: #202020; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): a grid-edit button that cannot act, (32,32,32) where a live one is (40,40,40) */
-  --c-pad-edit-off-glyph: #606060; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): the undo and redo arrows with nothing to undo, (96,96,96) */
-  --c-pad-edit-off-bar: #484848; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): the beat lines on a grid-edit button that cannot act, (72,72,72) */
-  --c-pad-edit-faint: #444444; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): the beats before the playhead on the adjust-from-here button, (68,68,68) read through the 1.5px lines' anti-aliasing */
+  --c-link-number-edge: #999EB5; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the 1pt border of an empty player's number box, (150,150,150), on a (30,30,30) fill */
+  --c-link-mixer-edge: #222F5F; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): the 1pt border of the MIXER box, (54,54,54), on a (30,30,30) fill */
+  --c-link-mixer-text: #34427A; /* docs/screenshots 2026-09-13 11.16.28 AM (rekordbox 7.2.11 EXPORT, 2x, LINK on, both decks empty): MIXER, (75,75,75) */
+  --c-pad-edit-off: #131C40; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): a grid-edit button that cannot act, (32,32,32) where a live one is (40,40,40) */
+  --c-pad-edit-off-glyph: #4A5891; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): the undo and redo arrows with nothing to undo, (96,96,96) */
+  --c-pad-edit-off-bar: #323F76; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): the beat lines on a grid-edit button that cannot act, (72,72,72) */
+  --c-pad-edit-faint: #2E3B71; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): the beats before the playhead on the adjust-from-here button, (68,68,68) read through the 1.5px lines' anti-aliasing */
   --c-pad-edit-on: #4294F7; /* docs/screenshots/grid-edit-row-2026-09-18@2x.png (rekordbox 7.2.11, 2x): the metronome's bars while it runs, (66,148,247) on the button's own grey */
-  --c-modal-scrim: rgb(0 0 0 / 55%); /* shared dimming layer behind modal windows */
-  --c-shadow-soft: rgb(0 0 0 / 45%); /* shared shadow under compact menus */
-  --c-shadow-panel: rgb(0 0 0 / 55%); /* shared shadow under floating panels */
-  --c-shadow-side: rgb(0 0 0 / 40%); /* shared shadow beside overlays and link menus */
+  --c-modal-scrim: rgb(5 8 24 / 55%); /* shared dimming layer behind modal windows */
+  --c-shadow-soft: rgb(5 8 24 / 45%); /* shared shadow under compact menus */
+  --c-shadow-panel: rgb(5 8 24 / 55%); /* shared shadow under floating panels */
+  --c-shadow-side: rgb(5 8 24 / 40%); /* shared shadow beside overlays and link menus */
   --c-search-focus: #4775FF; /* focus ring around the browser search field */
-  --c-search-menu-inner: #444444; /* inner hairline around the browser search menu */
+  --c-search-menu-inner: #2E3B71; /* inner hairline around the browser search menu */
   --c-tempo-annotation: #75CBD8; /* tempo-change annotations over the waveform */
   --c-pcm-blue: #5BA0FF; /* representative PCM trace for the blue waveform palette */
   --c-pcm3-band: #FFA600; /* representative PCM trace for the 3-band waveform palette */

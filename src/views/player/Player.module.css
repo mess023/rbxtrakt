@@ -433,7 +433,7 @@
 
 /* Hovered, the sleeve dims and shows what clicking it does. The glyph is
    measured — a triangle over a bar, both 26px wide on a 79px sleeve, in a flat
-   #CDCDCD; the darkening under it is inferred, because the capture's sleeve is
+   #DCDEE6; the darkening under it is inferred, because the capture's sleeve is
    uniform there and a glyph over bright artwork is unreadable without it. */
 .artwork { position: relative; }
 .artwork::after {
@@ -817,7 +817,7 @@
 .downbeat { background: var(--c-downbeat); }
 
 /* Keep thicker PCM markers centred on the same beat timestamp. */
-.detail[data-pcm] .beat { width: 2px; margin-left: -0.5px; background: #b3b3b3; }
+.detail[data-pcm] .beat { width: 2px; margin-left: -0.5px; background: #BCC0CF; }
 .detail[data-pcm] .downbeat { width: 2px; margin-left: -0.5px; background: #fff; }
 
 .beat::before,
@@ -959,7 +959,7 @@
 /* A button that cannot act sinks into the panel, its glyph and beat lines
    each a step dimmer, as the capture's undo and redo are. */
 .editButton:disabled { background: var(--c-pad-edit-off); color: var(--c-pad-edit-off-glyph); }
-.editButton:hover:not(:disabled) { background: #383838; color: #fff; }
+.editButton:hover:not(:disabled) { background: #243062; color: #fff; }
 /* On — the metronome clicking, the grid cut or locked — the icon goes blue
    on the button's own grey, as rekordbox's metronome does. */
 .editButton[aria-pressed="true"] { color: var(--c-pad-edit-on); }
@@ -986,7 +986,7 @@
   font-size: var(--f-size-sm);
   font-variant-numeric: tabular-nums;
 }
-.bpmField:hover:not(:disabled) { background: #202020; }
+.bpmField:hover:not(:disabled) { background: #131C40; }
 
 /* A pad is a dark well; a cue is a small bright square inside it, not a
    filled button. */
@@ -1016,7 +1016,7 @@
   color: var(--c-pad-label);
 }
 .pad[data-set] .padInner { background: var(--cue-colour, var(--c-pad-set)); color: var(--c-black); }
-.pad:hover:not(:disabled) { background: #383838; }
+.pad:hover:not(:disabled) { background: #243062; }
 /* A pad and the ✕ that clears it. rekordbox shows the ✕ only while the
    pointer is over a set pad, 11pt square in its top right corner
    (`HotCuePad::resized` @0x10068ab20), drawn with skins/closeBtn.svg: an 8pt
@@ -1059,7 +1059,7 @@
   cursor: default;
 }
 .memoryLabel:disabled { color: var(--c-icon-off); }
-.memoryLabel:hover:not(:disabled) { background: #383838; }
+.memoryLabel:hover:not(:disabled) { background: #243062; }
 
 .step {
   border: 0;
@@ -1073,7 +1073,7 @@
   padding: 0;
 }
 .step:disabled { color: var(--c-icon-off); }
-.step:hover:not(:disabled) { background: #383838; }
+.step:hover:not(:disabled) { background: #243062; }
 
 /* AU / MA and Q share a shape: on is the pad blue, off is the row colour with
    dim text. */
@@ -1082,7 +1082,7 @@
   height: 20px;
   border: 1px solid var(--c-outline);
   border-radius: 2px;
-  background: #222;
+  background: #141E43;
   color: var(--c-text);
   font-size: var(--f-size-xs);
   font-weight: 700;
@@ -1092,7 +1092,7 @@
   align-self: center;
 }
 .chip[data-on] { border-color: var(--c-pad-active); background: var(--c-pad-active); color: var(--c-icon-on); }
-.chip:hover:not(:disabled) { background: #383838; border-color: #969696; color: #fff; }
+.chip:hover:not(:disabled) { background: #243062; border-color: #999EB5; color: #fff; }
 .chip[data-on]:hover:not(:disabled) { background: #4a82ed; border-color: #4a82ed; }
 
 /* The beat count is the auto loop's button: a press loops that many beats
@@ -1120,7 +1120,7 @@ button.pageNumber:disabled { color: var(--c-icon-off); }
   font-weight: 700;
   padding: 0;
 }
-.pageNumber:hover:not(:disabled) { background: #383838; }
+.pageNumber:hover:not(:disabled) { background: #243062; }
 .pageNumber[data-on]:hover:not(:disabled) { background: #4a82ed; }
 
 .padMenu {

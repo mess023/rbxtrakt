@@ -19,9 +19,9 @@ import type { ArtworkMode } from "@/lib/session";
 import styles from "./ColumnMenu.module.css";
 
 /** Matches `.menu`'s width, for keeping the menu inside the window. */
-const MENU_WIDTH = 190;
-/** Two commands, a divider and the compact column rows. */
-const FULL_HEIGHT = 2 * 25 + MENU_COLUMNS.length * 20 + 16;
+const MENU_WIDTH = 260;
+/** Three commands, a divider and the compact column rows. */
+const FULL_HEIGHT = 3 * 25 + MENU_COLUMNS.length * 20 + 16;
 /** Renumber Track Order and the divider under it. */
 const RENUMBER_HEIGHT = 25 + 11;
 
@@ -41,6 +41,8 @@ export interface ColumnMenuProps {
   onToggle: (key: ColumnKey) => void;
   onAutoSize: (key: ColumnKey) => void;
   onAutoSizeAll: () => void;
+  /** Fits every column into the list's visible width. Shown only when given. */
+  onSqueezeAll?: (() => void) | undefined;
   /** Shown only when given: a playlist sorted by a column other than `#`. */
   renumber?: RenumberItem | undefined;
   /** The artwork mode, whose header has its own columns. */
@@ -49,7 +51,7 @@ export interface ColumnMenuProps {
 }
 
 export function ColumnMenu({
-  x, y, target, visible, onToggle, onAutoSize, onAutoSizeAll, renumber, artworkMode = "partial", onClose,
+  x, y, target, visible, onToggle, onAutoSize, onAutoSizeAll, onSqueezeAll, renumber, artworkMode = "partial", onClose,
 }: ColumnMenuProps) {
   const columns = menuColumns(artworkMode);
   const required = requiredColumns(artworkMode);
@@ -131,6 +133,19 @@ export function ColumnMenu({
       >
         Auto-size all columns
       </button>
+      {onSqueezeAll ? (
+        <button
+          type="button"
+          className={styles.item}
+          role="menuitem"
+          onClick={() => {
+            onSqueezeAll();
+            onClose();
+          }}
+        >
+          Auto squeeze columns within visible width
+        </button>
+      ) : null}
       <div className={styles.separator} role="separator" />
       <div className={styles.list}>
         {columns.map((column) => (
