@@ -21,6 +21,7 @@ The [manifest](Cargo.toml) lists dependencies and feature flags.
 | [`xml.rs`](src/xml.rs) | Shared XML helpers. |
 | [`durable.rs`](src/durable.rs) | Durable filesystem publication. |
 | [`paths.rs`](src/paths.rs) | Path helpers. |
+| [`nml/`](src/nml/mod.rs) | Traktor NML collections: format, file locations, and merging into an existing collection. |
 
 ## Contracts and safety
 

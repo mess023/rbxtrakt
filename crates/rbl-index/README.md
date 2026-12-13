@@ -24,6 +24,7 @@ The [manifest](Cargo.toml) lists dependencies and feature flags.
 | [`related.rs`](src/related.rs) | Related-track selection. |
 | [`device.rs`](src/device.rs) | A stick library's tracks as a view, ordered and searched. |
 | [`xml_export.rs`](src/xml_export.rs) | XML export. |
+| [`nml_export.rs`](src/nml_export.rs) | Traktor NML export. |
 
 ## Contracts and safety
 

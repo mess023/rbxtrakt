@@ -161,6 +161,48 @@ fn platform(_: &Path) -> FileSystem {
     FileSystem::Unknown
 }
 
+/// The serial number of the volume holding `path`, as Traktor writes it in
+/// `VOLUMEID`: eight lowercase hex digits (`1a2b3c4d`). Windows only; `None`
+/// elsewhere or when the call fails.
+#[cfg(windows)]
+#[allow(
+    unsafe_code,
+    reason = "the volume serial number is only reachable through Win32"
+)]
+pub fn volume_serial(path: &Path) -> Option<String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{GetVolumeInformationW, GetVolumePathNameW};
+
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut root = [0_u16; 1024];
+    // SAFETY: `wide` is NUL-terminated and `root` is writable for its length.
+    if unsafe { GetVolumePathNameW(wide.as_ptr(), root.as_mut_ptr(), 1024) } == 0 {
+        return None;
+    }
+    let mut serial = 0_u32;
+    // SAFETY: `root` was NUL-terminated by the call above, `serial` is a
+    // writable `u32`, and every other output pointer is null with a size of 0.
+    let ok = unsafe {
+        GetVolumeInformationW(
+            root.as_ptr(),
+            std::ptr::null_mut(),
+            0,
+            &raw mut serial,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    (ok != 0).then(|| format!("{serial:08x}"))
+}
+
+/// The serial number of the volume holding a path; Windows only.
+#[cfg(not(windows))]
+pub fn volume_serial(_: &Path) -> Option<String> {
+    None
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -208,6 +250,19 @@ mod tests {
         );
         assert_eq!(FileSystem::Other("exfat".into()).max_file_bytes(), None);
         assert_eq!(FileSystem::Unknown.max_file_bytes(), None);
+    }
+
+    #[test]
+    fn the_volume_serial_is_eight_lowercase_hex_digits_on_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        let serial = volume_serial(dir.path());
+        if cfg!(windows) {
+            let serial = serial.unwrap();
+            assert_eq!(serial.len(), 8, "{serial}");
+            assert!(serial.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)), "{serial}");
+        } else {
+            assert_eq!(serial, None);
+        }
     }
 
     #[test]

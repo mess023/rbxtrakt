@@ -27,6 +27,7 @@
 //! symphonia, so the difference is the frame map alone.
 
 use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
 
 /// How much of the file after the ID3 tag is read to find the first frames.
 const SCAN_BYTES: usize = 64 * 1024;
@@ -55,6 +56,7 @@ struct Header {
     channel_mode: u8,
     length: usize,
     samples: u32,
+    sample_rate: u32,
 }
 
 impl Header {
@@ -87,7 +89,7 @@ impl Header {
         let samples = if version == 3 { 1152 } else { 576 };
         let padding = usize::from((c >> 1) & 1);
         let length = usize::try_from(u64::from(samples / 8) * u64::from(bitrate) * 1000 / u64::from(sample_rate)).ok()? + padding;
-        Some(Self { version, layer, sample_rate_index, channel_mode: d >> 6, length, samples })
+        Some(Self { version, layer, sample_rate_index, channel_mode: d >> 6, length, samples, sample_rate })
     }
 
     /// What rekordbox compares between neighbouring frames.
@@ -128,6 +130,11 @@ pub fn rekordbox_lead_frames<R: Read + Seek>(reader: &mut R) -> i64 {
 }
 
 fn lead_frames<R: Read + Seek>(reader: &mut R) -> std::io::Result<i64> {
+    Ok(lead_in(&stream_start(reader)?))
+}
+
+/// Up to [`SCAN_BYTES`] of the stream after its ID3v2 tags.
+fn stream_start<R: Read + Seek>(reader: &mut R) -> std::io::Result<Vec<u8>> {
     let mut at = 0u64;
     // ID3v2 tags, one after another, as rekordbox's analyzer skips them.
     loop {
@@ -143,7 +150,85 @@ fn lead_frames<R: Read + Seek>(reader: &mut R) -> std::io::Result<i64> {
     reader.seek(SeekFrom::Start(at))?;
     let mut bytes = Vec::with_capacity(SCAN_BYTES);
     reader.take(SCAN_BYTES as u64).read_to_end(&mut bytes)?;
-    Ok(lead_in(&bytes))
+    Ok(bytes)
+}
+
+/// Milliseconds Traktor's timeline runs ahead of rekordbox's for this file:
+/// Traktor position = rekordbox position + this. 0.0 for anything that is
+/// not MPEG Layer III or cannot be read.
+///
+/// Traktor gives a leading Xing/Info/VBRI frame a slot in every case, as
+/// silence when it accepts a LAME tag and as audio otherwise; rekordbox gives
+/// it one as [`rekordbox_lead_frames`] describes. Where the tag frame matches
+/// its audio but carries no LAME tag, or one whose CRC is wrong, rekordbox is
+/// taken to skip it as well, so Traktor runs one frame ahead: dj-data-converter
+/// measured 26 ms there (its `offset.clj` cases B and C, issue #3).
+/// [ASSUME, Traktor design note Q1: this model predicts 0 for that cell and
+/// the measurement is followed instead.]
+pub fn traktor_offset_ms<R: Read + Seek>(reader: &mut R) -> f64 {
+    stream_start(reader).map_or(0.0, |bytes| traktor_offset_in(&bytes))
+}
+
+/// [`traktor_offset_ms`] of a file; 0.0 for a file that is not an `.mp3` or
+/// cannot be opened.
+pub fn traktor_offset_ms_at(path: &Path) -> f64 {
+    if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("mp3")) {
+        return 0.0;
+    }
+    std::fs::File::open(path).map_or(0.0, |mut file| traktor_offset_ms(&mut file))
+}
+
+/// [`traktor_offset_ms`] over the bytes that follow the ID3 tag.
+fn traktor_offset_in(bytes: &[u8]) -> f64 {
+    let frames = first_frames(bytes);
+    let Some(&(at, first)) = frames.first() else { return 0.0 };
+    let frame = bytes.get(at..at + first.length).unwrap_or_default();
+    let tag = is_tag_frame(frame, &first);
+    let samples = i64::from(first.samples);
+    // Samples rekordbox's timeline runs ahead of symphonia's, where the tag
+    // frame without a valid LAME tag is read as skipped (cases B and C).
+    let rekordbox = lead_in(bytes);
+    let rekordbox = if tag && rekordbox == samples && !has_valid_lame_tag(frame, &first) { 0 } else { rekordbox };
+    // Traktor's runs one frame ahead of symphonia's whenever there is a tag frame.
+    let traktor = if tag { samples } else { 0 };
+    let ahead = i32::try_from(traktor - rekordbox).unwrap_or(0);
+    f64::from(ahead) * 1000.0 / f64::from(first.sample_rate)
+}
+
+/// Whether a Xing/Info frame holds a LAME tag whose CRC-16 over the frame
+/// before it matches: what makes a decoder trust the tag.
+fn has_valid_lame_tag(frame: &[u8], header: &Header) -> bool {
+    let tag = 4 + header.side_info();
+    if !matches!(frame.get(tag..tag + 4), Some(b"Xing" | b"Info")) {
+        return false;
+    }
+    let Some(flags) = frame.get(tag + 4..tag + 8).and_then(|bytes| <[u8; 4]>::try_from(bytes).ok()) else {
+        return false;
+    };
+    let flags = u32::from_be_bytes(flags);
+    // Frame count, byte count, table of contents, quality: each there when its flag is.
+    let present = |bit: u32, size: usize| if flags & bit == 0 { 0 } else { size };
+    let lame = tag + 8 + present(1, 4) + present(2, 4) + present(4, 100) + present(8, 4);
+    if frame.get(lame..lame + 4) != Some(b"LAME") {
+        return false;
+    }
+    let Some(stored) = frame.get(lame + 34..lame + 36).and_then(|bytes| <[u8; 2]>::try_from(bytes).ok()) else {
+        return false;
+    };
+    frame.get(..lame + 34).is_some_and(|covered| u16::from_be_bytes(stored) == crc16_arc(covered))
+}
+
+/// CRC-16/ARC (reflected polynomial 0xA001, initial 0), the CRC LAME writes
+/// into its tag.
+pub(crate) fn crc16_arc(bytes: &[u8]) -> u16 {
+    let mut crc = 0u16;
+    for &byte in bytes {
+        crc ^= u16::from(byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 0 { crc >> 1 } else { (crc >> 1) ^ 0xA001 };
+        }
+    }
+    crc
 }
 
 /// [`rekordbox_lead_frames`] over the bytes that follow the ID3 tag.
@@ -219,6 +304,38 @@ mod tests {
     const STEREO: u8 = 0;
     const JOINT: u8 = 1;
 
+    /// One 44.1 kHz MPEG-1 frame, 1,152 samples, in milliseconds.
+    const ONE_FRAME_MS: f64 = 1152.0 / 44.1;
+
+    /// An Info frame with a LAME tag after the standard fields (flags 0x0F),
+    /// its CRC over the first 190 bytes right or wrong.
+    fn lame_info(mode: u8, crc_ok: bool) -> Vec<u8> {
+        let mut body = vec![0u8; 32];
+        body.extend_from_slice(b"Info\0\0\0\x0f");
+        body.resize(152, 0);
+        body.extend_from_slice(b"LAME3.100");
+        let mut bytes = frame(mode, &body);
+        let crc = crc16_arc(&bytes[..190]);
+        let stored = if crc_ok { crc } else { !crc };
+        bytes[190..192].copy_from_slice(&stored.to_be_bytes());
+        bytes
+    }
+
+    /// The same frame at 48 kHz: 960 bytes at 320 kbit/s.
+    fn at_48k(mut bytes: Vec<u8>) -> Vec<u8> {
+        bytes.truncate(960);
+        bytes[2] = 0xE4;
+        bytes
+    }
+
+    fn offset(frames: &[Vec<u8>]) -> f64 {
+        traktor_offset_in(&stream(frames))
+    }
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-6
+    }
+
     fn stream(frames: &[Vec<u8>]) -> Vec<u8> {
         frames.concat()
     }
@@ -263,5 +380,85 @@ mod tests {
         assert_eq!(rekordbox_lead_frames(&mut std::io::Cursor::new(file)), 1152);
         assert_eq!(rekordbox_lead_frames(&mut std::io::Cursor::new(b"RIFF....WAVEfmt ".to_vec())), 0);
         assert_eq!(rekordbox_lead_frames(&mut std::io::Cursor::new(Vec::new())), 0);
+    }
+
+    #[test]
+    fn a_lame_tag_with_a_valid_crc_needs_no_traktor_offset() {
+        let ms = offset(&[lame_info(JOINT, true), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]);
+        assert!(close(ms, 0.0), "{ms}");
+    }
+
+    #[test]
+    fn a_lame_tag_with_a_bad_crc_puts_traktor_one_frame_ahead() {
+        let ms = offset(&[lame_info(JOINT, false), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]);
+        assert!(close(ms, ONE_FRAME_MS), "{ms}");
+        assert!(close(ONE_FRAME_MS, 26.122_449), "{ONE_FRAME_MS}");
+    }
+
+    #[test]
+    fn an_info_frame_without_a_lame_tag_puts_traktor_one_frame_ahead() {
+        let ms = offset(&[info(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]);
+        assert!(close(ms, ONE_FRAME_MS), "{ms}");
+    }
+
+    #[test]
+    fn a_lavc_info_frame_rekordbox_restarts_after_puts_traktor_one_frame_ahead() {
+        let ms = offset(&[info(STEREO), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]);
+        assert!(close(ms, ONE_FRAME_MS), "{ms}");
+    }
+
+    #[test]
+    fn a_file_without_a_tag_frame_needs_no_traktor_offset() {
+        let ms = offset(&[audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]);
+        assert!(close(ms, 0.0), "{ms}");
+    }
+
+    #[test]
+    fn audio_rekordbox_restarts_after_puts_traktor_one_frame_ahead() {
+        let ms = offset(&[audio(STEREO), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]);
+        assert!(close(ms, ONE_FRAME_MS), "{ms}");
+    }
+
+    #[test]
+    fn the_offset_follows_the_sample_rate() {
+        let mut frames = vec![at_48k(info(STEREO))];
+        frames.extend(std::iter::repeat_with(|| at_48k(audio(JOINT))).take(5));
+        let ms = offset(&frames);
+        assert!(close(ms, 24.0), "{ms}");
+    }
+
+    #[test]
+    fn anything_but_mp3_has_no_traktor_offset() {
+        let wave = traktor_offset_ms(&mut std::io::Cursor::new(b"RIFF....WAVEfmt ".to_vec()));
+        let empty = traktor_offset_ms(&mut std::io::Cursor::new(Vec::new()));
+        assert!(close(wave, 0.0) && close(empty, 0.0), "{wave} {empty}");
+        let dir = tempfile::tempdir().unwrap();
+        let wav = dir.path().join("a.wav");
+        std::fs::write(&wav, stream(&[info(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)])).unwrap();
+        assert!(close(traktor_offset_ms_at(&wav), 0.0), "a non-MP3 file is not read");
+        let mp3 = dir.path().join("a.MP3");
+        std::fs::write(&mp3, stream(&[info(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)])).unwrap();
+        assert!(close(traktor_offset_ms_at(&mp3), ONE_FRAME_MS));
+        assert!(close(traktor_offset_ms_at(&dir.path().join("missing.mp3")), 0.0));
+    }
+
+    #[test]
+    fn crc16_arc_matches_its_check_value() {
+        assert_eq!(crc16_arc(b"123456789"), 0xBB3D);
+        assert_eq!(crc16_arc(b""), 0);
+    }
+
+    #[test]
+    fn the_id3_tag_is_skipped_before_the_traktor_offset() {
+        let mut file = b"ID3\x04\0\0\0\0\x01\x00".to_vec();
+        file.extend(std::iter::repeat_n(0u8, 128));
+        file.extend(stream(&[lame_info(JOINT, true), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]));
+        let ms = traktor_offset_ms(&mut std::io::Cursor::new(file));
+        assert!(close(ms, 0.0), "{ms}");
+        // The rekordbox side is unchanged: a valid LAME frame is still its frame of silence.
+        let mut file = b"ID3\x04\0\0\0\0\x01\x00".to_vec();
+        file.extend(std::iter::repeat_n(0u8, 128));
+        file.extend(stream(&[lame_info(JOINT, true), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]));
+        assert_eq!(rekordbox_lead_frames(&mut std::io::Cursor::new(file)), 1152);
     }
 }

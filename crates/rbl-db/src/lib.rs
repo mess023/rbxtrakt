@@ -26,6 +26,7 @@ pub mod tag_fields;
 pub mod locate;
 pub mod my_tag_comment;
 pub mod new_library;
+pub mod nml_source;
 pub mod path_map;
 pub mod write;
 pub mod xml;
@@ -231,6 +232,12 @@ pub fn is_rekordbox_app_running() -> bool {
     process_running(is_rekordbox_app)
 }
 
+/// True when Traktor is running: it rewrites `collection.nml` when it quits,
+/// so a write into its collection must wait.
+pub fn is_traktor_running() -> bool {
+    process_running(is_traktor_app)
+}
+
 fn process_running(matches: impl Fn(&str) -> bool) -> bool {
     use sysinfo::{ProcessRefreshKind, RefreshKind, System};
     let sys = System::new_with_specifics(
@@ -246,6 +253,13 @@ fn is_rekordbox_app(name: &str) -> bool {
 
 fn is_rekordbox_agent(name: &str) -> bool {
     name == "rekordboxagent" || name == "rekordboxagent.exe"
+}
+
+/// Traktor's process, by a lowercase name: `traktor.exe` on Windows, and on
+/// macOS a `Traktor` or `Traktor Pro 4` binary [ASSUME]. A false positive only
+/// refuses a write.
+fn is_traktor_app(name: &str) -> bool {
+    name.starts_with("traktor")
 }
 
 /// Why a read-write open must be refused, if it must.
@@ -962,7 +976,17 @@ mod tests {
 
 #[cfg(test)]
 mod process_name_tests {
-    use super::{is_rekordbox_agent, is_rekordbox_app};
+    use super::{is_rekordbox_agent, is_rekordbox_app, is_traktor_app};
+
+    #[test]
+    fn traktor_process_names_are_recognised() {
+        for name in ["traktor.exe", "traktor", "traktor pro 4"] {
+            assert!(is_traktor_app(name), "{name}");
+        }
+        for name in ["rekordbox.exe", "rbxport.exe", "native access.exe"] {
+            assert!(!is_traktor_app(name), "{name}");
+        }
+    }
 
     #[test]
     fn the_app_and_its_agent_are_told_apart() {
