@@ -404,6 +404,7 @@ fn import_dto(report: rbl_db::nml::NmlImportReport) -> TraktorImportReportDto {
         playlist_tracks_added: count(report.playlist_tracks_added),
         smart_lists_skipped: report.smart_lists_skipped,
         grids_not_imported: count(report.grids_not_imported),
+        auto_grid_cues_skipped: count(report.auto_grid_cues_skipped),
         tracks: report.tracks.into_iter().map(|(id, title)| ImportedTrackDto { id, title }).collect(),
     }
 }

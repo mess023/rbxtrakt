@@ -665,6 +665,8 @@ pub struct TraktorImportReportDto {
     pub playlist_tracks_added: u32,
     pub smart_lists_skipped: Vec<String>,
     pub grids_not_imported: u32,
+    /// Traktor's automatic `AutoGrid` cues on the first grid marker, left out.
+    pub auto_grid_cues_skipped: u32,
     /// The tracks that landed, so they can be queued for analysis.
     pub tracks: Vec<ImportedTrackDto>,
 }
