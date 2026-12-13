@@ -53,7 +53,7 @@ How the merge treats Traktor's data:
 | Item | Result |
 | --- | --- |
 | Track already in Traktor (matched by file path) | RBXport's value wherever RBXport has one; Traktor's value where RBXport's is empty. Play count: the higher of the two. Release date: changed only when the year differs. Date added, bitrate, size and length stay Traktor's. |
-| Hot cues of a matched track | Merged per slot. RBXport's cue takes each slot it fills; Traktor's cues and loops in the other slots stay, with their colours, Traktor's `AutoGrid` cue among them. |
+| Hot cues of a matched track | Merged per slot. RBXport's cue takes each slot it fills; Traktor's cues and loops in the other slots stay, with their colours, Traktor's `AutoGrid` cue among them; when RBXport's grid replaces Traktor's, that cue moves to RBXport's first grid marker. |
 | Memory cues and loops of a matched track | Traktor's stay, unless RBXport has one of the same kind (cue or loop) within 1 ms, which replaces it. |
 | Fade-in, fade-out and load markers | Always kept. One in a slot RBXport fills becomes a memory marker. |
 | Beat grid and BPM of a matched track | Replaced when RBXport has a grid; otherwise Traktor's grid and BPM stay. RBXport's BPM is written without a grid only where Traktor has no grid. |
@@ -81,7 +81,7 @@ How the merge treats Traktor's data:
 | Loops | Yes, as hot or memory loops like cues | Yes; a loop whose length rounds to 0 ms becomes a cue point |
 | Fade-in, fade-out and load markers | Not applicable | Become plain cues |
 | Cue names | Yes; an unnamed cue gets Traktor's `n.n.` | Yes, except Traktor's placeholders `n.n.`, `AutoGrid` and `Beat Marker` |
-| Traktor's `AutoGrid` cue | Not applicable | Skipped: a plain cue named `AutoGrid` within 5 ms of the first grid marker. The report counts them. |
+| Traktor's `AutoGrid` cue | Not applicable | Skipped: every cue named `AutoGrid`, in any letter case and of any cue type, wherever it sits. The report counts them. |
 | Cue colours | No | No |
 | Playlists and folders | Yes, the same tree | Yes |
 | Intelligent playlists | As a plain playlist of the tracks the rule matches now | Not applicable |
