@@ -25,6 +25,8 @@ use crate::state::{AppState, XmlExportSnapshot};
 
 const NOT_A_COLLECTION: &str = "That is not a Traktor collection.";
 
+const INCOMPLETE_COLLECTION: &str = "The Traktor collection is incomplete or damaged; nothing was written.";
+
 const OWN_COLLECTION: &str = "That is Traktor's own collection. To update it, use Write into Traktor collection… instead: it backs the file up first and keeps what Traktor holds.";
 
 /// Rows between two progress events while the beat grids are read.
@@ -203,7 +205,10 @@ fn write_into_collection(
     let backup = back_up(path)?;
     let (document, export) = build()?;
     let (merged, merge) = rbl_core::nml::merge(&text, &document, stamp)
-        .map_err(|_| AppError::new(ErrorKind::Malformed, NOT_A_COLLECTION))?;
+        .map_err(|error| match error {
+            rbl_core::nml::MergeError::NotACollection => AppError::new(ErrorKind::Malformed, NOT_A_COLLECTION),
+            rbl_core::nml::MergeError::Incomplete => AppError::new(ErrorKind::Malformed, INCOMPLETE_COLLECTION),
+        })?;
     if traktor_running() {
         return Err(busy());
     }
@@ -568,6 +573,18 @@ mod tests {
 
         let missing = write_into_collection(&dir.path().join("none.nml"), &|| false, &stamp(), ours).unwrap_err();
         assert_eq!(missing.kind, ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn a_collection_short_of_its_entries_is_refused_as_incomplete() {
+        let (_dir, path, original) = collection();
+        let short = original.replace("<COLLECTION ENTRIES=\"1\">", "<COLLECTION ENTRIES=\"2\">");
+        assert_ne!(short, original);
+        std::fs::write(&path, &short).unwrap();
+        let error = write_into_collection(&path, &|| false, &stamp(), ours).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Malformed);
+        assert_eq!(error.message, INCOMPLETE_COLLECTION);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), short);
     }
 
     #[test]
