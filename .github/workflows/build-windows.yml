@@ -43,7 +43,10 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      # bash, not the default PowerShell: PowerShell only reports the last
+      # command's exit code, so a failing ESLint run in the middle passed.
       - name: Lint and test the changed frontend code
+        shell: bash
         run: |
           pnpm exec eslint src/app/App.tsx src/lib/session.ts src/lib/session.test.ts src/lib/traktor.ts src/lib/traktor.test.ts src/lib/menu.ts src/lib/menu.test.ts src/lib/nativeMenu.ts src/lib/nativeMenu.test.ts src/lib/exportProgress.ts src/ipc/client.ts src/ipc/types.ts src/ipc/backend-mock.ts --max-warnings 0
           pnpm exec vitest run src/lib/session.test.ts src/lib/splitter src/lib/traktor.test.ts src/lib/menu.test.ts src/lib/nativeMenu.test.ts src/ipc/xml-import.test.ts src/i18n/index.test.ts
@@ -86,6 +89,32 @@ jobs:
           fi
           exit "$failed"
 
+      # Cargo's lib-test executable does not get Tauri's app manifest. It
+      # imports TaskDialogIndirect, which only Common Controls v6 has, so
+      # without an activation manifest it dies at start with 0xc0000139
+      # before any test runs. Cargo reuses the executable in the test steps
+      # below for as long as they select it the same way (-p rbxport --lib).
+      - name: Embed the Common Controls manifest in the Tauri test binary
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          RB_LITE_TEST: "1"
+        run: |
+          exe=$(cargo test --locked -p rbxport --lib --no-run --message-format=json \
+            | grep '^{' \
+            | jq -r 'select(.reason == "compiler-artifact" and .target.name == "rbxport_lib" and .executable != null) | .executable' \
+            | tail -n 1)
+          if [ ! -f "$exe" ]; then
+            echo "::error::Cargo did not report the rbxport_lib test executable."
+            exit 1
+          fi
+          mt=$(/usr/bin/find "/c/Program Files (x86)/Windows Kits/10/bin" -path '*/x64/mt.exe' | /usr/bin/sort -r | head -n 1)
+          if [ -z "$mt" ]; then
+            echo "::error::The Windows SDK x64 mt.exe was not found."
+            exit 1
+          fi
+          MSYS_NO_PATHCONV=1 "$mt" -nologo -manifest 'src-tauri\windows\test-common-controls-v6.manifest' "-outputresource:$(cygpath -w "$exe");#1"
+
       # Only the Traktor NML tests gate the installer: the rest of these
       # crates' suites has never run on Windows in this fork. One cargo test
       # per filter, so a filter that selects nothing fails instead of passing.
@@ -122,6 +151,7 @@ jobs:
 
       - name: Lint and test Last played (frontend)
         if: ${{ !cancelled() }}
+        shell: bash
         run: |
           pnpm exec eslint src/lib/columns.ts src/lib/columns.test.ts src/lib/format.ts src/lib/format.test.ts src/views/browser/TrackTable.tsx src/views/browser/TrackTable.columns.test.ts src/ipc/types.ts src/ipc/backend-mock.ts src/ipc/backend-mock.test.ts src/lib/session.ts src/lib/session.test.ts --max-warnings 0
           pnpm exec vitest run src/lib/columns.test.ts src/lib/format.test.ts src/views/browser/TrackTable.columns.test.ts src/ipc/backend-mock.test.ts src/lib/session.test.ts
