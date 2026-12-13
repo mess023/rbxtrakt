@@ -45,8 +45,56 @@ jobs:
 
       - name: Lint and test the changed frontend code
         run: |
-          pnpm exec eslint src/app/App.tsx src/lib/session.ts src/lib/session.test.ts --max-warnings 0
-          pnpm exec vitest run src/lib/session.test.ts src/lib/splitter
+          pnpm exec eslint src/app/App.tsx src/lib/session.ts src/lib/session.test.ts src/lib/traktor.ts src/lib/traktor.test.ts src/lib/menu.ts src/lib/menu.test.ts src/ipc/client.ts src/ipc/types.ts src/ipc/backend-mock.ts --max-warnings 0
+          pnpm exec vitest run src/lib/session.test.ts src/lib/splitter src/lib/traktor.test.ts src/lib/menu.test.ts src/i18n/index.test.ts
+
+      # Type-checks with tsc and writes dist/, which tauri::generate_context!
+      # reads when the Rust crate compiles below.
+      - name: Type-check and build the frontend
+        if: ${{ !cancelled() }}
+        run: pnpm build
+
+      # Clippy runs without -D warnings so pedantic warnings that predate the
+      # Traktor NML work (or that a newer toolchain adds) do not block the
+      # installer. The step fails on any diagnostic in the Traktor NML files,
+      # on any rustc compile error anywhere, and on a failure that left no
+      # located diagnostic (a build script or dependency error).
+      - name: Lint the Traktor NML Rust code
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/clippy.txt"
+          set +e
+          cargo clippy -p rbl-core -p rbl-db -p rbl-index -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          traktor_files='(^|[/\\])(nml([/\\][^:]*)?|nml_source|nml_export|nml_import|traktor|mpeg|file_system)\.rs:[0-9]+:[0-9]+: (warning|error)'
+          failed=0
+          if grep -E "$traktor_files" "$log"; then
+            echo "::error::Clippy reports the diagnostics above in the Traktor NML code."
+            failed=1
+          fi
+          if grep -E 'error\[E[0-9]{4}\]' "$log"; then
+            echo "::error::The Rust code does not compile."
+            failed=1
+          fi
+          if [ "$status" -ne 0 ] && [ "$failed" -eq 0 ]; then
+            if grep -qE ':[0-9]+:[0-9]+: error' "$log"; then
+              echo "::warning::Clippy denies code outside the Traktor NML files, so crates depending on it were not linted."
+            else
+              echo "::error::Clippy failed with exit code $status without a located diagnostic."
+              failed=1
+            fi
+          fi
+          exit "$failed"
+
+      # Full suites, not only the Traktor tests, so regressions in the
+      # existing rekordbox XML import and export show up too.
+      - name: Test the Rust crates touched by Traktor NML
+        if: ${{ !cancelled() }}
+        env:
+          RB_LITE_TEST: "1"
+        run: cargo test -p rbl-core -p rbl-db -p rbl-index -p rbxport --no-fail-fast
 
       - name: Build the installer
         run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.fork.conf.json
