@@ -10,13 +10,20 @@ action is a one-time copy in one direction.
 
 | Menu item | What it does | Before you start |
 | --- | --- | --- |
-| **Export Collection for Traktor (nml)…** | Writes the whole collection to a new `.nml` file wherever you save it. Traktor's own collection is not touched. | None. Afterwards, load the file in Traktor with **Import another Collection** (right-click **Track Collection**). |
+| **Export Collection for Traktor (nml)…** | Writes the whole collection to a new `.nml` file wherever you save it (suggested name `rbxport for Traktor.nml`). Traktor's own collection is not touched. | None. Afterwards, load the file in Traktor with **Import another Collection** (right-click **Track Collection**). |
 | **Write into Traktor collection…** | Merges the collection into Traktor's own `collection.nml`, after a backup. | Quit Traktor. |
 | **Import Traktor collection (nml)…** | Reads a `collection.nml` (or an exported `.nml`) and adds only what the library lacks. | Quit rekordbox, as for any library edit. |
 
+The separate export refuses to save over Traktor's own collection: the
+`collection.nml` RBXport detects, or any `collection.nml` in a
+`Traktor <version>` folder. The message points you to **Write into Traktor
+collection…**, which backs the file up first and keeps what Traktor holds.
+
 Each action lists the tracks it left out, with the reason, in a dialog
 afterwards. Export leaves out a track with no file path or one that is not on
-a local disk; import leaves out a track whose file is not there.
+a local disk; import leaves out a track whose file is not there. The import
+dialog also opens to count hot cues moved to memory cues, Traktor beat grids
+left to analysis, and Traktor's skipped `AutoGrid` cues.
 
 ## Write into Traktor collection
 
@@ -28,7 +35,8 @@ a local disk; import leaves out a track whose file is not there.
    next to it. An earlier backup is never overwritten. This is not Traktor's
    own `Backup/Collection` folder, which Traktor rotates.
 4. RBXport merges its collection in and replaces the file in one step. The
-   status line shows how many tracks were updated and added, and the backup path.
+   status line shows how many tracks and playlists were updated and added,
+   how many hot cues beyond H became memory cues, and the backup path.
 
 Nothing is written when:
 
@@ -38,13 +46,17 @@ Nothing is written when:
 | The file changed (size or modification time) while the export was built | The Traktor collection changed while exporting. Nothing was written; try again. |
 | The backup could not be made | The Traktor collection could not be backed up; nothing was written. |
 | The file is not a Traktor collection | That is not a Traktor collection. |
+| The file ends before the collection does, or holds fewer tracks than it declares | The Traktor collection is incomplete or damaged; nothing was written. |
 
 How the merge treats Traktor's data:
 
 | Item | Result |
 | --- | --- |
 | Track already in Traktor (matched by file path) | RBXport's value wherever RBXport has one; Traktor's value where RBXport's is empty. Play count: the higher of the two. Release date: changed only when the year differs. Date added, bitrate, size and length stay Traktor's. |
-| Cues and beat grid of a matched track | Each replaced as a whole when RBXport has some for that track, including Traktor's cue colours; kept when RBXport has none. |
+| Hot cues of a matched track | Merged per slot. RBXport's cue takes each slot it fills; Traktor's cues and loops in the other slots stay, with their colours, Traktor's `AutoGrid` cue among them. |
+| Memory cues and loops of a matched track | Traktor's stay, unless RBXport has one of the same kind (cue or loop) within 1 ms, which replaces it. |
+| Fade-in, fade-out and load markers | Always kept. One in a slot RBXport fills becomes a memory marker. |
+| Beat grid and BPM of a matched track | Replaced when RBXport has a grid; otherwise Traktor's grid and BPM stay. RBXport's BPM is written without a grid only where Traktor has no grid. |
 | Traktor-only data | Kept: analysis values, stems, smart playlists, `_LOOPS`, `_RECORDINGS` and anything else RBXport does not write. |
 | Track not in Traktor | Added. |
 | Playlist or folder | Matched by name under the same parent. A matched playlist lists RBXport's tracks in RBXport's order, then the tracks only Traktor had. Nothing is removed. |
@@ -61,14 +73,15 @@ How the merge treats Traktor's data:
 | Rating | Yes | Yes, rounded to the nearest star |
 | Track colour | Yes, see [colours](#track-colours) | Yes, see [colours](#track-colours) |
 | Key | Yes; a key RBXport cannot read is left out | Yes, from Traktor's numeric key; when that is missing, from key text such as `Am` (Open Key text such as `10m` is not read) |
-| BPM | The beat grid's first tempo, else the stored BPM | Only onto a track without a BPM, and only between 20 and 400 |
+| BPM | The beat grid's first tempo, else the stored BPM; a write changes it only with the grid (see above) | Only onto a track without a BPM, and only between 20 and 400 |
 | Beat grid | One marker per constant-tempo section; more than 16 sections become one marker at the average tempo. Locked, so Traktor's analysis does not overwrite it. | No. The report counts these tracks; analysis sets the grid. |
-| Hot cues A–H | Traktor hot cues 1–8 | Traktor hot cues 1–8 become A–H; a cue whose slot is taken becomes a memory cue |
+| Hot cues A–H | Traktor hot cues 1–8 | Traktor hot cues 1–8 become A–H; a cue whose slot is taken, or with a slot number above 8, becomes a memory cue |
 | Hot cues I–P | Memory cues (Traktor has 8 hot cue slots); the status line counts them | Not applicable |
 | Memory cues | Yes; one at the same position as an exported hot cue (within 1 ms) is left out as a duplicate | Yes |
 | Loops | Yes, as hot or memory loops like cues | Yes; a loop whose length rounds to 0 ms becomes a cue point |
 | Fade-in, fade-out and load markers | Not applicable | Become plain cues |
 | Cue names | Yes; an unnamed cue gets Traktor's `n.n.` | Yes, except Traktor's placeholders `n.n.`, `AutoGrid` and `Beat Marker` |
+| Traktor's `AutoGrid` cue | Not applicable | Skipped: a plain cue named `AutoGrid` within 5 ms of the first grid marker. The report counts them. |
 | Cue colours | No | No |
 | Playlists and folders | Yes, the same tree | Yes |
 | Intelligent playlists | As a plain playlist of the tracks the rule matches now | Not applicable |
@@ -90,18 +103,23 @@ Traktor number shows is not confirmed yet; see [Open questions](#open-questions)
 1. A track whose file is not in the library is imported from the file first.
    It then takes every non-empty Traktor value that differs from the file's tags.
 2. A track already in the library keeps every value it has. A tag is written
-   only where the library's is empty.
+   only where the library's is empty. On Windows, a path that differs from a
+   library track's only in letter case (A–Z) finds that track; when two or more
+   tracks match that way, the track is skipped and reported.
 3. BPM follows its own rule: only onto a track without one (see the table above).
 4. Cues and loops are added, never moved or removed. A Traktor cue within 5 ms
-   of one the track already has, both cues or both loops, counts as already there.
+   of one the track already has, both cues or both loops, counts as already
+   there, even when its hot cue slot is free.
 5. A playlist or folder with the same name under the same parent is reused; a
    reused playlist gets only the tracks it lacks, at the end. Only tracks that
    were found or imported join playlists.
 6. A value or track that cannot be written is reported, and the import goes on.
+   The exception is rekordbox: if it starts during the import, the import stops
+   with an error. What was written before that stays.
 
-New tracks join the analysis queue when Auto Analysis is on. **Edit › Undo**
-does not reverse an import; create a backup under **Preferences → Backups**
-first if you want a way back.
+New tracks join the analysis queue when Auto Analysis is on. An import has no
+Undo: **Edit › Undo** does not reverse it. Create a backup under
+**Preferences → Backups** first if you want a way back.
 
 ## MP3 timing correction
 
@@ -131,5 +149,5 @@ These defaults are unconfirmed. A test in Traktor settles each one.
 | Which colour is each Traktor colour number 1–7? | The table above | Give seven tracks one colour each in Traktor, quit it, and compare the `COLOR` values in `collection.nml`. |
 | What does Traktor's **Import another Collection** do with tracks it already has? | Both export routes are offered | Import an exported file and check whether cues and tags changed. |
 | Should exported beat grids be locked? | Locked | Say whether you want Traktor to re-analyse grids. |
-| Should a write replace Traktor's cues and grid, or only fill what Traktor lacks? | Replace when RBXport has some | Say which you prefer. |
+| Should a write replace Traktor's cues and grid, or only fill what Traktor lacks? | RBXport takes the hot cue slots it fills and replaces the grid when it has one | Say which you prefer. |
 | Should Traktor beat grids be imported? | Not imported | Say whether you need them. |
