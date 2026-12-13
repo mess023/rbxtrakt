@@ -121,7 +121,8 @@ mod tests {
         assert_eq!(markers.len(), 1);
         assert!(near(markers[0].start_ms, 1037.0, 1e-9), "{markers:?}");
         assert!(near(markers[0].bpm, 128.0, 0.01), "{markers:?}");
-        assert!(grid_markers(&[]).is_empty());
+        let none = grid_markers(&[]);
+        assert!(none.is_empty(), "no beats, no markers: {none:?}");
         // A single beat keeps its stored tempo.
         let single = grid_markers(&beats(0, 12_400, 1, 1));
         assert_eq!(single, [GridMarker { start_ms: 0.0, bpm: 124.0 }]);
@@ -196,9 +197,9 @@ mod tests {
         writer.set_cue_comment(&named, "Drop").unwrap();
         writer.set_cue_comment(&blank, "   ").unwrap();
 
-        let names = cue_names(writer.library().connection()).unwrap();
-        assert_eq!(names.get(&named.parse::<u32>().unwrap()).map(String::as_str), Some("Drop"));
-        assert!(!names.contains_key(&unnamed.parse::<u32>().unwrap()));
-        assert!(!names.contains_key(&blank.parse::<u32>().unwrap()));
+        let stored = cue_names(writer.library().connection()).unwrap();
+        assert_eq!(stored.get(&named.parse::<u32>().unwrap()).map(String::as_str), Some("Drop"));
+        assert!(!stored.contains_key(&unnamed.parse::<u32>().unwrap()));
+        assert!(!stored.contains_key(&blank.parse::<u32>().unwrap()));
     }
 }

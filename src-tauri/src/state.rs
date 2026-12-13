@@ -963,7 +963,7 @@ impl AppState {
         }
         let master = self.location()?.master_db;
         // The id must still name the file that played, as `loaded_rows` checks.
-        if !self.library()?.audio_path_of(track).is_some_and(|path| std::path::Path::new(path) == loaded) {
+        if self.library()?.audio_path_of(track).is_none_or(|path| std::path::Path::new(path) != loaded) {
             return Ok(None);
         }
         // Saved before waiting for the gate, which a backup or an import

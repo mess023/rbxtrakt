@@ -662,9 +662,9 @@ mod tests {
                 CueKind::Loop
             ]
         );
-        assert!(close(first.cues[5].len_ms, 1935.483_871) && close(first.cues[5].start_ms, 5000.0));
+        assert!(close(first.cues[5].len_ms, 1_935.483_871) && close(first.cues[5].start_ms, 5000.0));
         assert!(close(first.cues[8].start_ms, 8000.0) && close(first.cues[8].len_ms, 0.0));
-        assert!(close(first.cues[9].start_ms, 9000.0) && close(first.cues[9].len_ms, 3870.967_742));
+        assert!(close(first.cues[9].start_ms, 9000.0) && close(first.cues[9].len_ms, 3_870.967_742));
         assert_eq!(cue_name(&first.cues[0].name), "");
         assert_eq!(cue_name(&first.cues[1].name), "Drop");
         assert_eq!(cue_name(&first.cues[7].name), "VOC");

@@ -133,7 +133,7 @@ fn lead_frames<R: Read + Seek>(reader: &mut R) -> std::io::Result<i64> {
     Ok(lead_in(&stream_start(reader)?))
 }
 
-/// Up to [`SCAN_BYTES`] of the stream after its ID3v2 tags.
+/// Up to [`SCAN_BYTES`] of the stream after its `ID3v2` tags.
 fn stream_start<R: Read + Seek>(reader: &mut R) -> std::io::Result<Vec<u8>> {
     let mut at = 0u64;
     // ID3v2 tags, one after another, as rekordbox's analyzer skips them.

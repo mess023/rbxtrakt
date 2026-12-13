@@ -518,7 +518,6 @@ pub fn real_play_times(plays: &[HistoryPlay], own: &HashSet<String>) -> HashMap<
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
-    use std::io::Write as _;
 
     const RATE: u32 = 48_000;
     /// The ticker's period.

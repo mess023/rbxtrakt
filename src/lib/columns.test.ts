@@ -69,7 +69,7 @@ describe("the catalogue", () => {
 
   it("keeps the row number hidden through sanitise, and only when stored as true", () => {
     const hidden = toggleColumn(defaultLayout(), "trackNo");
-    expect(sanitise(JSON.parse(JSON.stringify(hidden))).trackNoHidden).toBe(true);
+    expect(sanitise(hidden).trackNoHidden).toBe(true);
     expect(sanitise({ ...defaultLayout(), trackNoHidden: "yes" }).trackNoHidden).toBeUndefined();
   });
 
@@ -349,7 +349,7 @@ describe("squeezeColumns", () => {
     const squeezed = squeezeColumns(layout, resolve(layout), 200);
     const narrowest = Math.min(...resolve(squeezed).map((column) => column.width));
     expect(narrowest).toBeLessThan(MIN_COLUMN_WIDTH);
-    expect(sanitise(JSON.parse(JSON.stringify(squeezed)))).toEqual(squeezed);
+    expect(sanitise(squeezed)).toEqual(squeezed);
   });
 
   it("keeps the fixed-width Artwork at its width", () => {

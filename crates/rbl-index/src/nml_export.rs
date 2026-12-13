@@ -489,8 +489,8 @@ mod tests {
         fixture.keys.insert(1, "F#m".to_owned());
         fixture.keys.insert(3, String::new());
         let (doc, _) = fixture.export(&lib, &no_timing);
-        let names: Vec<&str> = doc.tracks[0].cues.iter().map(|cue| cue.name.as_str()).collect();
-        assert_eq!(names, ["Drop", ""]);
+        let labels: Vec<&str> = doc.tracks[0].cues.iter().map(|cue| cue.name.as_str()).collect();
+        assert_eq!(labels, ["Drop", ""]);
         assert_eq!((doc.tracks[0].key, doc.tracks[0].key_text.as_str()), (Some(18), "F#m"));
         assert_eq!((doc.tracks[1].key, doc.tracks[1].key_text.as_str()), (Some(0), "C"), "the index's key when none is committed");
         assert_eq!((doc.tracks[2].key, doc.tracks[2].key_text.as_str()), (None, ""), "a cleared committed key wins");

@@ -15,6 +15,7 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
 use super::tree::{self, Element};
@@ -119,10 +120,10 @@ fn merge_tracks(
                 written.entry(normal).or_insert(actual);
                 report.tracks_updated += 1;
             }
-        } else if !written.contains_key(&normal) {
+        } else if let Entry::Vacant(free) = written.entry(normal) {
             // A second track of ours on the same file would only duplicate the entry.
             added.push(entry_element(&track, stamp));
-            written.insert(normal, key);
+            free.insert(key);
             report.tracks_added += 1;
         }
     }
@@ -240,27 +241,24 @@ fn merged_cues(old: Vec<Element>, ours: &[NmlCue]) -> Vec<Element> {
         .into_iter()
         .filter_map(|mut cue| {
             let slot = hot_slot(&cue);
-            match cue_type(&cue) {
-                Some(kind @ (0 | 5)) => {
-                    let replaced = slot.map_or_else(
-                        || {
-                            let start = real(&cue, "START");
-                            ours.iter().any(|our| {
-                                our.hotcue.is_none()
-                                    && (our.kind == CueKind::Loop) == (kind == 5)
-                                    && start.is_some_and(|start| (our.start_ms - start).abs() <= 1.0)
-                            })
-                        },
-                        fills,
-                    );
-                    (!replaced).then_some(cue)
+            if let Some(kind @ (0 | 5)) = cue_type(&cue) {
+                let replaced = slot.map_or_else(
+                    || {
+                        let start = real(&cue, "START");
+                        ours.iter().any(|our| {
+                            our.hotcue.is_none()
+                                && (our.kind == CueKind::Loop) == (kind == 5)
+                                && start.is_some_and(|start| (our.start_ms - start).abs() <= 1.0)
+                        })
+                    },
+                    fills,
+                );
+                (!replaced).then_some(cue)
+            } else {
+                if slot.is_some_and(fills) {
+                    cue.set_attr("HOTCUE", "-1");
                 }
-                _ => {
-                    if slot.is_some_and(fills) {
-                        cue.set_attr("HOTCUE", "-1");
-                    }
-                    Some(cue)
-                }
+                Some(cue)
             }
         })
         .collect();

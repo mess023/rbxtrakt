@@ -550,7 +550,8 @@ mod tests {
         let error = write_into_collection(&path, &|| true, &stamp(), ours).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Busy);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
-        assert!(backups(dir.path()).is_empty());
+        let written = backups(dir.path());
+        assert!(written.is_empty(), "no backup is made: {written:?}");
     }
 
     #[test]
@@ -603,7 +604,8 @@ mod tests {
         assert_eq!(error.kind, ErrorKind::Malformed);
         assert_eq!(error.message, INCOMPLETE_COLLECTION);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), short);
-        assert!(backups(dir.path()).is_empty());
+        let written = backups(dir.path());
+        assert!(written.is_empty(), "no backup is made: {written:?}");
     }
 
     #[test]

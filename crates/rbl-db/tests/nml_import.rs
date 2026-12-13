@@ -334,7 +334,7 @@ mod nml_import {
         let id_a = f.writer.import_file(&a).unwrap();
         let id_b = f.writer.import_file(&b).unwrap();
         let list = f.writer.create_playlist("Warm up", ROOT).unwrap();
-        f.writer.add_tracks(&list, &[id_b.clone()]).unwrap();
+        f.writer.add_tracks(&list, std::slice::from_ref(&id_b)).unwrap();
 
         let document = collection(
             &[entry(&a, r#"TITLE="A""#, ""), entry(&b, r#"TITLE="B""#, ""), entry(&c, r#"TITLE="C""#, "")],
