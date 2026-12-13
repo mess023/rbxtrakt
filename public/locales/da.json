@@ -1993,5 +1993,6 @@
   "Updated {updated} and added {added} playlists.": "Updated {updated} and added {added} playlists.",
   "Hot cues beyond H that became memory cues: {count}": "Hot cues beyond H that became memory cues: {count}",
   "That is Traktor's own collection. To update it, use Write into Traktor collection… instead: it backs the file up first and keeps what Traktor holds.": "That is Traktor's own collection. To update it, use Write into Traktor collection… instead: it backs the file up first and keeps what Traktor holds.",
-  "Traktor's automatic AutoGrid cues skipped: {count}": "Traktor's automatic AutoGrid cues skipped: {count}"
+  "Traktor's automatic AutoGrid cues skipped: {count}": "Traktor's automatic AutoGrid cues skipped: {count}",
+  "The Traktor collection is incomplete or damaged; nothing was written.": "The Traktor collection is incomplete or damaged; nothing was written."
 }
