@@ -99,7 +99,7 @@ pub async fn import_traktor<R: Runtime>(
     let state_for_reload = Arc::clone(&state);
     let writing = Arc::clone(&state);
     let progress_app = app.clone();
-    let (report, wrote) = blocking("import_traktor", move || {
+    let (outcome, changed) = blocking("import_traktor", move || {
         let text = std::fs::read_to_string(&path).map_err(|e| {
             AppError::new(ErrorKind::NotFound, "That file could not be read.").with_detail(e.to_string())
         })?;
@@ -112,9 +112,18 @@ pub async fn import_traktor<R: Runtime>(
         let mut on_progress =
             |done: usize, total: usize| emit_progress(&progress_app, &path, "writing", done, total);
         let _gate = writing.edit_gate.lock();
-        let report = writing
-            .write(|writer| rbl_db::nml::import(writer, &document, &options, &mut on_progress))
-            .map_err(write_error)?;
+        // An import that stops halfway keeps the rows it wrote; the library
+        // is reloaded for those too.
+        let mut partial = false;
+        let written = writing.write(|writer| {
+            let result = rbl_db::nml::import(writer, &document, &options, &mut on_progress);
+            partial = result.is_err() && writer.library().connection().total_changes() > 0;
+            result
+        });
+        let report = match written {
+            Ok(report) => report,
+            Err(error) => return Ok((Err(write_error(error)), partial)),
+        };
         let wrote = [
             report.imported,
             report.fields_filled,
@@ -130,14 +139,16 @@ pub async fn import_traktor<R: Runtime>(
         if wrote {
             wrote_outside_history(&writing, false);
         }
-        Ok((import_dto(report), wrote))
+        Ok((Ok(import_dto(report)), wrote))
     })
     .await?;
-    if wrote {
-        reload(app.clone(), Arc::clone(&state_for_reload)).await?;
+    if changed {
+        let reloaded = reload(app.clone(), Arc::clone(&state_for_reload)).await;
         announce_history(&app, &state_for_reload);
+        // The import's own error wins over a failed reload.
+        return outcome.and_then(|report| reloaded.map(|_| report));
     }
-    Ok(report)
+    outcome
 }
 
 /// The newest `Traktor <version>/collection.nml` under `native_instruments`:
@@ -202,13 +213,12 @@ fn write_into_collection(
     let text = std::fs::read_to_string(path).map_err(|e| {
         AppError::new(ErrorKind::NotFound, "The Traktor collection could not be read.").with_detail(e.to_string())
     })?;
+    // Checked before the backup, so a file that is not a whole Traktor
+    // collection gets no backup folder next to it.
+    rbl_core::nml::merge(&text, &NmlDocument::default(), stamp).map_err(|error| merge_error(&error))?;
     let backup = back_up(path)?;
     let (document, export) = build()?;
-    let (merged, merge) = rbl_core::nml::merge(&text, &document, stamp)
-        .map_err(|error| match error {
-            rbl_core::nml::MergeError::NotACollection => AppError::new(ErrorKind::Malformed, NOT_A_COLLECTION),
-            rbl_core::nml::MergeError::Incomplete => AppError::new(ErrorKind::Malformed, INCOMPLETE_COLLECTION),
-        })?;
+    let (merged, merge) = rbl_core::nml::merge(&text, &document, stamp).map_err(|error| merge_error(&error))?;
     if traktor_running() {
         return Err(busy());
     }
@@ -222,6 +232,13 @@ fn write_into_collection(
         AppError::new(ErrorKind::Internal, "The Traktor collection could not be written.").with_detail(e.to_string())
     })?;
     Ok(CollectionWrite { export, merge, backup })
+}
+
+fn merge_error(error: &rbl_core::nml::MergeError) -> AppError {
+    match error {
+        rbl_core::nml::MergeError::NotACollection => AppError::new(ErrorKind::Malformed, NOT_A_COLLECTION),
+        rbl_core::nml::MergeError::Incomplete => AppError::new(ErrorKind::Malformed, INCOMPLETE_COLLECTION),
+    }
 }
 
 /// Length and modification time: what tells that the file changed.
@@ -570,6 +587,7 @@ mod tests {
         let error = write_into_collection(&path, &|| false, &stamp(), ours).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Malformed);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "<rss></rss>");
+        assert!(!dir.path().join("Backup").exists());
 
         let missing = write_into_collection(&dir.path().join("none.nml"), &|| false, &stamp(), ours).unwrap_err();
         assert_eq!(missing.kind, ErrorKind::NotFound);
@@ -577,7 +595,7 @@ mod tests {
 
     #[test]
     fn a_collection_short_of_its_entries_is_refused_as_incomplete() {
-        let (_dir, path, original) = collection();
+        let (dir, path, original) = collection();
         let short = original.replace("<COLLECTION ENTRIES=\"1\">", "<COLLECTION ENTRIES=\"2\">");
         assert_ne!(short, original);
         std::fs::write(&path, &short).unwrap();
@@ -585,6 +603,20 @@ mod tests {
         assert_eq!(error.kind, ErrorKind::Malformed);
         assert_eq!(error.message, INCOMPLETE_COLLECTION);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), short);
+        assert!(backups(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn a_new_entry_keeps_the_volume_id_the_collection_uses_for_its_drive() {
+        let (_dir, path, _original) = collection();
+        let mut ours = document(&["b.mp3"]);
+        for track in &mut ours.tracks {
+            track.location.volume_id = "ffffffff".into();
+        }
+        write_into_collection(&path, &|| false, &stamp(), || Ok((ours, NmlExportReport::default()))).unwrap();
+        let merged = NmlDocument::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let ids: Vec<&str> = merged.tracks.iter().map(|track| track.location.volume_id.as_str()).collect();
+        assert_eq!(ids, ["1a2b3c4d", "1a2b3c4d"]);
     }
 
     #[test]
