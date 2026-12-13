@@ -93,7 +93,9 @@ pub struct Look {
     pub looping: bool,
     /// The loop's length in frames, 0 for none.
     pub loop_frames: u64,
-    /// Playing out loud, past any quantized start.
+    /// Playing out loud, past any quantized start and any pre-roll silence
+    /// before time zero, so neither counts toward the 90 s and the run is
+    /// measured afresh from the first audible frame.
     pub sounding: bool,
 }
 
@@ -107,7 +109,7 @@ impl Look {
             tempo: deck.tempo,
             looping: deck.looping,
             loop_frames: deck.loop_out_frames.saturating_sub(deck.loop_in_frames),
-            sounding: deck.playing && deck.loaded && deck.start_in_frames == 0,
+            sounding: deck.playing && deck.loaded && deck.start_in_frames == 0 && deck.pre_roll_frames == 0,
         }
     }
 }
