@@ -1,2 +1,3 @@
 # Native waveform payloads must not undergo text or line-ending conversion.
 *.blue-preview binary
+crates/rbl-core/src/nml/testdata/*.nml text eol=lf

@@ -5,18 +5,22 @@
 //! elements and attributes (`AUDIO_ID`, `LOUDNESS`, `STEMS`, `SETS`,
 //! `INDEXING`, smart lists, anything unknown) come back as they were. An
 //! entry rbxport also has gets rbxport's value wherever rbxport has one and
-//! keeps Traktor's everywhere else; nothing is erased. Cues and the grid
-//! are replaced as a block, and only when rbxport has some (open question
-//! Q5). Merging the same document twice with the same stamp gives the same
-//! bytes.
+//! keeps Traktor's everywhere else. Cues merge per hot cue slot: rbxport's
+//! cue takes a slot it fills, Traktor's cues in the other slots stay, and so
+//! do its fade, load and other markers and its memory cues rbxport has no
+//! copy of. The grid, and with it the tempo, is replaced only when rbxport
+//! has one. A collection that was cut short or lost entries is refused
+//! rather than written back smaller. Merging the same document twice with
+//! the same stamp gives the same bytes.
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use super::tree::{self, Element};
 use super::{
     cue_elements, entry_element, grid_elements, node_element, normalized_key, number, playlist_entry, ranking,
-    release_date, root_node, set_text, NmlDocument, NmlNode, NmlStamp, NmlTrack,
+    real, release_date, root_node, set_text, CueKind, NmlCue, NmlDocument, NmlNode, NmlStamp, NmlTrack, GRID_TYPE,
 };
 
 /// The children of an `ENTRY` in Traktor's order. A missing one is inserted
@@ -39,6 +43,10 @@ pub struct MergeReport {
 pub enum MergeError {
     #[error("that file is not a Traktor collection")]
     NotACollection,
+    /// The file ends before the collection does, or holds fewer entries than
+    /// it says: writing it back would lose tracks.
+    #[error("that Traktor collection is incomplete or damaged; nothing was written")]
+    Incomplete,
 }
 
 /// `existing` merged with `ours`; everything else in `existing` is kept.
@@ -50,9 +58,14 @@ pub enum MergeError {
 /// siblings; a matched playlist lists our tracks in our order and then the
 /// tracks only Traktor had.
 pub fn merge(existing: &str, ours: &NmlDocument, stamp: &NmlStamp) -> Result<(String, MergeReport), MergeError> {
-    let mut root = tree::parse(existing).filter(|root| root.name == "NML").ok_or(MergeError::NotACollection)?;
+    let (mut root, closed) =
+        tree::parse_with_close(existing).filter(|(root, _)| root.name == "NML").ok_or(MergeError::NotACollection)?;
     let mut report = MergeReport::default();
     let collection = root.child_mut("COLLECTION").ok_or(MergeError::NotACollection)?;
+    let declared = collection.attr("ENTRIES").and_then(|count| count.trim().parse::<usize>().ok()).unwrap_or(0);
+    if !closed || collection.children_named("ENTRY").count() < declared {
+        return Err(MergeError::Incomplete);
+    }
     let keys = merge_tracks(collection, &ours.tracks, stamp, &mut report);
     merge_playlists(&mut root, &ours.playlists, &keys, &mut report);
     let mut out = String::with_capacity(existing.len() + ours.tracks.len() * 2048);
@@ -125,7 +138,9 @@ fn update_entry(entry: &mut Element, track: &NmlTrack, stamp: &NmlStamp) {
         set_text(album, "TITLE", &track.album);
     }
     update_info(child_or_insert(entry, "INFO", after("INFO")), track);
-    if let Some(bpm) = track.bpm {
+    // The tempo follows the grid: written only with our grid, or where
+    // Traktor has none, so the two never disagree.
+    if let Some(bpm) = track.bpm.filter(|_| !track.grid.is_empty() || !has_grid(entry)) {
         let tempo = child_or_insert(entry, "TEMPO", after("TEMPO"));
         tempo.set_attr("BPM", &number(bpm));
         if tempo.attr("BPM_QUALITY").is_none() {
@@ -179,8 +194,9 @@ fn update_info(info: &mut Element, track: &NmlTrack) {
     }
 }
 
-/// The grid and the cues, each replaced only when rbxport has some, as one
-/// block where the first `CUE_V2` was (else before `STEMS`, else last).
+/// The grid and the cues as one block where the first `CUE_V2` was (else
+/// before `STEMS`, else last): our grid when we have one, else Traktor's;
+/// the cues as [`merged_cues`] gives them when we have some, else Traktor's.
 fn replace_cues(entry: &mut Element, track: &NmlTrack) {
     if track.grid.is_empty() && track.cues.is_empty() {
         return;
@@ -190,11 +206,77 @@ fn replace_cues(entry: &mut Element, track: &NmlTrack) {
         std::mem::take(&mut entry.children).into_iter().partition(|child| child.name == "CUE_V2");
     entry.children = kept;
     let (old_grid, old_cues): (Vec<Element>, Vec<Element>) =
-        old.into_iter().partition(|cue| cue.attr("TYPE").map(str::trim) == Some("4"));
+        old.into_iter().partition(|cue| cue_type(cue) == Some(GRID_TYPE));
     let mut block = if track.grid.is_empty() { old_grid } else { grid_elements(&track.grid) };
-    block.extend(if track.cues.is_empty() { old_cues } else { cue_elements(&track.cues) });
+    block.extend(if track.cues.is_empty() { old_cues } else { merged_cues(old_cues, &track.cues) });
     let at = first.unwrap_or_else(|| insert_index(entry, after("CUE_V2"))).min(entry.children.len());
     entry.children.splice(at..at, block);
+}
+
+/// Traktor's cues with ours, per slot: our cue takes each hot cue slot it
+/// fills. Traktor's cues and loops in other slots stay; a memory cue or loop
+/// of Traktor's goes only when we have one of the same kind within a
+/// millisecond. Every other marker (fade-in, fade-out, load) stays, as a
+/// memory marker when we fill its slot. Hot cues by slot, then memory cues
+/// by position; an equal pair keeps its order, so a second merge changes
+/// nothing.
+fn merged_cues(old: Vec<Element>, ours: &[NmlCue]) -> Vec<Element> {
+    let fills = |slot: u8| ours.iter().any(|cue| cue.hotcue == Some(slot));
+    let mut cues: Vec<Element> = old
+        .into_iter()
+        .filter_map(|mut cue| {
+            let slot = hot_slot(&cue);
+            match cue_type(&cue) {
+                Some(kind @ (0 | 5)) => {
+                    let replaced = slot.map_or_else(
+                        || {
+                            let start = real(&cue, "START");
+                            ours.iter().any(|our| {
+                                our.hotcue.is_none()
+                                    && (our.kind == CueKind::Loop) == (kind == 5)
+                                    && start.is_some_and(|start| (our.start_ms - start).abs() <= 1.0)
+                            })
+                        },
+                        fills,
+                    );
+                    (!replaced).then_some(cue)
+                }
+                _ => {
+                    if slot.is_some_and(fills) {
+                        cue.set_attr("HOTCUE", "-1");
+                    }
+                    Some(cue)
+                }
+            }
+        })
+        .collect();
+    cues.extend(cue_elements(ours));
+    cues.sort_by(cue_order);
+    cues
+}
+
+/// Hot cues by slot, then memory cues; each by position.
+fn cue_order(left: &Element, right: &Element) -> Ordering {
+    let left_slot = hot_slot(left);
+    let right_slot = hot_slot(right);
+    let left_start = real(left, "START").unwrap_or(0.0);
+    let right_start = real(right, "START").unwrap_or(0.0);
+    (left_slot.is_none(), left_slot).cmp(&(right_slot.is_none(), right_slot)).then(left_start.total_cmp(&right_start))
+}
+
+/// `CUE_V2 TYPE`.
+fn cue_type(cue: &Element) -> Option<u8> {
+    cue.attr("TYPE").and_then(|kind| kind.trim().parse::<u8>().ok())
+}
+
+/// `CUE_V2 HOTCUE` when it names a slot; `None` for a memory cue (`-1`).
+fn hot_slot(cue: &Element) -> Option<u8> {
+    cue.attr("HOTCUE").and_then(|slot| slot.trim().parse::<u8>().ok())
+}
+
+/// Whether the entry has a grid marker.
+fn has_grid(entry: &Element) -> bool {
+    entry.children_named("CUE_V2").any(|cue| cue_type(cue) == Some(GRID_TYPE))
 }
 
 /// Ensures `PLAYLISTS/NODE[$ROOT]/SUBNODES` and merges ours into it.
@@ -370,7 +452,7 @@ fn child_or_insert<'a>(parent: &'a mut Element, name: &str, before: &[&str]) -> 
 mod tests {
     use super::*;
     use crate::nml::tests::{stamp, FIXTURE};
-    use crate::nml::{CueKind, GridMarker, NmlCue, NmlLocation};
+    use crate::nml::{GridMarker, NmlLocation};
 
     const EIGHT: &str = "D:/:Music/:DJ/:eight.mp3";
     const CRAZY: &str = "D:/:Music/:DJ/:Live/:Beyoncé & Jay-Z — \"Crazy\" <Live>.mp3";
@@ -460,47 +542,103 @@ mod tests {
         assert_eq!((updated.genre.as_str(), updated.label.as_str()), ("Techno", "Label"));
         assert_eq!(updated.comment, "line one\nline two");
         assert_eq!((updated.rating, updated.colour, updated.key, updated.key_text.as_str()), (5, Some(1), Some(9), "A"));
-        assert_eq!(updated.bpm, Some(125.0));
+        assert_eq!(updated.bpm, Some(123.999_87), "Traktor's grid stays, so its tempo does too");
         assert_eq!(updated.play_count, 4, "the higher play count is kept");
         assert_eq!((updated.release_year, updated.import_date.as_str(), updated.file_size_kib), (2015, "2025/1/2", 11_720));
         assert_eq!((updated.album.as_str(), updated.track_number), ("Album", 3));
-        assert!(text.contains("<TEMPO BPM=\"125.000000\" BPM_QUALITY=\"100.000000\"></TEMPO>\n"));
+        assert!(text.contains("<TEMPO BPM=\"123.999870\" BPM_QUALITY=\"100.000000\"></TEMPO>\n"));
         assert!(text.contains("RELEASE_DATE=\"2015/1/1\""));
         assert!(text.contains("<ENTRY MODIFIED_DATE=\"2026/12/13\" MODIFIED_TIME=\"4000\" AUDIO_ID=\"AQID\" TITLE=\"New Title\""));
         // Traktor's cues and grid stay, since rbxport sent none.
         assert_eq!((updated.cues.len(), updated.grid.len()), (10, 1));
 
-        // An entry missing an element gets it in Traktor's place for it.
+        // An entry missing an element gets it in Traktor's place for it; with
+        // no grid in Traktor, our tempo is written.
         let crazy = track("/:Music/:DJ/:Live/:", "Beyoncé & Jay-Z — \"Crazy\" <Live>.mp3");
         let ours = NmlDocument { tracks: vec![NmlTrack { album: "Live".to_owned(), bpm: Some(90.0), ..crazy }], playlists: Vec::new() };
         let (text, _, _) = merged(&ours);
         let root = tree::parse(&text).unwrap();
         let names: Vec<&str> = entry_of(&root, "Beyoncé & Jay-Z — \"Crazy\" <Live>.mp3").children.iter().map(|child| child.name.as_str()).collect();
         assert_eq!(names, ["LOCATION", "ALBUM", "MODIFICATION_INFO", "INFO", "TEMPO", "MUSICAL_KEY"]);
+        assert!(text.contains("<TEMPO BPM=\"90.000000\" BPM_QUALITY=\"100.000000\"></TEMPO>\n"));
     }
 
     #[test]
-    fn merging_replaces_cues_and_grid_only_when_rbxport_has_them() {
+    fn merging_replaces_a_filled_slot_and_the_grid_only_when_rbxport_has_one() {
         let cue = NmlCue { name: "Intro".to_owned(), kind: CueKind::Cue, start_ms: 500.0, len_ms: 0.0, hotcue: Some(0) };
         let ours = NmlDocument { tracks: vec![NmlTrack { cues: vec![cue.clone()], ..eight() }], playlists: Vec::new() };
         let (text, _, doc) = merged(&ours);
-        assert_eq!(doc.tracks[0].cues, [cue]);
+        assert_eq!(doc.tracks[0].cues.len(), 10, "slot A is ours; Traktor's other nine cues stay");
+        assert_eq!(doc.tracks[0].cues[0], cue);
+        assert!(!text.contains("TYPE=\"0\" START=\"31.415926\""), "Traktor's cue in slot A is replaced");
         assert_eq!(doc.tracks[0].grid.len(), 1, "Traktor's grid stays");
         assert!(!doc.tracks[0].lock);
         let root = tree::parse(&text).unwrap();
         let names: Vec<&str> = entry_of(&root, "eight.mp3").children.iter().map(|child| child.name.as_str()).collect();
-        assert_eq!(
-            names,
-            ["LOCATION", "ALBUM", "MODIFICATION_INFO", "INFO", "TEMPO", "LOUDNESS", "MUSICAL_KEY", "CUE_V2", "CUE_V2", "STEMS"]
-        );
+        let mut expected = vec!["LOCATION", "ALBUM", "MODIFICATION_INFO", "INFO", "TEMPO", "LOUDNESS", "MUSICAL_KEY"];
+        expected.extend(["CUE_V2"; 11]);
+        expected.push("STEMS");
+        assert_eq!(names, expected);
 
         let grid = vec![GridMarker { start_ms: 57.0, bpm: 124.0 }];
-        let ours = NmlDocument { tracks: vec![NmlTrack { grid: grid.clone(), lock: true, ..eight() }], playlists: Vec::new() };
+        let ours =
+            NmlDocument { tracks: vec![NmlTrack { grid: grid.clone(), bpm: Some(124.0), lock: true, ..eight() }], playlists: Vec::new() };
         let (text, _, doc) = merged(&ours);
         assert_eq!(doc.tracks[0].grid, grid);
+        assert_eq!(doc.tracks[0].bpm, Some(124.0), "the tempo goes with our grid");
         assert_eq!(doc.tracks[0].cues.len(), 10, "Traktor's cues stay");
         assert!(doc.tracks[0].lock);
         assert!(text.contains("LOCK=\"1\" LOCK_MODIFICATION_TIME=\"2026-12-13T01:06:40\""));
+    }
+
+    #[test]
+    fn traktor_only_cues_and_markers_survive_a_merge() {
+        let cue = |name: &str, kind, start_ms, len_ms, hotcue| NmlCue { name: name.to_owned(), kind, start_ms, len_ms, hotcue };
+        let ours = NmlDocument {
+            tracks: vec![NmlTrack {
+                cues: vec![
+                    // Slot C holds Traktor's fade-in marker; slot H Traktor's "VOC".
+                    cue("Ours", CueKind::Cue, 2500.0, 0.0, Some(2)),
+                    cue("", CueKind::Cue, 7100.0, 0.0, Some(7)),
+                    // Copies of Traktor's memory cue and memory loop, within a millisecond.
+                    cue("", CueKind::Cue, 8000.4, 0.0, None),
+                    cue("", CueKind::Loop, 9000.0, 1000.0, None),
+                ],
+                ..eight()
+            }],
+            playlists: Vec::new(),
+        };
+        let (text, _, doc) = merged(&ours);
+        let cues = &doc.tracks[0].cues;
+        let kinds: Vec<(Option<u8>, CueKind)> = cues.iter().map(|cue| (cue.hotcue, cue.kind)).collect();
+        assert_eq!(
+            kinds,
+            [
+                (Some(0), CueKind::Cue),
+                (Some(1), CueKind::Cue),
+                (Some(2), CueKind::Cue),
+                (Some(3), CueKind::FadeOut),
+                (Some(4), CueKind::Load),
+                (Some(5), CueKind::Loop),
+                (Some(6), CueKind::Cue),
+                (Some(7), CueKind::Cue),
+                (None, CueKind::FadeIn),
+                (None, CueKind::Cue),
+                (None, CueKind::Loop),
+            ]
+        );
+        let starts = [31.415_926, 1000.0, 2500.0, 3000.0, 4000.0, 5000.0, 6000.0, 7100.0, 2000.0, 8000.4, 9000.0];
+        for (cue, start) in cues.iter().zip(starts) {
+            assert!((cue.start_ms - start).abs() < 1e-6, "{} != {start}", cue.start_ms);
+        }
+        assert!((cues[10].len_ms - 1000.0).abs() < 1e-6, "our loop replaces Traktor's copy");
+        // Traktor's own cue in a free slot keeps every attribute, its colour among them.
+        assert!(text.contains(
+            "<CUE_V2 NAME=\"AutoGrid\" DISPL_ORDER=\"0\" TYPE=\"0\" START=\"31.415926\" LEN=\"0.000000\" REPEATS=\"-1\" HOTCUE=\"0\" COLOR=\"#FFFFFF\">"
+        ));
+        assert!(text.contains("TYPE=\"1\" START=\"2000.000000\" LEN=\"0.000000\" REPEATS=\"-1\" HOTCUE=\"-1\""));
+        assert!(!text.contains("NAME=\"VOC\""));
+        assert_eq!(merge(&text, &ours, &stamp()).unwrap().0, text, "a second merge changes nothing");
     }
 
     #[test]
@@ -617,5 +755,21 @@ mod tests {
             assert_eq!(merge(text, &ours, &stamp()), Err(MergeError::NotACollection), "{text}");
         }
         assert_eq!(MergeError::NotACollection.to_string(), "that file is not a Traktor collection");
+    }
+
+    #[test]
+    fn a_collection_cut_short_or_missing_entries_is_refused() {
+        let ours = NmlDocument { tracks: vec![eight()], playlists: Vec::new() };
+        let whole = canonical_fixture();
+        let second = whole.find("<ENTRY MODIFIED_DATE=\"2026/12/13\" MODIFIED_TIME=\"5000\"").unwrap();
+        let end = whole.find("</COLLECTION>").unwrap();
+        // Cut off in the middle of the collection.
+        assert_eq!(merge(&whole[..second], &ours, &stamp()), Err(MergeError::Incomplete));
+        // Closed properly, but one entry short of the two it declares.
+        let short = format!("{}{}", &whole[..second], &whole[end..]);
+        assert_eq!(merge(&short, &ours, &stamp()), Err(MergeError::Incomplete));
+        // Recounted, the same file merges.
+        let recounted = short.replace("<COLLECTION ENTRIES=\"2\">", "<COLLECTION ENTRIES=\"1\">");
+        assert!(merge(&recounted, &ours, &stamp()).is_ok());
     }
 }

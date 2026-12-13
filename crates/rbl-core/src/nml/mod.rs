@@ -2,10 +2,10 @@
 //!
 //! A `collection.nml` holds one `ENTRY` per track (its `LOCATION`, tags,
 //! `TEMPO`, `MUSICAL_KEY` and `CUE_V2` cues, beat-grid markers among them)
-//! and the playlist tree under `PLAYLISTS`. The field mapping, the evidence
-//! for each fact and the open questions are in the Traktor design note
-//! (`tmp/traktor/design.md` while the feature is built). Positions here are
-//! Traktor's; converting from rekordbox's timeline is the caller's job
+//! and the playlist tree under `PLAYLISTS`. Facts marked [OBS] were read
+//! from collections Traktor wrote; [ASSUME] marks a mapping no Traktor
+//! document confirms. Positions here are Traktor's; converting from
+//! rekordbox's timeline is the caller's job
 //! ([`crate::mpeg::traktor_offset_ms`]).
 
 pub mod location;
@@ -26,9 +26,11 @@ pub const PLACEHOLDER_CUE_NAMES: [&str; 3] = ["n.n.", "AutoGrid", "Beat Marker"]
 pub const MAX_GRID_MARKERS: usize = 16;
 
 /// Traktor's `INFO COLOR` for rekordbox `ColorID` 1 to 8 (Pink, Red, Orange,
-/// Yellow, Green, Aqua, Blue, Purple). [ASSUME, open question Q2]
+/// Yellow, Green, Aqua, Blue, Purple). [ASSUME] Traktor's seven colours
+/// have no aqua, so aqua and blue share one.
 const TRAKTOR_COLOURS: [u8; 8] = [7, 1, 2, 3, 4, 5, 5, 6];
-/// rekordbox `ColorID` for Traktor's `INFO COLOR` 1 to 7. [ASSUME, Q2]
+/// rekordbox `ColorID` for Traktor's `INFO COLOR` 1 to 7. [ASSUME] The
+/// nearest rekordbox colour to each.
 const REKORDBOX_COLOURS: [u8; 7] = [2, 3, 4, 5, 7, 8, 1];
 /// The name a grid marker is written with.
 const GRID_MARKER_NAME: &str = "Beat Marker";

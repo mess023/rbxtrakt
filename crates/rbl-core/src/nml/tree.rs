@@ -4,8 +4,8 @@
 //! Traktor writes every element as `<TAG a="v">…</TAG>` followed by a line
 //! feed, never self-closing, and escapes attribute values with `&amp;`,
 //! `&lt;`, `&quot;`, `&#xA;` and `&#xD;`, leaving `>` and `'` raw and
-//! non-ASCII text as UTF-8 [OBS: a Traktor Pro 4 `collection.nml`, 2,501
-//! entries]. Writing a tree read from such a file gives the file back byte
+//! non-ASCII text as UTF-8 [OBS: a `collection.nml` Traktor Pro 4 wrote].
+//! Writing a tree read from such a file gives the file back byte
 //! for byte, which is what lets a merge leave everything it does not own
 //! alone.
 
@@ -91,13 +91,20 @@ impl Element {
 /// nothing open is ignored. `None` when there is no element, or when the
 /// nesting is deeper than any collection's.
 pub fn parse(text: &str) -> Option<Element> {
+    parse_with_close(text).map(|(root, _)| root)
+}
+
+/// [`parse`], and whether the first top-level element's own closing tag was
+/// read. A file cut short leaves it open: the tree then holds only what came
+/// before the cut.
+pub fn parse_with_close(text: &str) -> Option<(Element, bool)> {
     let mut stack: Vec<Element> = Vec::new();
     for tag in tags(text) {
         match tag {
             Tag::Open { name, attributes, closed } => {
                 let element = Element { name, attributes, children: Vec::new() };
                 if closed {
-                    let Some(parent) = stack.last_mut() else { return Some(element) };
+                    let Some(parent) = stack.last_mut() else { return Some((element, true)) };
                     parent.children.push(element);
                 } else {
                     if stack.len() >= MAX_DEPTH {
@@ -112,7 +119,9 @@ pub fn parse(text: &str) -> Option<Element> {
                 }
                 while let Some(element) = stack.pop() {
                     let matched = element.name == name;
-                    let Some(parent) = stack.last_mut() else { return Some(element) };
+                    // The root is popped only by its own name: `name` is open
+                    // somewhere on the stack, so the loop stops at it at the latest.
+                    let Some(parent) = stack.last_mut() else { return Some((element, true)) };
                     parent.children.push(element);
                     if matched {
                         break;
@@ -126,7 +135,7 @@ pub fn parse(text: &str) -> Option<Element> {
         parent.children.push(root);
         root = parent;
     }
-    Some(root)
+    Some((root, false))
 }
 
 /// An attribute value escaped as Traktor writes it: `&`, `<`, `"`, line
@@ -188,6 +197,16 @@ mod tests {
         assert_eq!(parse("no element here"), None);
         let deep = "<a>".repeat(MAX_DEPTH + 1);
         assert_eq!(parse(&deep), None);
+    }
+
+    #[test]
+    fn a_root_left_open_is_reported_as_cut_short() {
+        assert!(!parse_with_close("<A><B></B>").unwrap().1);
+        assert!(!parse_with_close("<A><B></C><D></D>").unwrap().1);
+        let (root, closed) = parse_with_close("<A><B><C></A>").unwrap();
+        assert!(closed, "the root's own closing tag closes what is still open in it");
+        assert_eq!(written(&root), "<A><B><C></C>\n</B>\n</A>\n");
+        assert!(parse_with_close("<A/>").unwrap().1);
     }
 
     #[test]

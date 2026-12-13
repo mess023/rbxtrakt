@@ -163,8 +163,8 @@ fn stream_start<R: Read + Seek>(reader: &mut R) -> std::io::Result<Vec<u8>> {
 /// its audio but carries no LAME tag, or one whose CRC is wrong, rekordbox is
 /// taken to skip it as well, so Traktor runs one frame ahead: dj-data-converter
 /// measured 26 ms there (its `offset.clj` cases B and C, issue #3).
-/// [ASSUME, Traktor design note Q1: this model predicts 0 for that cell and
-/// the measurement is followed instead.]
+/// [ASSUME] The frame model alone predicts 0 for that case; the measurement
+/// is followed instead.
 pub fn traktor_offset_ms<R: Read + Seek>(reader: &mut R) -> f64 {
     stream_start(reader).map_or(0.0, |bytes| traktor_offset_in(&bytes))
 }
@@ -450,11 +450,13 @@ mod tests {
 
     #[test]
     fn the_id3_tag_is_skipped_before_the_traktor_offset() {
+        // An info frame without a LAME tag after the ID3 tag: one frame, which
+        // only comes out if the tag frame is found past the ID3 tag.
         let mut file = b"ID3\x04\0\0\0\0\x01\x00".to_vec();
         file.extend(std::iter::repeat_n(0u8, 128));
-        file.extend(stream(&[lame_info(JOINT, true), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]));
+        file.extend(stream(&[info(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT), audio(JOINT)]));
         let ms = traktor_offset_ms(&mut std::io::Cursor::new(file));
-        assert!(close(ms, 0.0), "{ms}");
+        assert!(close(ms, ONE_FRAME_MS), "{ms}");
         // The rekordbox side is unchanged: a valid LAME frame is still its frame of silence.
         let mut file = b"ID3\x04\0\0\0\0\x01\x00".to_vec();
         file.extend(std::iter::repeat_n(0u8, 128));
