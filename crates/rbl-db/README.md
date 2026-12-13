@@ -26,6 +26,7 @@ The [manifest](Cargo.toml) lists dependencies and feature flags.
 | [`itunes.rs`](src/itunes.rs) | Music-library input. |
 | [`export_info.rs`](src/export_info.rs) | Export bookkeeping. |
 | [`nml_source.rs`](src/nml_source.rs) | Beat grids, file offsets, and cue names for a Traktor NML export. |
+| [`nml.rs`](src/nml.rs) | Traktor NML import: adds new tracks fully and fills in only the tags, cues, loops, and playlist tracks an existing library lacks. |
 
 ## Contracts and safety
 

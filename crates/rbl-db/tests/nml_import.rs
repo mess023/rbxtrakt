@@ -436,4 +436,97 @@ mod nml_import {
         assert!(report.skipped[1].contains("gone.wav"), "{:?}", report.skipped);
         assert_eq!(f.members("Both"), vec![f.id(&here)]);
     }
+
+    #[test]
+    fn traktors_automatic_auto_grid_cue_is_not_imported() {
+        let mut f = fixture();
+        let one = f.wav("Grid.wav");
+        let cues = [
+            r#"<CUE_V2 NAME="AutoGrid" DISPL_ORDER="0" TYPE="4" START="25.000000" LEN="0.000000" REPEATS="-1" HOTCUE="-1"><GRID BPM="122.000000"></GRID></CUE_V2>"#.to_owned(),
+            cue(0, 25.0, 0.0, 0, "AutoGrid"),  // Traktor's own, on the grid: left out
+            cue(0, 28.0, 0.0, -1, "autogrid"), // any case, within 5 ms: left out
+            cue(0, 500.0, 0.0, 1, "AutoGrid"), // away from the grid: a cue like any other
+            cue(0, 25.0, 0.0, 2, "Intro"),     // on the grid but named by the DJ
+        ]
+        .concat();
+        let report = f.import(&collection(&[entry(&one, r#"TITLE="Grid""#, &cues)], ""));
+
+        assert_eq!((report.auto_grid_cues_skipped, report.cues_added), (2, 2));
+        assert_eq!(f.cues(&one), vec![(2, 500, -1, String::new()), (3, 25, -1, "Intro".to_owned())]);
+    }
+
+    #[test]
+    fn a_hot_cue_on_a_free_slot_is_not_added_over_the_same_memory_cue() {
+        let mut f = fixture();
+        let one = f.wav("Free.wav");
+        let id = f.writer.import_file(&one).unwrap();
+        f.writer.add_cue(&id, 0, 1000).unwrap();
+
+        let report = f.import(&collection(&[entry(&one, r#"TITLE="Free""#, &cue(0, 1002.0, 0.0, 0, "n.n."))], ""));
+
+        assert_eq!((report.cues_already_there, report.cues_added), (1, 0));
+        assert_eq!(f.cues(&one), vec![(0, 1000, -1, String::new())]);
+    }
+
+    #[test]
+    fn a_hot_cue_past_slot_h_becomes_a_memory_cue() {
+        let mut f = fixture();
+        let one = f.wav("Nine.wav");
+        let report = f.import(&collection(&[entry(&one, r#"TITLE="Nine""#, &cue(0, 1500.0, 0.0, 9, "n.n."))], ""));
+
+        assert_eq!(report.cues_added, 1);
+        assert_eq!(f.cues(&one), vec![(0, 1500, -1, String::new())]);
+    }
+
+    #[test]
+    fn an_existing_track_keeps_its_numbers_key_colour_and_bpm() {
+        let mut f = fixture();
+        let one = f.wav("Filled.wav");
+        let id = f.writer.import_file(&one).unwrap();
+        f.writer.set_field(&id, TrackField::TrackNumber, "7").unwrap();
+        f.writer.set_field(&id, TrackField::PlayCount, "9").unwrap();
+        f.writer.set_field(&id, TrackField::Year, "2001").unwrap();
+        f.writer.ensure_detected_key("Gm").unwrap();
+        f.writer.set_field(&id, TrackField::Key, "Gm").unwrap();
+        f.writer.set_color(&id, Some("3")).unwrap();
+        f.writer.set_bpm_x100(&id, 12_345).unwrap();
+
+        let children = r#"<ALBUM TRACK="3"></ALBUM><INFO PLAYCOUNT="4" RELEASE_DATE="2017/1/1" COLOR="4"></INFO><TEMPO BPM="122.000000"></TEMPO><MUSICAL_KEY VALUE="21"></MUSICAL_KEY>"#;
+        let report = f.import(&collection(&[entry(&one, r#"MODIFIED_DATE="2026/12/13""#, children)], ""));
+
+        assert_eq!((report.existing, report.fields_filled, report.skipped.len()), (1, 0, 0));
+        let d = f.details(&one);
+        assert_eq!((d.track_number, d.play_count, d.year), (7, 9, 2001));
+        assert_eq!((d.key.as_str(), d.color.as_str(), d.bpm_x100), ("Gm", "3", 12_345));
+    }
+
+    #[test]
+    fn only_a_bpm_from_20_to_400_is_imported() {
+        let mut f = fixture();
+        let tempos = [("Slow.wav", "19.990000"), ("Low.wav", "20.000000"), ("High.wav", "400.000000"), ("Fast.wav", "400.010000")];
+        let paths: Vec<PathBuf> = tempos.iter().map(|(name, _)| f.wav(name)).collect();
+        let entries: Vec<String> = paths
+            .iter()
+            .zip(tempos)
+            .map(|(path, (_, bpm))| entry(path, r#"TITLE="Tempo""#, &format!(r#"<TEMPO BPM="{bpm}"></TEMPO>"#)))
+            .collect();
+        f.import(&collection(&entries, ""));
+
+        let bpms: Vec<u32> = paths.iter().map(|path| f.details(path).bpm_x100).collect();
+        assert_eq!(bpms, vec![0, 2000, 40_000, 0]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_path_that_differs_only_in_case_is_the_same_track() {
+        let mut f = fixture();
+        let one = f.wav("Case.wav");
+        f.writer.import_file(&one).unwrap();
+
+        let shouted = one.with_file_name("CASE.WAV");
+        let report = f.import(&collection(&[entry(&shouted, r#"TITLE="Case""#, "")], ""));
+
+        assert_eq!((report.imported, report.existing), (0, 1));
+        assert_eq!(f.one::<i64>("SELECT COUNT(*) FROM djmdContent WHERE rb_local_deleted = 0 AND FolderPath LIKE '%Case.wav'"), 1);
+    }
 }

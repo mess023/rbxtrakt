@@ -12,8 +12,11 @@
 //! Positions in a collection are on Traktor's timeline; the caller's
 //! `offset_ms` (`rbl_core::mpeg::traktor_offset_ms_at` in the app) is
 //! subtracted from each. Beat grids, `MIX`, cue colours and smart lists are
-//! not imported. Field mapping and evidence: the Traktor design note
-//! (`tmp/traktor/design.md`, sections 1.3 and 3.6, while the feature is built).
+//! not imported, and neither is the `AutoGrid` cue Traktor puts on the first
+//! grid marker of every track it analyses. A hot cue keeps its slot (A to C
+//! are `Kind` 1 to 3, D to H 5 to 9) unless the slot holds another cue, when
+//! it becomes a memory cue. A write the writer refuses is reported and the
+//! import goes on, unless the refusal is that rekordbox is running.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -26,7 +29,7 @@ use rusqlite::params;
 use crate::details::{track_details, TrackDetails};
 use crate::write::{TrackField, Writer, ATTRIBUTE_FOLDER, ATTRIBUTE_PLAYLIST, ROOT};
 use crate::xml::existing_node;
-use crate::{DbError, Result};
+use crate::{DbError, Library, Result};
 
 /// A Traktor cue within this many milliseconds of one the track already has
 /// (and of the same kind, cue or loop) is that cue.
@@ -34,6 +37,9 @@ pub const CUE_MATCH_MS: u32 = 5;
 
 /// Traktor's own playlists at the top of the tree, never imported.
 const SYSTEM_PLAYLISTS: [&str; 2] = ["_LOOPS", "_RECORDINGS"];
+
+/// The name Traktor gives the cue it puts on a track's first grid marker.
+const AUTO_GRID: &str = "AutoGrid";
 
 /// The lowest and highest tempo taken from a collection; anything else is noise.
 const BPM_RANGE: std::ops::RangeInclusive<f64> = 20.0..=400.0;
@@ -72,6 +78,8 @@ pub struct NmlImportReport {
     pub smart_lists_skipped: Vec<String>,
     /// Tracks with a Traktor beat grid, which is not imported.
     pub grids_not_imported: usize,
+    /// Traktor's automatic `AutoGrid` cues on the first grid marker, left out.
+    pub auto_grid_cues_skipped: usize,
     /// The tracks that are new, `(id, title)`, so they can be analysed.
     pub tracks: Vec<(String, String)>,
 }
@@ -96,7 +104,7 @@ pub fn import(
             target.fill_fields(track)?;
             if !track.cues.is_empty() {
                 let offset = (options.offset_ms)(path.as_path());
-                target.add_cues(&track.cues, offset)?;
+                target.add_cues(track, offset)?;
             }
             if !track.grid.is_empty() {
                 report.grids_not_imported += 1;
@@ -140,7 +148,7 @@ fn resolve(
         report.skipped.push(format!("{label}: {} is not there", path.display()));
         return Ok(None);
     }
-    let found = match writer.track_id_at(&path) {
+    let mut found = match writer.track_id_at(&path) {
         Ok(found) => found,
         Err(DbError::WriteRefused(reason) | DbError::Conflict(reason)) => {
             report.skipped.push(format!("{label}: {reason}"));
@@ -148,6 +156,16 @@ fn resolve(
         }
         Err(other) => return Err(other),
     };
+    // Windows names are not case sensitive, but `track_id_at` matches the
+    // stored path exactly beyond the drive letter.
+    if found.is_none() && cfg!(windows) {
+        let mut ids = ids_ignoring_case(writer.library().connection(), &path)?;
+        if ids.len() > 1 {
+            report.skipped.push(format!("{label}: {} tracks in the library differ from its path only in case", ids.len()));
+            return Ok(None);
+        }
+        found = ids.pop();
+    }
     if let Some(id) = found {
         report.existing += 1;
         return Ok(Some((id, path, false)));
@@ -157,6 +175,7 @@ fn resolve(
             report.imported += 1;
             Ok(Some((id, path, true)))
         }
+        Err(error @ DbError::WriteRefused(_)) if rekordbox_blocks(writer.library()) => Err(error),
         Err(DbError::WriteRefused(reason)) => {
             if let Some(id) = writer.track_id_at(&path)? {
                 report.existing += 1;
@@ -170,6 +189,30 @@ fn resolve(
     }
 }
 
+/// The live tracks whose `FolderPath` is this file's path but for ASCII
+/// case, in either separator spelling.
+fn ids_ignoring_case(connection: &rusqlite::Connection, path: &Path) -> Result<Vec<String>> {
+    let native = path.to_string_lossy().into_owned();
+    let unified = native.replace('\\', "/");
+    let mut stmt = connection.prepare(
+        "SELECT ID FROM djmdContent WHERE rb_local_deleted = 0
+         AND (FolderPath = ?1 COLLATE NOCASE OR FolderPath = ?2 COLLATE NOCASE) ORDER BY ID LIMIT 2",
+    )?;
+    let rows = stmt.query_map(params![unified, native], |r| r.get::<_, String>(0))?;
+    let mut ids = Vec::new();
+    for id in rows {
+        ids.push(id?);
+    }
+    Ok(ids)
+}
+
+/// Whether the writer refuses because rekordbox is running: the same test
+/// `Writer` makes before every write. Every later write would be refused
+/// too, so the import stops rather than reporting each one.
+fn rekordbox_blocks(library: &Library) -> bool {
+    library.location().is_real_install && crate::is_rekordbox_running()
+}
+
 /// One library track the collection's values go onto.
 struct Target<'a> {
     writer: &'a mut Writer,
@@ -181,7 +224,9 @@ struct Target<'a> {
 }
 
 impl Target<'_> {
-    /// The tags of section 1.3 of the design note, each where it is wanted.
+    /// Title, artist, album, track number, genre, label, remixer, composer
+    /// (Traktor's producer), play count and year, then the rest; `MIX` and
+    /// the dates Traktor keeps have nowhere to go.
     fn fill_fields(&mut self, track: &NmlTrack) -> Result<()> {
         let Some(have) = track_details(self.writer.library().connection(), self.id)? else {
             return Ok(());
@@ -270,6 +315,7 @@ impl Target<'_> {
     fn attempt<T>(&mut self, what: &str, action: impl FnOnce(&mut Writer) -> Result<T>) -> Result<Option<T>> {
         match action(&mut *self.writer) {
             Ok(value) => Ok(Some(value)),
+            Err(error @ DbError::WriteRefused(_)) if rekordbox_blocks(self.writer.library()) => Err(error),
             Err(DbError::WriteRefused(reason)) => {
                 self.report.skipped.push(format!("{}: {what} not set: {reason}", self.label));
                 Ok(None)
@@ -279,13 +325,15 @@ impl Target<'_> {
     }
 
     /// The collection's cues and loops the track does not have yet: hot cues
-    /// in slot order, then the rest by position. A hot cue whose slot holds
-    /// another cue becomes a memory cue; a cue the track already has within
-    /// [`CUE_MATCH_MS`] anywhere is left out.
-    fn add_cues(&mut self, cues: &[NmlCue], offset_ms: f64) -> Result<()> {
+    /// in slot order, then the rest by position. A cue the track already has
+    /// within [`CUE_MATCH_MS`] anywhere is left out; a hot cue whose slot
+    /// holds another cue becomes a memory cue.
+    fn add_cues(&mut self, track: &NmlTrack, offset_ms: f64) -> Result<()> {
         let id = self.id;
         let mut marks = marks_of(self.writer.library().connection(), id)?;
-        let mut order: Vec<&NmlCue> = cues.iter().collect();
+        let first_marker = track.grid.first().map(|marker| marker.start_ms);
+        let mut order: Vec<&NmlCue> = track.cues.iter().filter(|cue| !is_auto_grid(cue, first_marker)).collect();
+        self.report.auto_grid_cues_skipped += track.cues.len() - order.len();
         order.sort_by(|a, b| {
             (a.hotcue.is_none(), a.hotcue).cmp(&(b.hotcue.is_none(), b.hotcue)).then(a.start_ms.total_cmp(&b.start_ms))
         });
@@ -297,11 +345,11 @@ impl Target<'_> {
             let wanted = Mark { kind: 0, in_ms, out_ms };
             let there = marks.iter().any(|mark| mark.same(wanted));
             let (kind, demoted) = match cue.hotcue.filter(|slot| *slot <= 7).map(slot_kind) {
-                Some(kind) if !marks.iter().any(|mark| mark.kind == kind) => (kind, false),
                 _ if there => {
                     self.report.cues_already_there += 1;
                     continue;
                 }
+                Some(kind) if !marks.iter().any(|mark| mark.kind == kind) => (kind, false),
                 Some(_) => (0, true),
                 None => (0, false),
             };
@@ -327,6 +375,14 @@ impl Target<'_> {
         }
         Ok(())
     }
+}
+
+/// Traktor's automatic cue: a plain cue named `AutoGrid` (any case) within
+/// [`CUE_MATCH_MS`] of the first grid marker.
+fn is_auto_grid(cue: &NmlCue, first_marker: Option<f64>) -> bool {
+    cue.kind == CueKind::Cue
+        && cue.name.trim().eq_ignore_ascii_case(AUTO_GRID)
+        && first_marker.is_some_and(|start| (cue.start_ms - start).abs() <= f64::from(CUE_MATCH_MS))
 }
 
 /// A cue already on a track.
@@ -445,5 +501,23 @@ impl Tree<'_> {
         }
         self.claimed.insert(id);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+    use crate::fixture::{self, track_id, Shape};
+
+    #[test]
+    fn a_path_that_differs_only_in_case_finds_the_track() {
+        let dir = tempfile::tempdir().unwrap();
+        let shape = Shape { tracks: 2, playlists: 0, tracks_per_playlist: 0, history_sessions: 0, start_usn: 1000 };
+        let location = fixture::build(dir.path(), shape).unwrap();
+        let writer = Writer::open(location, dir.path().join("backups")).unwrap();
+        let connection = writer.library().connection();
+        assert_eq!(ids_ignoring_case(connection, Path::new("/FIXTURE/Audio/TRACK001.MP3")).unwrap(), vec![track_id(1)]);
+        assert_eq!(ids_ignoring_case(connection, Path::new("/fixture/audio/track009.mp3")).unwrap(), Vec::<String>::new());
     }
 }
