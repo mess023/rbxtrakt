@@ -7,6 +7,7 @@ import type { ColorOwner } from "@/store/useColorNames";
 import type { DuplicateAnswer } from "@/components/DuplicateTracksDialog";
 import { dropFolders, type FolderClashAnswer } from "@/lib/folderDrop";
 import { importCollection } from "@/lib/xmlImport";
+import { exportForTraktor, importTraktorCollection, writeIntoTraktor } from "@/lib/traktor";
 import { JobQueue, slices, type JobView } from "@/lib/jobQueue";
 import { importInSlices, removeInSlices } from "@/lib/bulkJobs";
 import { INITIAL_SYNC, deckStartedPlaying, isFollowing, masterOutputOnAir, pressMaster, selectSyncMaster, toggleBeatSync, type MasterPlayback, type SyncState } from "@/lib/syncMaster";
@@ -2647,6 +2648,14 @@ function AppBody() {
     });
   }, [t, analysisPrefs.auto, analysis, refreshPlaylistTree]);
 
+  // File > Import Traktor collection: the same landing as an XML import.
+  const importTraktorFromMenu = useCallback(async () => {
+    await importTraktorCollection(t, setNote, async (backend, imported) => {
+      await refreshPlaylistTree(backend);
+      if (analysisPrefs.auto && imported.tracks.length > 0) analysis.add(imported.tracks);
+    });
+  }, [t, analysisPrefs.auto, analysis, refreshPlaylistTree]);
+
   const exportXmlFromMenu = useCallback(async () => {
     report("Choosing where to write the XML…");
     try {
@@ -2710,6 +2719,18 @@ function AppBody() {
       void exportXmlFromMenu();
       return;
     }
+    if (outcome.action === "import-traktor") {
+      void importTraktorFromMenu();
+      return;
+    }
+    if (outcome.action === "export-traktor") {
+      void exportForTraktor(t, setNote);
+      return;
+    }
+    if (outcome.action === "write-traktor") {
+      void writeIntoTraktor(t, setNote);
+      return;
+    }
     if (outcome.action === "info") {
       setInfoOpen((open) => !open);
       setMyTagOpen(false);
@@ -2756,6 +2777,7 @@ function AppBody() {
     openPreferences("view");
   }, [
     readOnly, advancedPrefs.protectLibrary, importFromMenu, importFolderFromMenu, importXmlFromMenu, exportXmlFromMenu, refuse,
+    importTraktorFromMenu, t,
     openPreferences, checkForUpdates, prefs, viewPrefs.tempoSlider, openReport,
     editHistory, runLibraryHistory, showMissingFiles, analysisDialogOpen, changeLayout,
   ]);

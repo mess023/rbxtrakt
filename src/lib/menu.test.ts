@@ -84,6 +84,20 @@ describe("menu", () => {
     expect(menuCommand("duplicates")?.writes).toBe(false);
   });
 
+  it("resolves the Traktor menu items", () => {
+    expect(resolveMenu("import-traktor", false)).toEqual({ action: "import-traktor" });
+    expect(resolveMenu("export-traktor", false)).toEqual({ action: "export-traktor" });
+    expect(resolveMenu("write-traktor", false)).toEqual({ action: "write-traktor" });
+  });
+
+  it("refuses the Traktor import while the library is read-only but allows the exports", () => {
+    expect(resolveMenu("import-traktor", true)).toEqual({
+      refused: "Editing is locked while rekordbox is running. Quit rekordbox to enable editing.",
+    });
+    expect(resolveMenu("export-traktor", true)).toEqual({ action: "export-traktor" });
+    expect(resolveMenu("write-traktor", true, true)).toEqual({ action: "write-traktor" });
+  });
+
   it("says why rather than doing nothing", () => {
     const outcome = resolveMenu("import", true);
     expect(outcome).not.toBeNull();

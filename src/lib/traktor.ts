@@ -1,0 +1,163 @@
+import { getBackend } from "@/ipc/client";
+import type { Backend, ExportProgress, TraktorExportReport, TraktorImportReport } from "@/ipc/types";
+
+type Translate = (text: string, values?: Readonly<Record<string, string | number>>) => string;
+type Note = { text: string; failed: boolean; busy?: boolean } | null;
+
+/** How many skipped tracks a report dialog names before it only counts the rest. */
+const DETAIL_LINES = 20;
+
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** The status line after File › Import Traktor collection. */
+export function importTraktorSummary(r: TraktorImportReport): string {
+  const parts = [
+    `${plural(r.imported, "track")} imported`,
+    r.existing > 0 ? `${r.existing} already here` : "",
+    r.skipped.length > 0 ? `${r.skipped.length} skipped` : "",
+    r.fieldsFilled > 0 ? `${plural(r.fieldsFilled, "field")} filled` : "",
+    r.cuesAdded > 0 ? plural(r.cuesAdded, "cue") : "",
+    r.loopsAdded > 0 ? plural(r.loopsAdded, "loop") : "",
+    plural(r.playlistsCreated, "playlist"),
+    r.playlistTracksAdded > 0 ? `${plural(r.playlistTracksAdded, "track")} added to playlists` : "",
+  ].filter((part) => part !== "");
+  return `${parts.join(", ")}.`;
+}
+
+/** The status line after an export for Traktor, to a file or into its collection. */
+export function exportTraktorSummary(r: TraktorExportReport): string {
+  const skipped = r.skipped.length > 0 ? ` ${plural(r.skipped.length, "track")} skipped.` : "";
+  const memory = r.hotCuesAsMemory > 0
+    ? ` ${plural(r.hotCuesAsMemory, "hot cue")} beyond H became memory cues.`
+    : "";
+  return `Wrote ${plural(r.tracks, "track")} (${r.withGrid} with a beat grid) and ${plural(r.playlists, "playlist")} for Traktor.${skipped}${memory}`;
+}
+
+/**
+ * A report dialog's body: the skipped tracks, at most twenty of them and a
+ * count of the rest, then the `extra` notes.
+ */
+export function reportDetails(skipped: readonly string[], extra: readonly string[]): string {
+  const lines = skipped.slice(0, DETAIL_LINES);
+  if (skipped.length > DETAIL_LINES) lines.push(`…and ${skipped.length - DETAIL_LINES} more`);
+  return [...lines, ...extra].join("\n");
+}
+
+const counts = (p: ExportProgress) => ({ done: p.done.toLocaleString(), total: p.total.toLocaleString() });
+
+/** An import's progress: the backend reports tracks done of total. */
+const importProgress = (t: Translate) => (p: ExportProgress) =>
+  p.total > 0 ? t("Importing {done} of {total} tracks…", counts(p)) : t("Importing…");
+
+/** An export's progress: reading every track's beat grid, then writing the file. */
+const exportProgress = (t: Translate) => (p: ExportProgress) =>
+  p.state === "reading" ? t("Reading beat grids {done} of {total}…", counts(p)) : t("Writing the Traktor collection…");
+
+/** Runs one Traktor job with the backend's progress on the status line. */
+async function withProgress(
+  setNote: (note: Note) => void,
+  progress: (p: ExportProgress) => string,
+  failure: string,
+  job: (backend: Backend) => Promise<void>,
+): Promise<void> {
+  let stopProgress = () => {};
+  let finished = false;
+  try {
+    const backend = await getBackend();
+    stopProgress = backend.onImportProgress((p) => {
+      if (!finished) setNote({ text: progress(p), failed: false, busy: true });
+    });
+    await job(backend);
+  } catch (e) {
+    setNote({ text: e instanceof Error ? e.message : failure, failed: true });
+  } finally {
+    finished = true;
+    stopProgress();
+  }
+}
+
+/**
+ * File › Import Traktor collection: picks a `collection.nml` and imports only
+ * what the library lacks. What landed goes to `landed` (playlist tree,
+ * Auto Analysis); anything skipped is listed in a dialog afterwards.
+ */
+export async function importTraktorCollection(
+  t: Translate,
+  setNote: (note: Note) => void,
+  landed: (backend: Backend, imported: TraktorImportReport) => Promise<void>,
+): Promise<void> {
+  setNote({ text: t("Choosing a Traktor collection…"), failed: false });
+  await withProgress(setNote, importProgress(t), "That Traktor collection could not be imported.", async (backend) => {
+    const imported = await backend.importTraktor();
+    if (imported === null) {
+      setNote(null);
+      return;
+    }
+    setNote({ text: importTraktorSummary(imported), failed: false });
+    await landed(backend, imported);
+    if (imported.skipped.length > 0 || imported.smartListsSkipped.length > 0) {
+      const extra = [
+        ...imported.smartListsSkipped.map((name) => t("Smart playlist not imported: {name}", { name })),
+        ...(imported.hotCuesAsMemory > 0
+          ? [t("Hot cues moved to memory cues because their slot was taken: {count}", { count: imported.hotCuesAsMemory })]
+          : []),
+        ...(imported.gridsNotImported > 0
+          ? [t("Traktor beat grids not imported (analysis sets the grid): {count}", { count: imported.gridsNotImported })]
+          : []),
+      ];
+      await backend.tell(reportDetails(imported.skipped, extra), t("Import Traktor collection"));
+    }
+  });
+}
+
+/** File › Export Collection for Traktor: a separate `.nml` file where the save dialog says. */
+export async function exportForTraktor(t: Translate, setNote: (note: Note) => void): Promise<void> {
+  setNote({ text: t("Choosing where to write the Traktor collection…"), failed: false });
+  await withProgress(setNote, exportProgress(t), "The Traktor collection could not be written.", async (backend) => {
+    const written = await backend.exportTraktorNml();
+    if (written === null) {
+      setNote(null);
+      return;
+    }
+    setNote({ text: exportTraktorSummary(written), failed: false });
+    if (written.skipped.length > 0) {
+      await backend.tell(reportDetails(written.skipped, []), t("Export Collection for Traktor"));
+    }
+  });
+}
+
+/**
+ * File › Write into Traktor collection: finds Traktor's own `collection.nml`,
+ * lets the user confirm or pick another, asks before writing, then merges the
+ * collection into it. The backend refuses while Traktor runs and backs the
+ * file up first; Cancel at any step writes nothing.
+ */
+export async function writeIntoTraktor(t: Translate, setNote: (note: Note) => void): Promise<void> {
+  setNote({ text: t("Choosing the Traktor collection to write into…"), failed: false });
+  await withProgress(setNote, exportProgress(t), "The Traktor collection could not be written.", async (backend) => {
+    const found = await backend.traktorDefaultCollection();
+    const path = await backend.chooseTraktorCollection(found?.path ?? null);
+    if (path === null) {
+      setNote(null);
+      return;
+    }
+    const ok = await backend.confirm(
+      t("Write the rbxport collection into {path}? Traktor must be closed. A backup is saved first in Backup/rbxtrakt next to it.", { path }),
+      { yes: t("Write"), no: t("Cancel"), title: t("Write into Traktor collection") },
+    );
+    if (!ok) {
+      setNote(null);
+      return;
+    }
+    const written = await backend.writeTraktorCollection(path);
+    setNote({
+      text: t("Updated {updated} and added {added} tracks in the Traktor collection. Backup: {backup}", {
+        updated: written.tracksUpdated, added: written.tracksAdded, backup: written.backup ?? "",
+      }),
+      failed: false,
+    });
+    if (written.skipped.length > 0) {
+      await backend.tell(reportDetails(written.skipped, []), t("Write into Traktor collection"));
+    }
+  });
+}

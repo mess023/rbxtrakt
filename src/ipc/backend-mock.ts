@@ -3592,6 +3592,23 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     editPhrase: () => wait(false),
     exportPlaylistFile: () => wait(null),
     exportXml: () => wait(null),
+    importTraktor: () => {
+      [0, 1, 2].forEach((done) => importListeners.forEach((listener) =>
+        listener({ path: "", state: "copying", done, total: 3, title: "" })));
+      return wait({
+        imported: 2, existing: 1, skipped: [], fieldsFilled: 4, cuesAdded: 3, loopsAdded: 1, cuesAlreadyThere: 0,
+        hotCuesAsMemory: 0, foldersCreated: 1, playlistsCreated: 2, playlistTracksAdded: 3, smartListsSkipped: [],
+        gridsNotImported: 2, tracks: [],
+      });
+    },
+    exportTraktorNml: () => wait(null),
+    traktorDefaultCollection: () => wait(null),
+    chooseTraktorCollection: () => wait(null),
+    writeTraktorCollection: (path) => wait({
+      tracks: 120, withGrid: 98, hotCuesAsMemory: 0, playlists: 7, skipped: [],
+      tracksAdded: 20, tracksUpdated: 100, playlistsAdded: 2, playlistsUpdated: 5,
+      backup: path.replace(/[^\\/]*$/, "Backup/rbxtrakt/collection_mock.nml"),
+    }),
 
     // The tracks `?missing=N` took the files of, in collection order until
     // a heading sorts them; a check after a change keeps that order.

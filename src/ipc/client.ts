@@ -10,7 +10,7 @@ import type {
   CreatedPlaylist, AnalysisStageDescriptor, AnalysisResult, AudioDevices, Backend, Backup, BackupProgress, BackupSizes, ConfirmReplace, Cue, SyncEstimate, DeckEvent, Device, DeviceLibrary,
   JogImageState, DevicePlaylistEditResult, DevicePlaylistImportPlan, DevicePlaylistImportResult, DeviceSettings, DeviceSyncState,
   Diagnostics, Duplicates, LogPage, GridState, Limiter, PreferencesRequest, SmartRule, SyncDeviceReport, SyncProgress, UpdateCheck,
-  UpdateProgress, UpdateReady, XmlImportReport,
+  UpdateProgress, UpdateReady, XmlImportReport, TraktorCollection, TraktorExportReport, TraktorImportReport,
   ExportProgress, ExportReport, ExplorerChildren, ExplorerRoot, FilterValues, FolderPlaylistReport, Phrase, ImportReport,
   DatabaseDrive, EditHistoryState, ItunesLibrary, LibraryProblem, LibrarySummary, LinkPeerSeen, Meters,
   LinkStatus, MissingExportFile, MissingTrack, MissingTracks, PreviewState, UnanalysedTracks, ReferenceStickSettings, RelocateReport, RowDto, ScriptRequest, Tick,
@@ -438,6 +438,40 @@ async function realBackend(): Promise<Backend> {
       if (typeof picked !== "string") return null;
       return invoke<number>("export_xml", { path: picked });
     },
+    importTraktor: async () => {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const picked = await open({
+        multiple: false,
+        directory: false,
+        title: "Choose a Traktor collection",
+        filters: [{ name: "Traktor collection", extensions: ["nml"] }],
+      });
+      if (typeof picked !== "string") return null;
+      return invoke<TraktorImportReport>("import_traktor", { path: picked });
+    },
+    exportTraktorNml: async () => {
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const picked = await save({
+        title: "Export the collection for Traktor",
+        defaultPath: "collection.nml",
+        filters: [{ name: "Traktor collection", extensions: ["nml"] }],
+      });
+      if (typeof picked !== "string") return null;
+      return invoke<TraktorExportReport>("export_traktor_nml", { path: picked });
+    },
+    traktorDefaultCollection: () => invoke<TraktorCollection | null>("traktor_default_collection"),
+    chooseTraktorCollection: async (defaultPath) => {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const picked = await open({
+        multiple: false,
+        directory: false,
+        title: "Choose the Traktor collection to write into",
+        filters: [{ name: "Traktor collection", extensions: ["nml"] }],
+        ...(defaultPath === null ? {} : { defaultPath }),
+      });
+      return typeof picked === "string" ? picked : null;
+    },
+    writeTraktorCollection: (path) => invoke<TraktorExportReport>("write_traktor_collection", { path }),
     exportPlaylist: (playlistId, destination, defaults, deleteUnlistedMusic, compatibilityFormat, xdjR1Support) =>
       invoke<ExportReport>("export_playlist", {
         playlist: playlistId,

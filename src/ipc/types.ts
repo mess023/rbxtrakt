@@ -562,6 +562,26 @@ export interface Backend {
    * dialog says; resolves to how many tracks, or null when cancelled.
    */
   exportXml(): Promise<number | null>;
+  /**
+   * Asks for a Traktor `collection.nml` and imports what the library lacks:
+   * new tracks, missing fields, cues, loops and playlists. Nothing already
+   * here is replaced. Null when the dialog is cancelled.
+   */
+  importTraktor(): Promise<TraktorImportReport | null>;
+  /**
+   * Writes the collection as a separate Traktor NML file where the save
+   * dialog says. Null when cancelled.
+   */
+  exportTraktorNml(): Promise<TraktorExportReport | null>;
+  /** Traktor's own `collection.nml` of its newest version folder, or null when none is found. */
+  traktorDefaultCollection(): Promise<TraktorCollection | null>;
+  /** Picks a Traktor `collection.nml`, the dialog opened at `defaultPath`; null when cancelled. */
+  chooseTraktorCollection(defaultPath: string | null): Promise<string | null>;
+  /**
+   * Merges the collection into the Traktor `collection.nml` at `path` after
+   * backing it up. Refused while Traktor runs.
+   */
+  writeTraktorCollection(path: string): Promise<TraktorExportReport>;
 
   /**
    * Writes a playlist (or a folder's playlists) to the stick mounted at
@@ -1839,7 +1859,9 @@ export interface ExportProgress {
   upToDate?: boolean;
   path: string;
   warningsCount?: number;
-  state: "preparing" | "planning" | "recovering" | "checking" | "converting" | "copying" | "database" | "verifying-all" | "verifying" | "publishing" | "finalizing" | "ejecting" | "done" | "failed" | "cancelled";
+  state: "preparing" | "planning" | "recovering" | "checking" | "converting" | "copying" | "database" | "verifying-all" | "verifying" | "publishing" | "finalizing" | "ejecting" | "done" | "failed" | "cancelled"
+    // A Traktor export: reading the beat grids, then writing the file.
+    | "reading" | "writing";
   done: number;
   total: number;
   title: string;
@@ -1938,6 +1960,47 @@ export interface ItunesLibrary {
   path: string;
   /** Folders and playlists only, ids `itunes:<index>`, top level at depth 1. */
   tree: TreeNode[];
+}
+
+/** A Traktor collection found in its usual place. */
+export interface TraktorCollection {
+  path: string;
+  /** The version folder it sits in, such as "4.2.0". */
+  version: string;
+}
+
+/** What an export for Traktor wrote. The added/updated counts are 0 for a separate file. */
+export interface TraktorExportReport {
+  tracks: number;
+  withGrid: number;
+  /** Hot cues beyond Traktor's eight, written as memory cues. */
+  hotCuesAsMemory: number;
+  playlists: number;
+  skipped: string[];
+  tracksAdded: number;
+  tracksUpdated: number;
+  playlistsAdded: number;
+  playlistsUpdated: number;
+  /** Where the Traktor collection was backed up before it was written into. */
+  backup: string | null;
+}
+
+/** What a Traktor collection import added, and what it left alone. */
+export interface TraktorImportReport {
+  imported: number;
+  existing: number;
+  skipped: string[];
+  fieldsFilled: number;
+  cuesAdded: number;
+  loopsAdded: number;
+  cuesAlreadyThere: number;
+  hotCuesAsMemory: number;
+  foldersCreated: number;
+  playlistsCreated: number;
+  playlistTracksAdded: number;
+  smartListsSkipped: string[];
+  gridsNotImported: number;
+  tracks: { id: string; title: string }[];
 }
 
 export interface XmlImportReport {
