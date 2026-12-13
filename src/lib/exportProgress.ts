@@ -52,5 +52,8 @@ export function stageLabel(job: ExportProgress, t: Translate): string {
     case "done": return (job.warningsCount ?? 0) > 0 ? t("Export complete with warnings") : job.upToDate ? t("Already up to date") : t("Export complete");
     case "failed": return t("Export failed");
     case "cancelled": return t("Export stopped");
+    // A Traktor export: reading the beat grids, then writing the file.
+    case "reading": return t("Reading beat grids {done} of {total}…", { done: job.done, total: job.total });
+    case "writing": return t("Writing the Traktor collection…");
   }
 }

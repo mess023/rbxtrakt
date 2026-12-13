@@ -34,6 +34,22 @@ export function exportTraktorSummary(r: TraktorExportReport): string {
 }
 
 /**
+ * The status line after File › Write into Traktor collection: tracks and
+ * playlists updated and added, hot cues that became memory cues, the backup.
+ */
+export function writeTraktorSummary(t: Translate, r: TraktorExportReport): string {
+  return [
+    t("Updated {updated} and added {added} tracks in the Traktor collection. Backup: {backup}", {
+      updated: r.tracksUpdated, added: r.tracksAdded, backup: r.backup ?? "",
+    }),
+    r.playlistsUpdated + r.playlistsAdded > 0
+      ? t("Updated {updated} and added {added} playlists.", { updated: r.playlistsUpdated, added: r.playlistsAdded })
+      : "",
+    r.hotCuesAsMemory > 0 ? t("Hot cues beyond H that became memory cues: {count}", { count: r.hotCuesAsMemory }) : "",
+  ].filter((part) => part !== "").join(" ");
+}
+
+/**
  * A report dialog's body: the skipped tracks, at most twenty of them and a
  * count of the rest, then the `extra` notes.
  */
@@ -79,7 +95,9 @@ async function withProgress(
 /**
  * File › Import Traktor collection: picks a `collection.nml` and imports only
  * what the library lacks. What landed goes to `landed` (playlist tree,
- * Auto Analysis); anything skipped is listed in a dialog afterwards.
+ * Auto Analysis); anything skipped or changed on the way in (smart
+ * playlists, hot cues that became memory cues, beat grids left to analysis)
+ * is listed in a dialog afterwards.
  */
 export async function importTraktorCollection(
   t: Translate,
@@ -95,16 +113,16 @@ export async function importTraktorCollection(
     }
     setNote({ text: importTraktorSummary(imported), failed: false });
     await landed(backend, imported);
-    if (imported.skipped.length > 0 || imported.smartListsSkipped.length > 0) {
-      const extra = [
-        ...imported.smartListsSkipped.map((name) => t("Smart playlist not imported: {name}", { name })),
-        ...(imported.hotCuesAsMemory > 0
-          ? [t("Hot cues moved to memory cues because their slot was taken: {count}", { count: imported.hotCuesAsMemory })]
-          : []),
-        ...(imported.gridsNotImported > 0
-          ? [t("Traktor beat grids not imported (analysis sets the grid): {count}", { count: imported.gridsNotImported })]
-          : []),
-      ];
+    const extra = [
+      ...imported.smartListsSkipped.map((name) => t("Smart playlist not imported: {name}", { name })),
+      ...(imported.hotCuesAsMemory > 0
+        ? [t("Hot cues moved to memory cues because their slot was taken: {count}", { count: imported.hotCuesAsMemory })]
+        : []),
+      ...(imported.gridsNotImported > 0
+        ? [t("Traktor beat grids not imported (analysis sets the grid): {count}", { count: imported.gridsNotImported })]
+        : []),
+    ];
+    if (imported.skipped.length > 0 || extra.length > 0) {
       await backend.tell(reportDetails(imported.skipped, extra), t("Import Traktor collection"));
     }
   });
@@ -150,12 +168,7 @@ export async function writeIntoTraktor(t: Translate, setNote: (note: Note) => vo
       return;
     }
     const written = await backend.writeTraktorCollection(path);
-    setNote({
-      text: t("Updated {updated} and added {added} tracks in the Traktor collection. Backup: {backup}", {
-        updated: written.tracksUpdated, added: written.tracksAdded, backup: written.backup ?? "",
-      }),
-      failed: false,
-    });
+    setNote({ text: writeTraktorSummary(t, written), failed: false });
     if (written.skipped.length > 0) {
       await backend.tell(reportDetails(written.skipped, []), t("Write into Traktor collection"));
     }

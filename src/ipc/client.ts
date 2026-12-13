@@ -453,7 +453,8 @@ async function realBackend(): Promise<Backend> {
       const { save } = await import("@tauri-apps/plugin-dialog");
       const picked = await save({
         title: "Export the collection for Traktor",
-        defaultPath: "collection.nml",
+        // Not "collection.nml": a separate file must not invite overwriting Traktor's own.
+        defaultPath: "rbxport for Traktor.nml",
         filters: [{ name: "Traktor collection", extensions: ["nml"] }],
       });
       if (typeof picked !== "string") return null;

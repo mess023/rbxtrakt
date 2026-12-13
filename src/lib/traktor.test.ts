@@ -1,7 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { __setBackend } from "@/ipc/client";
 import type { Backend, TraktorExportReport, TraktorImportReport } from "@/ipc/types";
-import { exportTraktorSummary, importTraktorSummary, reportDetails, writeIntoTraktor } from "./traktor";
+import {
+  exportTraktorSummary, importTraktorCollection, importTraktorSummary, reportDetails, writeIntoTraktor, writeTraktorSummary,
+} from "./traktor";
 
 afterEach(() => {
   __setBackend(null);
@@ -31,6 +33,47 @@ it("summarises an export", () => {
     .toBe("Wrote 120 tracks (98 with a beat grid) and 7 playlists for Traktor. 1 track skipped. 2 hot cues beyond H became memory cues.");
 });
 
+const t = (text: string, values: Readonly<Record<string, string | number>> = {}) =>
+  Object.entries(values).reduce((out, [name, value]) => out.replaceAll(`{${name}}`, String(value)), text);
+
+it("summarises a write into the Traktor collection with its playlists and memory cues", () => {
+  const written = { ...exportReport, tracksUpdated: 100, tracksAdded: 20, backup: "B.nml" };
+  expect(writeTraktorSummary(t, written))
+    .toBe("Updated 100 and added 20 tracks in the Traktor collection. Backup: B.nml");
+  expect(writeTraktorSummary(t, { ...written, playlistsUpdated: 5, playlistsAdded: 2, hotCuesAsMemory: 3 }))
+    .toBe("Updated 100 and added 20 tracks in the Traktor collection. Backup: B.nml "
+      + "Updated 5 and added 2 playlists. Hot cues beyond H that became memory cues: 3");
+});
+
+it("reports moved hot cues and unimported grids after an import even when nothing was skipped", async () => {
+  const tell = vi.fn((_text: string, _title?: string) => Promise.resolve());
+  __setBackend({
+    onImportProgress: () => () => {},
+    importTraktor: () => Promise.resolve({ ...importReport, hotCuesAsMemory: 1 }),
+    tell,
+  } as unknown as Backend);
+
+  await importTraktorCollection(t, () => {}, () => Promise.resolve());
+
+  expect(tell).toHaveBeenCalledWith(
+    "Hot cues moved to memory cues because their slot was taken: 1\nTraktor beat grids not imported (analysis sets the grid): 2",
+    "Import Traktor collection",
+  );
+});
+
+it("opens no import report when nothing was skipped or changed", async () => {
+  const tell = vi.fn((_text: string, _title?: string) => Promise.resolve());
+  __setBackend({
+    onImportProgress: () => () => {},
+    importTraktor: () => Promise.resolve({ ...importReport, gridsNotImported: 0 }),
+    tell,
+  } as unknown as Backend);
+
+  await importTraktorCollection(t, () => {}, () => Promise.resolve());
+
+  expect(tell).not.toHaveBeenCalled();
+});
+
 it("lists at most twenty skipped tracks", () => {
   const skipped = Array.from({ length: 23 }, (_, i) => `Track ${i}: not there`);
   const lines = reportDetails(skipped, ["Smart playlist not imported: Smart"]).split("\n");
@@ -53,8 +96,6 @@ it("asks before writing into the Traktor collection and writes nothing on Cancel
     writeTraktorCollection,
   } as unknown as Backend);
   const notes: ({ text: string; failed: boolean } | null)[] = [];
-  const t = (text: string, values: Readonly<Record<string, string | number>> = {}) =>
-    Object.entries(values).reduce((out, [name, value]) => out.replaceAll(`{${name}}`, String(value)), text);
 
   await writeIntoTraktor(t, (note) => notes.push(note));
 
