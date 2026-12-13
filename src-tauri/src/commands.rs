@@ -1122,9 +1122,10 @@ fn step_track_edits(
 
 /// Shared by desktop and CDJ edits; the writer holds the edit gate until
 /// both persistence and the new index are visible. A history change, a
-/// removal too, also re-reads Last played.
+/// removal too, also re-reads Last played, and so does a tree edit, which
+/// can move or delete a history session.
 pub(crate) fn refresh_after_edit(state: &AppState, db: &rbl_db::Library, touched: Touched) -> Result<u32, rbl_db::DbError> {
-    let histories = matches!(touched, Touched::Histories(_));
+    let histories = matches!(touched, Touched::Histories(_) | Touched::Playlists);
     let generation = refresh_index_after_edit(state, db, touched)?;
     if histories { state.refresh_last_played(db) } else { Ok(generation) }
 }

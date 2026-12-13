@@ -955,16 +955,21 @@ impl AppState {
     /// not the open library's: a loose or device file, or a library that
     /// changed under the deck.
     pub fn record_deck_play(&self, track: &str, loaded: &std::path::Path, deck: &str, at: u64) -> AppResult<Option<u32>> {
-        // As an edit does: a library published meanwhile must neither miss
-        // this play nor be replaced by this copy of the one before it.
-        let _gate = self.edit_gate.lock();
-        let master = self.location()?.master_db;
-        let library = self.library()?;
-        // The id must still name the file that played, as `loaded_rows` checks.
-        if track.starts_with("file:") || !library.audio_path_of(track).is_some_and(|path| std::path::Path::new(path) == loaded) {
+        if track.starts_with("file:") {
             return Ok(None);
         }
+        let master = self.location()?.master_db;
+        // The id must still name the file that played, as `loaded_rows` checks.
+        if !self.library()?.audio_path_of(track).is_some_and(|path| std::path::Path::new(path) == loaded) {
+            return Ok(None);
+        }
+        // Saved before waiting for the gate, which a backup or an import
+        // can hold for minutes: the play is on disk even if the app closes
+        // first, and a library published meanwhile reads it from the log.
         self.last_played.append_play(&master, track, deck, at);
+        // As an edit does: this copy must not replace a library published
+        // since it was taken.
+        let _gate = self.edit_gate.lock();
         let mut inner = self.inner.write();
         if inner.location.as_ref().is_none_or(|location| location.master_db != master) {
             return Ok(None);
@@ -975,14 +980,18 @@ impl AppState {
         Ok(Some(replace_library(&mut inner, next)))
     }
 
-    /// Reads Last played from the histories again, after a history edit.
-    /// The read comes before the lock; the column is built once.
+    /// Reads Last played from the histories again, after an edit that may
+    /// have changed them. The read comes before the lock; the index is
+    /// copied and published only when the column changed.
     pub fn refresh_last_played(&self, db: &rbl_db::Library) -> Result<u32, rbl_db::DbError> {
         let history = crate::last_played::read_history(db.connection());
         let mut inner = self.inner.write();
         let current = inner.library.as_ref().ok_or_else(|| rbl_db::DbError::Open("No library loaded".into()))?;
+        let Some(values) = self.last_played.column(current, &db.location().master_db, Some(history.as_slice())) else {
+            return Ok(inner.generation);
+        };
         let mut next = (**current).clone();
-        self.last_played.apply(&mut next, &db.location().master_db, Some(history.as_slice()));
+        next.set_last_played(values);
         Ok(replace_library(&mut inner, next))
     }
 

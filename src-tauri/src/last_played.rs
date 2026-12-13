@@ -44,9 +44,16 @@ const MAX_GAP: Duration = Duration::from_secs(2);
 /// SYNC and phase lock seek too: each moves the playhead to the nearest
 /// matching beat phase, so by at most half a beat, which is 0.5 s at 60 BPM
 /// and 0.25 s at 120. A quarter of a second would cut the run of every
-/// track under 120 BPM whose SYNC was pressed while playing. The smallest
-/// beat jump is four beats, 1.33 s even at 180 BPM, and a hot cue or a
-/// scrub moves seconds, so one second keeps those apart.
+/// track under 120 BPM whose SYNC was pressed while playing. A hot cue, a
+/// scrub and the jump menu's beat jumps (four beats and up, 1.33 s even at
+/// 180 BPM) move further and break the run.
+///
+/// ponytail: distance alone cannot tell a nudge from a short jump. The
+/// fixed 1/2, 1 and 2 beat jumps PERFORMANCE mode can bind to keys move
+/// less than a second at most tempos and keep the run going. Upgrade path:
+/// have the interface mark its SYNC and phase-lock moves (`deck_move` is
+/// shared with other moves today), tolerate only those, and break on
+/// every other seek.
 const MAX_NUDGE: f64 = 1.0;
 
 /// Rows of one history session written within this many milliseconds of
@@ -84,6 +91,8 @@ pub struct Look {
     pub tempo: f32,
     /// Inside a loop, which wraps back without a seek.
     pub looping: bool,
+    /// The loop's length in frames, 0 for none.
+    pub loop_frames: u64,
     /// Playing out loud, past any quantized start.
     pub sounding: bool,
 }
@@ -97,6 +106,7 @@ impl Look {
             sample_rate: deck.sample_rate,
             tempo: deck.tempo,
             looping: deck.looping,
+            loop_frames: deck.loop_out_frames.saturating_sub(deck.loop_in_frames),
             sounding: deck.playing && deck.loaded && deck.start_in_frames == 0,
         }
     }
@@ -140,8 +150,11 @@ impl PlayRule {
         let elapsed = self.last_seen.map(|seen| now.saturating_duration_since(seen));
         let heading = self.expected + elapsed.unwrap_or_default().as_secs_f64() * f64::from(self.tempo) * rate;
         let seeked = look.generation != self.generation;
-        let unbroken = elapsed.is_some_and(|elapsed| elapsed <= MAX_GAP)
-            && (!seeked || (rate > 0.0 && (position - heading).abs() <= MAX_NUDGE * rate));
+        let lands_near = |target: f64| rate > 0.0 && (position - target).abs() <= MAX_NUDGE * rate;
+        // Inside a loop the playhead may also have wrapped in the same tick
+        // as the nudge, landing a loop length before where it was heading.
+        let nudged = lands_near(heading) || (look.looping && lands_near(heading - look.loop_frames as f64));
+        let unbroken = elapsed.is_some_and(|elapsed| elapsed <= MAX_GAP) && (!seeked || nudged);
         if look.sounding && look.load != 0 {
             if !unbroken || self.since.is_none() {
                 self.since = Some(now);
@@ -151,6 +164,12 @@ impl PlayRule {
         }
         // Measured afresh from the playhead after a seek, inside a loop and
         // when a run starts; carried forward along a run.
+        // ponytail: anything that moves the playhead without a seek (a tempo
+        // change between two looks, the audio clock drifting from the
+        // system's) adds up in `expected` until the next seek, which then
+        // lands that much further off. Tiny per look; if it ever trips
+        // MAX_NUDGE, measure afresh on every look and catch a scrub by its
+        // own flag instead.
         let fresh = self.since.is_none_or(|since| since == now);
         self.expected = if seeked || look.looping || fresh { position } else { heading };
         self.generation = look.generation;
@@ -325,10 +344,7 @@ impl LastPlayed {
         }
         // ponytail: while the file stays unreadable, a new entry lives only
         // in this throwaway log; it shows once a later read finds it on disk.
-        match cached.as_mut() {
-            Some(log) => f(log),
-            None => f(&mut Log::default()),
-        }
+        if let Some(log) = cached.as_mut() { f(log) } else { f(&mut Log::default()) }
     }
 
     /// Writes one line and flushes it to the disk before the caller goes on.
@@ -383,33 +399,37 @@ impl LastPlayed {
         self.record(Entry::OwnHistory { id: id.to_owned() });
     }
 
-    /// Sets `library`'s Last played column: from `history`, the rows
-    /// [`read_history`] read, or else from the column it has; then raised to
-    /// the own plays logged for the library at `master`. One new column at
-    /// most, so the sort rank is built once.
-    pub fn apply(&self, library: &mut Library, master: &Path, history: Option<&[HistoryPlay]>) {
+    /// The Last played column `library` should have: from `history`, the
+    /// rows [`read_history`] read, or else from the column it has; then
+    /// raised to the own plays logged for the library at `master`. `None`
+    /// when that is the column it has.
+    pub fn column(&self, library: &Library, master: &Path, history: Option<&[HistoryPlay]>) -> Option<Vec<u64>> {
         let db_id = self.db_id_of(master);
         self.with_log(|log| {
-            let mut values: Vec<u64> = match history {
-                Some(plays) => {
-                    let times = real_play_times(plays, &log.own_history);
-                    library.ids.iter().map(|id| times.get(id).copied().unwrap_or(0)).collect()
-                }
-                None => library.last_played.clone(),
+            let mut values: Vec<u64> = if let Some(plays) = history {
+                let times = real_play_times(plays, &log.own_history);
+                library.ids.iter().map(|id| times.get(id).copied().unwrap_or(0)).collect()
+            } else {
+                library.last_played.clone()
             };
             values.resize(library.len(), 0);
-            let mut raised = false;
             for (&id, &at) in log.plays_of(master, db_id) {
-                let Some(value) = library.row_of_id(id).and_then(|row| values.get_mut(row as usize)) else { continue };
-                if at > *value {
-                    *value = at;
-                    raised = true;
+                if let Some(value) = library.row_of_id(id).and_then(|row| values.get_mut(row as usize)) {
+                    *value = (*value).max(at);
                 }
             }
-            if history.is_some() || raised {
-                library.set_last_played(values);
-            }
-        });
+            // A column never set reads as never played.
+            let have = library.last_played.iter().copied().chain(std::iter::repeat(0));
+            (!values.iter().copied().eq(have.take(values.len()))).then_some(values)
+        })
+    }
+
+    /// Gives `library` its [`Self::column`]; at most one new column, so the
+    /// sort rank is built once.
+    pub fn apply(&self, library: &mut Library, master: &Path, history: Option<&[HistoryPlay]>) {
+        if let Some(values) = self.column(library, master, history) {
+            library.set_last_played(values);
+        }
     }
 }
 
@@ -519,7 +539,7 @@ mod tests {
     impl TestDeck {
         /// A deck that has just started playing load 1, looked at once.
         fn playing() -> Self {
-            let look = Look { load: 1, generation: 1, position: 0, sample_rate: RATE, tempo: 1.0, looping: false, sounding: true };
+            let look = Look { load: 1, generation: 1, position: 0, sample_rate: RATE, tempo: 1.0, looping: false, loop_frames: 0, sounding: true };
             let mut deck = Self { rule: PlayRule::default(), now: Instant::now(), look, per_step: STEP_FRAMES, loop_frames: None };
             assert!(deck.rule.observe(deck.now, deck.look).is_none());
             deck
@@ -616,7 +636,7 @@ mod tests {
     fn a_hot_cue_or_a_beat_jump_breaks_the_run() {
         let mut deck = TestDeck::playing();
         assert_eq!(deck.play(80), 0);
-        // The smallest beat jump, four beats, at 180 BPM: 1.33 seconds.
+        // A four-beat jump from the jump menu, at 180 BPM: 1.33 seconds.
         deck.seek(ms(1_334));
         assert_eq!(deck.play(80), 0);
         // Back four beats at 128 BPM.
@@ -660,6 +680,24 @@ mod tests {
         deck.per_step = STEP_FRAMES;
         deck.seek(0);
         assert_eq!(deck.play(89), 0, "the drag moved the playhead 18 seconds further than playing would");
+    }
+
+    #[test]
+    fn a_nudge_as_a_loop_wraps_does_not_break_the_run() {
+        let mut deck = TestDeck::playing();
+        assert_eq!(deck.play(10), 0);
+        // A two-second loop from here: 20 looks a round.
+        let from = deck.look.position;
+        deck.loop_frames = Some((from, from + u64::from(RATE) * 2));
+        deck.look.looping = true;
+        deck.look.loop_frames = u64::from(RATE) * 2;
+        for _ in 0..19 {
+            assert_eq!(deck.step(), None);
+        }
+        // Phase lock nudges on the look the loop wraps.
+        deck.seek(ms(20));
+        assert_eq!(deck.step(), None);
+        assert_eq!(deck.play(78), 1, "90 seconds in one run");
     }
 
     #[test]

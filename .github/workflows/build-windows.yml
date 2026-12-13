@@ -111,6 +111,8 @@ jobs:
           # The tests that call record_play, which now goes through record_play_row.
           check -p rbl-db --test writes -- a_play_goes_on_todays_session a_recorded_play_names_the_history_row each_link_session_gets_its_own_history || failed=1
           check -p rbxport --lib -- last_played:: || failed=1
+          # The history edit path, which now also refreshes Last played.
+          check -p rbxport --lib -- state::tests::small_edits_refresh_and_persist --exact || failed=1
           exit "$failed"
 
       - name: Build the installer
