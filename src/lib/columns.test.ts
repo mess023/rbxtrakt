@@ -23,42 +23,57 @@ import {
   resizeColumn,
   resolve,
   sanitise,
+  squeezeColumns,
   specOf,
   toggleColumn,
   widthOf,
   type ColumnKey,
+  type Layout,
 } from "./columns";
 
 describe("the catalogue", () => {
   it("matches the header menu that was captured", () => {
     // Thirty-nine columns, in the menu's order — counted off the capture. If
     // this number moves, the capture and the code have drifted apart. `#` is
-    // not among them: it is a fixed column, and neither the capture nor
-    // german.lang's column names has it.
+    // not among them in rekordbox; this fork lists it first so it can be hidden.
     // RBXport's one column of its own (#308) follows them.
-    const rekordbox = MENU_COLUMNS.filter((column) => column.key !== "fileCreated");
+    const rekordbox = MENU_COLUMNS.filter((column) => column.key !== "fileCreated" && column.key !== "trackNo");
     expect(rekordbox).toHaveLength(39);
     expect(rekordbox[0]?.label).toBe("Attribute");
     expect(rekordbox.at(-1)?.label).toBe("Cloud");
     expect(MENU_COLUMNS.at(-1)?.key).toBe("fileCreated");
-    expect(MENU_COLUMNS.slice(3, 8).map((column) => column.label)).toEqual([
+    expect(MENU_COLUMNS.slice(4, 9).map((column) => column.label)).toEqual([
       "Track Title", "Release Date", "Artist", "Genre", "Comments",
     ]);
-    expect(MENU_COLUMNS.some((c) => c.key === "trackNo")).toBe(false);
+    expect(MENU_COLUMNS[0]?.key).toBe("trackNo");
   });
 
-  it("keeps the row number out of the menu and always in the table", () => {
-    // Hiding the position in a playlist would make the order unreadable, and
-    // rekordbox does not offer it either.
+  it("lets the row number be switched off and on, and keeps it leading", () => {
     expect(FIXED).toEqual(["trackNo"]);
     const hidden = toggleColumn(defaultLayout(), "trackNo");
-    expect(resolve(hidden).map((c) => c.key)).toContain("trackNo");
-    // And it leads, wherever a move tries to put it.
+    expect(hidden.trackNoHidden).toBe(true);
+    expect(resolve(hidden).map((c) => c.key)).not.toContain("trackNo");
+    const shown = toggleColumn(hidden, "trackNo");
+    expect(shown).toEqual(defaultLayout());
+    expect(resolve(shown)[0]?.key).toBe("trackNo");
+    // It leads, wherever a move tries to put it.
     expect(resolve(moveColumn(defaultLayout(), "trackNo", 5))[0]?.key).toBe("trackNo");
   });
 
+  it("drops a column on the header it was aimed at with the row number hidden", () => {
+    const hidden = toggleColumn(defaultLayout(), "trackNo");
+    const first = hidden.order[0] as ColumnKey;
+    expect(resolve(moveColumn(hidden, first, 3))[3]?.key).toBe(first);
+  });
+
+  it("keeps the row number hidden through sanitise, and only when stored as true", () => {
+    const hidden = toggleColumn(defaultLayout(), "trackNo");
+    expect(sanitise(JSON.parse(JSON.stringify(hidden))).trackNoHidden).toBe(true);
+    expect(sanitise({ ...defaultLayout(), trackNoHidden: "yes" }).trackNoHidden).toBeUndefined();
+  });
+
   it("keeps Track Title checked and non-hideable while allowing it to move", () => {
-    expect(REQUIRED_COLUMNS).toEqual(["trackNo", "title"]);
+    expect(REQUIRED_COLUMNS).toEqual(["title"]);
     const layout = defaultLayout();
     expect(toggleColumn(layout, "title")).toBe(layout);
     expect(moveColumn(layout, "title", 8).order.indexOf("title")).toBe(7);
@@ -299,6 +314,40 @@ describe("sanitise", () => {
   });
 });
 
+describe("squeezeColumns", () => {
+  const total = (layout: Layout, mode: "partial" | "full" = "partial") =>
+    resolve(layout, mode).reduce((sum, column) => sum + column.width, 0);
+
+  it("fits the row into the visible width, shrinking or growing", () => {
+    const layout = defaultLayout();
+    for (const available of [400, 3000]) {
+      const squeezed = squeezeColumns(layout, resolve(layout), available);
+      expect(total(squeezed)).toBeLessThanOrEqual(available);
+      expect(total(squeezed)).toBeGreaterThan(available - resolve(layout).length);
+    }
+  });
+
+  it("has no readable minimum, and a stored narrow width survives sanitise", () => {
+    const layout = defaultLayout();
+    const squeezed = squeezeColumns(layout, resolve(layout), 200);
+    const narrowest = Math.min(...resolve(squeezed).map((column) => column.width));
+    expect(narrowest).toBeLessThan(MIN_COLUMN_WIDTH);
+    expect(sanitise(JSON.parse(JSON.stringify(squeezed)))).toEqual(squeezed);
+  });
+
+  it("keeps the fixed-width Artwork at its width", () => {
+    const layout = defaultLayout();
+    const squeezed = squeezeColumns(layout, resolve(layout), 500);
+    expect(resolve(squeezed).find((column) => column.key === "artwork")?.width).toBe(80);
+  });
+
+  it("leaves the layout alone without a usable width", () => {
+    const layout = defaultLayout();
+    expect(squeezeColumns(layout, resolve(layout), 0)).toBe(layout);
+    expect(squeezeColumns(layout, resolve(layout), Number.NaN)).toBe(layout);
+  });
+});
+
 describe("the Explorer's layout", () => {
   it("is the FolderTracks header, in the capture's order and widths", () => {
     const columns = resolve(folderLayout()).map((c) => [c.key, c.width]);
@@ -382,7 +431,7 @@ describe("the whole artwork's layout (#575)", () => {
   });
 
   it("cannot hide the whole artwork's Artwork column, and can hide Track Title", () => {
-    expect(requiredColumns("full")).toEqual(["trackNo", "artwork"]);
+    expect(requiredColumns("full")).toEqual(["artwork"]);
     expect(requiredColumns("partial")).toEqual(REQUIRED_COLUMNS);
     expect(toggleColumn(full, "artwork", "full")).toBe(full);
     const titled = toggleColumn(full, "title", "full");

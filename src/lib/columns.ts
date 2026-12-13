@@ -25,18 +25,20 @@ export interface ColumnSpec {
   align?: "right";
   sortable: boolean;
   /**
-   * Always shown, and absent from the header menu.
+   * Always leads the row and cannot be dragged elsewhere.
    *
-   * `#` is the only one. Two independent sources agree it is not a menu item:
-   * neither the captured header menu nor `german.lang`'s 39 column names has
-   * it. It is the row's place in the view, which a playlist is unreadable
-   * without, so it is fixed rather than optional.
+   * `#` is the only one. rekordbox never lets it be hidden: neither the
+   * captured header menu nor `german.lang`'s 39 column names has it. This
+   * fork offers it at the top of the header menu so the width can go to
+   * other columns; hiding it is stored as `Layout.trackNoHidden`.
    */
   fixed?: true;
 }
 
 /** How narrow a column may be dragged before it stops being readable. */
 export const MIN_COLUMN_WIDTH = 32;
+/** The narrowest a squeezed column is kept, so the grid still draws it. Squeezing has no readable minimum. */
+export const MIN_SQUEEZED_WIDTH = 1;
 /** Wider than any window this app runs in; a guard against a runaway drag. */
 export const MAX_COLUMN_WIDTH = 1200;
 
@@ -123,7 +125,7 @@ export const DEFAULT_VISIBLE: readonly ColumnKey[] = [
 export const FIXED: readonly ColumnKey[] = CATALOGUE.filter((c) => c.fixed).map((c) => c.key);
 
 /** Columns the header menu cannot hide. Track Title may still be moved. */
-export const REQUIRED_COLUMNS: readonly ColumnKey[] = [...FIXED, "title"];
+export const REQUIRED_COLUMNS: readonly ColumnKey[] = ["title"];
 
 /**
  * Columns only the whole-artwork layouts have. rekordbox adds Summary (id 63)
@@ -151,7 +153,7 @@ export function availableColumns(mode: ArtworkMode = "partial"): readonly Column
  * stands in for [OBS static, rekordbox 7.2.19 `kSmallArtworkHeaderDefault`].
  */
 export function requiredColumns(mode: ArtworkMode = "partial"): readonly ColumnKey[] {
-  return mode === "full" ? [...FIXED, "artwork"] : REQUIRED_COLUMNS;
+  return mode === "full" ? ["artwork"] : REQUIRED_COLUMNS;
 }
 
 /** Columns whose edge cannot be dragged: rekordbox adds both Artworks without the resizable flag. */
@@ -167,6 +169,8 @@ export const EXTRA_COLUMNS: readonly ColumnKey[] = [
 
 /** The header menu's order in the supplied rekordbox capture. */
 const MENU_ORDER: readonly ColumnKey[] = [
+  // Not in rekordbox's menu: this fork lets `#` be hidden, listed first as it leads the row.
+  "trackNo",
   "attr", "preview", "artwork", "title", "releaseDate", "artist", "genre", "comment",
   "size", "discNo", "albumArtist", "trackNumber", "bpm", "rating", "composer",
   "lyricist", "duration", "fileType", "year", "mixName", "remixer", "label",
@@ -204,6 +208,13 @@ export interface Layout {
   order: ColumnKey[];
   /** Width overrides. A key absent here uses the catalogue width. */
   widths: Partial<Record<ColumnKey, number>>;
+  /** The leading `#` column switched off in the header menu. Absent means shown. */
+  trackNoHidden?: true;
+}
+
+/** The fixed columns this layout draws: all of them unless `#` is switched off. */
+function shownFixed(layout: Layout): readonly ColumnKey[] {
+  return layout.trackNoHidden ? FIXED.filter((key) => key !== "trackNo") : FIXED;
 }
 
 export function defaultLayout(): Layout {
@@ -254,7 +265,7 @@ export function fullArtworkLayout(base: Layout, hideSummarised: boolean): Layout
   order.splice(order.indexOf("artwork") + 1, 0, "summary");
   const widths = { ...base.widths };
   delete widths.artwork;
-  return { order, widths };
+  return { ...base, order, widths };
 }
 
 /** What the Summary column shows, so the whole-artwork defaults hide them. */
@@ -303,7 +314,7 @@ function withRequired(order: readonly ColumnKey[], mode: ArtworkMode): ColumnKey
 export function resolve(layout: Layout, mode: ArtworkMode = "partial"): ColumnSpec[] {
   const available = availableColumns(mode);
   const chosen = withRequired(layout.order.filter((key) => available.includes(key) && !FIXED.includes(key)), mode);
-  return [...FIXED, ...chosen]
+  return [...shownFixed(layout), ...chosen]
     .map((key) => specOf(key))
     .filter((spec): spec is ColumnSpec => spec !== undefined)
     .map((spec) => ({ ...spec, width: widthOf(layout, spec.key) }));
@@ -317,6 +328,12 @@ export function resolve(layout: Layout, mode: ArtworkMode = "partial"): ColumnSp
  * menu implies it will be.
  */
 export function toggleColumn(layout: Layout, key: ColumnKey, mode: ArtworkMode = "partial"): Layout {
+  if (key === "trackNo") {
+    if (!layout.trackNoHidden) return { ...layout, trackNoHidden: true };
+    const shown = { ...layout };
+    delete shown.trackNoHidden;
+    return shown;
+  }
   if (!availableColumns(mode).includes(key) || requiredColumns(mode).includes(key)) return layout;
   if (layout.order.includes(key)) {
     return { ...layout, order: layout.order.filter((k) => k !== key) };
@@ -338,7 +355,7 @@ export function moveColumn(layout: Layout, key: ColumnKey, to: number): Layout {
   if (!BY_KEY.has(key) || FIXED.includes(key)) return layout;
   const from = layout.order.indexOf(key);
   if (from === -1) return layout;
-  const target = to - FIXED.length;
+  const target = to - shownFixed(layout).length;
   const order = [...layout.order];
   order.splice(from, 1);
   order.splice(Math.max(0, Math.min(target, order.length)), 0, key);
@@ -365,6 +382,25 @@ export function autoSizeColumn(layout: Layout, key: ColumnKey): Layout {
 /** Drops every width override. */
 export function autoSizeAll(layout: Layout): Layout {
   return { ...layout, widths: {} };
+}
+
+/**
+ * Scales every resizable column by one factor so the row fits `available`
+ * pixels, growing or shrinking. There is no readable minimum: with too many
+ * columns they get narrow, and the answer is fewer columns. Fixed-width
+ * columns (Artwork) keep their width and are taken off the space first.
+ */
+export function squeezeColumns(layout: Layout, columns: readonly ColumnSpec[], available: number): Layout {
+  const scalable = columns.filter((column) => !FIXED_WIDTH.includes(column.key));
+  const fixed = columns.reduce((sum, column) => sum + (FIXED_WIDTH.includes(column.key) ? column.width : 0), 0);
+  const total = scalable.reduce((sum, column) => sum + column.width, 0);
+  if (!Number.isFinite(available) || available <= 0 || total <= 0) return layout;
+  const factor = Math.max(0, available - fixed) / total;
+  const widths = { ...layout.widths };
+  for (const column of scalable) {
+    widths[column.key] = Math.max(MIN_SQUEEZED_WIDTH, Math.min(Math.floor(column.width * factor), MAX_COLUMN_WIDTH));
+  }
+  return { ...layout, widths };
 }
 
 /**
@@ -400,10 +436,12 @@ export function sanitise(
     if (!available.includes(key as ColumnKey)) continue;
     if (typeof width !== "number" || !Number.isFinite(width)) continue;
     widths[key as ColumnKey] = Math.round(
-      Math.min(Math.max(width, MIN_COLUMN_WIDTH), MAX_COLUMN_WIDTH),
+      Math.min(Math.max(width, MIN_SQUEEZED_WIDTH), MAX_COLUMN_WIDTH),
     );
   }
-  return { order: withRequired(order, mode), widths };
+  const layout: Layout = { order: withRequired(order, mode), widths };
+  if (raw.trackNoHidden === true) layout.trackNoHidden = true;
+  return layout;
 }
 
 /** A rendered heading's horizontal extent, in any one coordinate space. */

@@ -47,6 +47,9 @@ jobs:
         run: |
           pnpm exec eslint src/app/App.tsx src/lib/session.ts src/lib/session.test.ts --max-warnings 0
           pnpm exec vitest run src/lib/session.test.ts src/lib/splitter
+          pnpm exec eslint src/lib/columns.ts src/lib/columns.test.ts src/store/useColumns.ts src/views/browser/ColumnMenu.tsx src/views/browser/TrackTable.tsx src/views/subbrowser/SubBrowser.tsx src/views/palette/PlaylistPalette.tsx --max-warnings 0
+          pnpm exec vitest run src/lib/columns.test.ts src/canvas/waveform.test.ts src/views/player/cueLane.test.ts src/views/browser/TrackTable.colorColumn.test.ts src/views/browser/TrackTable.loaded.test.tsx src/views/subbrowser src/views/palette
+          pnpm typecheck
 
       - name: Build the installer
         run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.fork.conf.json

@@ -20,7 +20,7 @@
 .sample { overflow-wrap: anywhere; }
 .warn { color: var(--c-error); line-height: 1.45; }
 .backdrop { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: var(--c-modal-scrim); }
-.dialog { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 24px; box-sizing: border-box; border: 1px solid var(--c-pref-button-border); border-radius: 8px; background: var(--c-black); color: var(--c-icon-on); box-shadow: 0 16px 48px rgb(0 0 0 / 55%); }
+.dialog { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 24px; box-sizing: border-box; border: 1px solid var(--c-pref-button-border); border-radius: 8px; background: var(--c-black); color: var(--c-icon-on); box-shadow: 0 16px 48px rgb(5 8 24 / 55%); }
 .dialog:focus { outline: none; }
 .dialog h3 { margin: 0 0 12px; font-size: var(--f-size-pref-title); }
 .dialog p { margin: 0 0 8px; line-height: 1.45; }

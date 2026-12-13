@@ -6,7 +6,7 @@
   /* Keep hover repaints inside this menu, away from the waveform-heavy table. */
   contain: layout style paint;
   isolation: isolate;
-  width: 190px;
+  width: 260px; /* rbxtrakt: wide enough for "Auto squeeze columns within visible width" */
   display: flex;
   flex-direction: column;
   padding: 3px 0;

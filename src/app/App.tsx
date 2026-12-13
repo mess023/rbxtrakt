@@ -3922,6 +3922,7 @@ function AppBody() {
           onColumnToggle={cols.toggle}
           onColumnAutoSize={cols.autoSize}
           onColumnAutoSizeAll={cols.autoSizeEvery}
+          onColumnSqueeze={cols.squeeze}
           seed={seed}
           onFirstRows={onFirstRows}
           filterOpen={filterOpen}
