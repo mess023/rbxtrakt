@@ -156,6 +156,11 @@ describe("sanitiseSession", () => {
     expect(sanitiseSession({ sort: { column: "hotCue" } }).sort).toEqual(DEFAULT_SORT);
   });
 
+  it("restores a sort by Last played", () => {
+    expect(sanitiseSession({ sort: { column: "lastPlayed", descending: true } }).sort)
+      .toEqual({ column: "lastPlayed", descending: true });
+  });
+
   it("treats a missing panel flag as closed", () => {
     const session = sanitiseSession({ infoOpen: "yes" });
     expect(session.infoOpen).toBe(false);

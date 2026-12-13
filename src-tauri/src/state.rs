@@ -62,6 +62,8 @@ pub struct AppState {
     drawing: parking_lot::Mutex<HashMap<String, Arc<rbl_analysis::waveform::Waveform>>>,
     /// The tracks the track list colours as played (#540).
     played: PlayedMarks,
+    /// The plays behind the Last played column, logged in the state folder.
+    pub(crate) last_played: crate::last_played::LastPlayed,
 }
 
 /// What rekordbox 7.2.19 colours green in its track list, held for the life
@@ -323,6 +325,7 @@ impl AppState {
     pub fn with_backups(backup_dir: impl Into<std::path::PathBuf>) -> Self {
         let backup_dir = backup_dir.into();
         let backup_destination = rbl_backup::default_destination(&backup_dir);
+        let last_played = crate::last_played::LastPlayed::new(backup_dir.join(crate::last_played::FILE));
         Self {
             edit_gate: parking_lot::ReentrantMutex::new(()),
             edit_history: parking_lot::Mutex::new(EditHistory::default()),
@@ -341,6 +344,7 @@ impl AppState {
             fresh_analysis: parking_lot::Mutex::new(HashMap::new()),
             drawing: parking_lot::Mutex::new(HashMap::new()),
             played: PlayedMarks::default(),
+            last_played,
         }
     }
 
@@ -720,8 +724,9 @@ impl AppState {
     }
 
     pub fn set_library_from_db(
-        &self, library: Library, read_only: bool, load_ms: u64, db: &rbl_db::Library,
+        &self, mut library: Library, read_only: bool, load_ms: u64, db: &rbl_db::Library,
     ) -> AppResult<()> {
+        self.last_played.read_history(db.connection(), &mut library);
         self.publish_library(
             library, read_only, db.schema().db_version, load_ms, db.location().clone(), db.opened_file(),
         )
@@ -737,7 +742,7 @@ impl AppState {
     }
 
     fn publish_library(
-        &self, library: Library, read_only: bool, db_version: Option<i64>, load_ms: u64,
+        &self, mut library: Library, read_only: bool, db_version: Option<i64>, load_ms: u64,
         location: rbl_db::LibraryLocation, file_identity: Option<rbl_core::durable::FileIdentity>,
     ) -> AppResult<()> {
         let _gate = self.edit_gate.lock();
@@ -780,6 +785,9 @@ impl AppState {
             // released, by which point its file paths must be available.
             session.refresh_file_exports(&library);
         }
+        // Under the lock, so a play logged while this library was read is
+        // not lost to it.
+        self.last_played.merge_own(&mut library, &location.master_db);
         inner.library = Some(Arc::new(library));
         inner.library_problem = None;
         inner.location = Some(location);
@@ -926,13 +934,47 @@ impl AppState {
         // Build privately so a failed read never publishes a partial update.
         let mut next = (**current).clone();
         rbl_index::reload_metadata(db, &mut next, ids)?;
-        if histories { next.set_histories(rbl_index::reload_histories(db, &next)?); }
+        if histories {
+            next.set_histories(rbl_index::reload_histories(db, &next)?);
+            self.last_played.read_history(db.connection(), &mut next);
+            if let Some(location) = inner.location.as_ref() {
+                self.last_played.merge_own(&mut next, &location.master_db);
+            }
+        }
         inner.library = Some(Arc::new(next));
         inner.views.clear();
         inner.folders.clear();
         inner.view_order.clear();
         inner.generation = inner.generation.wrapping_add(1).max(1);
         Ok(inner.generation)
+    }
+
+    /// Logs a deck play that passed the 90-second rule and raises the
+    /// track's Last played. The new generation, or `None` when the track is
+    /// not the open library's: a loose or device file, or a library that
+    /// changed under the deck.
+    pub fn record_deck_play(&self, track: &str, loaded: &std::path::Path, deck: &str, at: u64) -> AppResult<Option<u32>> {
+        let master = self.location()?.master_db;
+        let library = self.library()?;
+        // The id must still name the file that played, as `loaded_rows` checks.
+        if track.starts_with("file:") || !library.audio_path_of(track).is_some_and(|path| std::path::Path::new(path) == loaded) {
+            return Ok(None);
+        }
+        self.last_played.append_play(&master, track, deck, at)
+            .map_err(|e| AppError::internal(format!("The play could not be logged: {e}")))?;
+        let mut inner = self.inner.write();
+        if inner.location.as_ref().is_none_or(|location| location.master_db != master) {
+            return Ok(None);
+        }
+        let Some(current) = inner.library.as_ref() else { return Ok(None) };
+        let mut next = (**current).clone();
+        self.last_played.merge_own(&mut next, &master);
+        inner.library = Some(Arc::new(next));
+        inner.views.clear();
+        inner.folders.clear();
+        inner.view_order.clear();
+        inner.generation = inner.generation.wrapping_add(1).max(1);
+        Ok(Some(inner.generation))
     }
 
     /// Starts or replaces the LINK session. Returns the previous one, if
@@ -1184,6 +1226,7 @@ pub fn sort_from_wire(name: &str) -> SortColumn {
         "publishTrackInfo" => SortColumn::PublishTrackInfo,
         "message" => SortColumn::Message,
         "fileCreated" => SortColumn::FileCreated,
+        "lastPlayed" => SortColumn::LastPlayed,
         _ => SortColumn::TrackNo,
     }
 }
@@ -1450,7 +1493,7 @@ mod tests {
             ("fileType", SortColumn::FileType), ("bitDepth", SortColumn::BitDepth),
             ("lyricist", SortColumn::Lyricist), ("dateCreated", SortColumn::DateCreated),
             ("publishTrackInfo", SortColumn::PublishTrackInfo), ("message", SortColumn::Message),
-            ("fileCreated", SortColumn::FileCreated),
+            ("fileCreated", SortColumn::FileCreated), ("lastPlayed", SortColumn::LastPlayed),
         ];
         for (name, column) in wire {
             assert_eq!(sort_from_wire(name), column, "{name}");

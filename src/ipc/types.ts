@@ -107,7 +107,10 @@ export type SortColumn =
   | "originalArtist" | "mixName" | "discNo" | "trackNumber" | "fileType"
   | "bitDepth" | "lyricist" | "dateCreated" | "publishTrackInfo" | "message"
   // RBXport-only (#308): when the file was created on the file system.
-  | "fileCreated";
+  | "fileCreated"
+  // RBXport-only: when the track was last played, as `extra.lastPlayed`
+  // carries it (milliseconds since the Unix epoch, UTC; null for never).
+  | "lastPlayed";
 
 /**
  * What the backend sorts by. The columns, plus the key round the Camelot

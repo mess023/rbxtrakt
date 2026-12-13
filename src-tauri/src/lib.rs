@@ -44,6 +44,7 @@ pub mod logging;
 mod log_window;
 pub mod menu;
 pub mod player;
+mod last_played;
 pub mod preview;
 mod path_mappings;
 mod preferences;
