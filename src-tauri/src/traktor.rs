@@ -25,6 +25,8 @@ use crate::state::{AppState, XmlExportSnapshot};
 
 const NOT_A_COLLECTION: &str = "That is not a Traktor collection.";
 
+const OWN_COLLECTION: &str = "That is Traktor's own collection. To update it, use Write into Traktor collection… instead: it backs the file up first and keeps what Traktor holds.";
+
 /// Rows between two progress events while the beat grids are read.
 const PROGRESS_EVERY: usize = 500;
 
@@ -39,7 +41,8 @@ pub async fn traktor_default_collection() -> AppResult<Option<TraktorCollectionD
 }
 
 /// File › Export Collection for Traktor: the whole collection as a separate
-/// NML file at `path`.
+/// NML file at `path`. Refused for Traktor's own collection, which only the
+/// guarded write may replace.
 #[tauri::command]
 pub async fn export_traktor_nml<R: Runtime>(
     app: AppHandle<R>,
@@ -49,6 +52,12 @@ pub async fn export_traktor_nml<R: Runtime>(
     let snapshot = state.xml_export_snapshot()?;
     let state = Arc::clone(&state);
     blocking("export_traktor_nml", move || {
+        let default = dirs::document_dir()
+            .and_then(|documents| newest_collection(&documents.join("Native Instruments")))
+            .map(|found| PathBuf::from(found.path));
+        if is_traktor_collection(Path::new(&path), default.as_deref()) {
+            return Err(AppError::new(ErrorKind::Conflict, OWN_COLLECTION));
+        }
         let stamp = NmlStamp::now();
         let (document, export) = build_document(&app, &state, &snapshot, &path, &stamp)?;
         write_nml_file(Path::new(&path), &document, &stamp)?;
@@ -149,6 +158,21 @@ fn newest_collection(native_instruments: &Path) -> Option<TraktorCollectionDto> 
             path: collection.to_string_lossy().into_owned(),
             version,
         })
+}
+
+/// Whether `target` is Traktor's own collection: `default`, or a
+/// `collection.nml` (any case) in a folder named `Traktor …`.
+fn is_traktor_collection(target: &Path, default: Option<&Path>) -> bool {
+    let in_version_folder = file_name(target).eq_ignore_ascii_case("collection.nml")
+        && target.parent().is_some_and(|folder| file_name(folder).starts_with("Traktor "));
+    let is_default = default.is_some_and(|own| {
+        own == target || own.canonicalize().is_ok_and(|canonical| target.canonicalize().is_ok_and(|chosen| chosen == canonical))
+    });
+    in_version_folder || is_default
+}
+
+fn file_name(path: &Path) -> &str {
+    path.file_name().and_then(std::ffi::OsStr::to_str).unwrap_or_default()
 }
 
 /// What a write into a Traktor collection did.
@@ -385,7 +409,7 @@ fn import_dto(report: rbl_db::nml::NmlImportReport) -> TraktorImportReportDto {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unnecessary_wraps)]
 mod tests {
     use std::cell::Cell;
 
@@ -436,7 +460,7 @@ mod tests {
     #[test]
     fn the_newest_traktor_version_folder_is_chosen() {
         let root = tempfile::tempdir().unwrap();
-        for name in ["Traktor 3.11.1", "Traktor 4.0.2", "Traktor 4.10.0", "Traktor Kontrol", "Traktor 4."] {
+        for name in ["Traktor 3.11.1", "Traktor 4.0.2", "Traktor 4.10.0", "Traktor Kontrol", "Traktor 4.x"] {
             let dir = root.path().join(name);
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join("collection.nml"), "<NML/>").unwrap();
@@ -448,6 +472,24 @@ mod tests {
         assert_eq!(found.version, "4.10.0");
         assert_eq!(PathBuf::from(found.path), root.path().join("Traktor 4.10.0").join("collection.nml"));
         assert!(newest_collection(&root.path().join("missing")).is_none());
+    }
+
+    #[test]
+    fn the_separate_export_refuses_traktors_own_collection() {
+        let root = tempfile::tempdir().unwrap();
+        let own = root.path().join("Traktor 4.2.0").join("collection.nml");
+        assert!(is_traktor_collection(&own, None));
+        assert!(is_traktor_collection(&root.path().join("Traktor 3.6.2").join("COLLECTION.NML"), None));
+        assert!(!is_traktor_collection(&root.path().join("exports").join("collection.nml"), None));
+        assert!(!is_traktor_collection(&root.path().join("Traktor 4.2.0").join("mine.nml"), None));
+
+        let custom = root.path().join("custom").join("library.nml");
+        assert!(is_traktor_collection(&custom, Some(&custom)));
+        std::fs::create_dir_all(root.path().join("custom")).unwrap();
+        std::fs::write(&custom, "<NML/>").unwrap();
+        let same_file = root.path().join("custom").join(".").join("library.nml");
+        assert!(is_traktor_collection(&same_file, Some(&custom)));
+        assert!(!is_traktor_collection(&root.path().join("custom").join("other.nml"), Some(&custom)));
     }
 
     #[test]
