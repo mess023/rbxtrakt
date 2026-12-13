@@ -921,7 +921,8 @@ mod tests {
         // A folder where the file should be: it cannot be read.
         std::fs::create_dir_all(&path).unwrap();
         log.apply(&mut library, master, Some(NO_HISTORY));
-        assert_eq!(library.last_played, vec![0, 0]);
+        // Nothing played: the column is left unset, which reads as never played.
+        assert!(library.last_played.iter().all(|&at| at == 0));
         std::fs::remove_dir(&path).unwrap();
         std::fs::write(&path, b"{\"kind\":\"play\",\"at\":4000,\"library\":\"/one/master.db\",\"track\":\"1\",\"deck\":\"a\"}\n").unwrap();
         log.apply(&mut library, master, Some(NO_HISTORY));
@@ -969,7 +970,8 @@ mod tests {
         let path = PathBuf::from(state.library().unwrap().audio_path_of(&track).unwrap());
         let shown = |state: &AppState| {
             let library = state.library().unwrap();
-            library.last_played[library.row_of(&track).unwrap() as usize]
+            // An unset column reads as never played.
+            library.last_played.get(library.row_of(&track).unwrap() as usize).copied().unwrap_or(0)
         };
         assert_eq!(state.record_deck_play("file:/x.mp3", Path::new("/x.mp3"), "a", 5).unwrap(), None, "a loose file has no row");
         assert_eq!(
