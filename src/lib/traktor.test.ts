@@ -20,21 +20,26 @@ const exportReport: TraktorExportReport = {
   tracksAdded: 0, tracksUpdated: 0, playlistsAdded: 0, playlistsUpdated: 0, backup: null,
 };
 
-it("summarises an import", () => {
-  expect(importTraktorSummary(importReport))
-    .toBe("2 tracks imported, 1 already here, 4 fields filled, 3 cues, 1 loop, 2 playlists.");
-  expect(importTraktorSummary({ ...importReport, imported: 1, existing: 0, skipped: ["a"], fieldsFilled: 0, cuesAdded: 0, loopsAdded: 0, playlistsCreated: 0, playlistTracksAdded: 3 }))
-    .toBe("1 track imported, 1 skipped, 0 playlists, 3 tracks added to playlists.");
-});
-
-it("summarises an export", () => {
-  expect(exportTraktorSummary(exportReport)).toBe("Wrote 120 tracks (98 with a beat grid) and 7 playlists for Traktor.");
-  expect(exportTraktorSummary({ ...exportReport, skipped: ["x"], hotCuesAsMemory: 2 }))
-    .toBe("Wrote 120 tracks (98 with a beat grid) and 7 playlists for Traktor. 1 track skipped. 2 hot cues beyond H became memory cues.");
-});
-
 const t = (text: string, values: Readonly<Record<string, string | number>> = {}) =>
   Object.entries(values).reduce((out, [name, value]) => out.replaceAll(`{${name}}`, String(value)), text);
+
+it("summarises an import through the translator, singular and plural", () => {
+  expect(importTraktorSummary(t, importReport))
+    .toBe("2 tracks imported, 1 already here, 4 fields filled, 3 cues added, 1 loop added, 2 playlists.");
+  expect(importTraktorSummary(t, { ...importReport, imported: 1, existing: 0, skipped: ["a"], fieldsFilled: 1, cuesAdded: 1, loopsAdded: 2, playlistsCreated: 1, playlistTracksAdded: 3 }))
+    .toBe("1 track imported, 1 skipped, 1 field filled, 1 cue added, 2 loops added, 1 playlist, 3 tracks added to playlists.");
+  const seen: string[] = [];
+  importTraktorSummary((text) => { seen.push(text); return text; }, importReport);
+  expect(seen).toContain("{count} tracks imported");
+});
+
+it("summarises an export through the translator, singular and plural", () => {
+  expect(exportTraktorSummary(t, exportReport)).toBe("Wrote 120 tracks (98 with a beat grid) for Traktor. 7 playlists written.");
+  expect(exportTraktorSummary(t, { ...exportReport, tracks: 1, withGrid: 1, playlists: 1, skipped: ["x"], hotCuesAsMemory: 1 }))
+    .toBe("Wrote 1 track (1 with a beat grid) for Traktor. 1 playlist written. 1 track skipped. 1 hot cue beyond H became a memory cue.");
+  expect(exportTraktorSummary(t, { ...exportReport, skipped: ["x", "y"], hotCuesAsMemory: 2 }))
+    .toBe("Wrote 120 tracks (98 with a beat grid) for Traktor. 7 playlists written. 2 tracks skipped. 2 hot cues beyond H became memory cues.");
+});
 
 it("summarises a write into the Traktor collection with its playlists and memory cues", () => {
   const written = { ...exportReport, tracksUpdated: 100, tracksAdded: 20, backup: "B.nml" };

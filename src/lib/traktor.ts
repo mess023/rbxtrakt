@@ -7,30 +7,44 @@ type Note = { text: string; failed: boolean; busy?: boolean } | null;
 /** How many skipped tracks a report dialog names before it only counts the rest. */
 const DETAIL_LINES = 20;
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+// Each count picks its singular or plural string inside t(), so the
+// catalogs translate both forms and build-locales finds both literals.
 
 /** The status line after File › Import Traktor collection. */
-export function importTraktorSummary(r: TraktorImportReport): string {
+export function importTraktorSummary(t: Translate, r: TraktorImportReport): string {
   const parts = [
-    `${plural(r.imported, "track")} imported`,
-    r.existing > 0 ? `${r.existing} already here` : "",
-    r.skipped.length > 0 ? `${r.skipped.length} skipped` : "",
-    r.fieldsFilled > 0 ? `${plural(r.fieldsFilled, "field")} filled` : "",
-    r.cuesAdded > 0 ? plural(r.cuesAdded, "cue") : "",
-    r.loopsAdded > 0 ? plural(r.loopsAdded, "loop") : "",
-    plural(r.playlistsCreated, "playlist"),
-    r.playlistTracksAdded > 0 ? `${plural(r.playlistTracksAdded, "track")} added to playlists` : "",
+    t(r.imported === 1 ? "{count} track imported" : "{count} tracks imported", { count: r.imported }),
+    r.existing > 0 ? t("{count} already here", { count: r.existing }) : "",
+    r.skipped.length > 0 ? t("{count} skipped", { count: r.skipped.length }) : "",
+    r.fieldsFilled > 0 ? t(r.fieldsFilled === 1 ? "{count} field filled" : "{count} fields filled", { count: r.fieldsFilled }) : "",
+    r.cuesAdded > 0 ? t(r.cuesAdded === 1 ? "{count} cue added" : "{count} cues added", { count: r.cuesAdded }) : "",
+    r.loopsAdded > 0 ? t(r.loopsAdded === 1 ? "{count} loop added" : "{count} loops added", { count: r.loopsAdded }) : "",
+    t(r.playlistsCreated === 1 ? "{count} playlist" : "{count} playlists", { count: r.playlistsCreated }),
+    r.playlistTracksAdded > 0
+      ? t(r.playlistTracksAdded === 1 ? "{count} track added to playlists" : "{count} tracks added to playlists", {
+        count: r.playlistTracksAdded,
+      })
+      : "",
   ].filter((part) => part !== "");
   return `${parts.join(", ")}.`;
 }
 
-/** The status line after an export for Traktor, to a file or into its collection. */
-export function exportTraktorSummary(r: TraktorExportReport): string {
-  const skipped = r.skipped.length > 0 ? ` ${plural(r.skipped.length, "track")} skipped.` : "";
-  const memory = r.hotCuesAsMemory > 0
-    ? ` ${plural(r.hotCuesAsMemory, "hot cue")} beyond H became memory cues.`
-    : "";
-  return `Wrote ${plural(r.tracks, "track")} (${r.withGrid} with a beat grid) and ${plural(r.playlists, "playlist")} for Traktor.${skipped}${memory}`;
+/** The status line after File › Export Collection for Traktor, a separate file. */
+export function exportTraktorSummary(t: Translate, r: TraktorExportReport): string {
+  return [
+    t(r.tracks === 1 ? "Wrote {count} track ({grid} with a beat grid) for Traktor." : "Wrote {count} tracks ({grid} with a beat grid) for Traktor.", {
+      count: r.tracks, grid: r.withGrid,
+    }),
+    t(r.playlists === 1 ? "{count} playlist written." : "{count} playlists written.", { count: r.playlists }),
+    r.skipped.length > 0
+      ? t(r.skipped.length === 1 ? "{count} track skipped." : "{count} tracks skipped.", { count: r.skipped.length })
+      : "",
+    r.hotCuesAsMemory > 0
+      ? t(r.hotCuesAsMemory === 1 ? "{count} hot cue beyond H became a memory cue." : "{count} hot cues beyond H became memory cues.", {
+        count: r.hotCuesAsMemory,
+      })
+      : "",
+  ].filter((part) => part !== "").join(" ");
 }
 
 /**
@@ -112,7 +126,7 @@ export async function importTraktorCollection(
       setNote(null);
       return;
     }
-    setNote({ text: importTraktorSummary(imported), failed: false });
+    setNote({ text: importTraktorSummary(t, imported), failed: false });
     await landed(backend, imported);
     const extra = [
       ...imported.smartListsSkipped.map((name) => t("Smart playlist not imported: {name}", { name })),
@@ -141,7 +155,7 @@ export async function exportForTraktor(t: Translate, setNote: (note: Note) => vo
       setNote(null);
       return;
     }
-    setNote({ text: exportTraktorSummary(written), failed: false });
+    setNote({ text: exportTraktorSummary(t, written), failed: false });
     if (written.skipped.length > 0) {
       await backend.tell(reportDetails(written.skipped, []), t("Export Collection for Traktor"));
     }
