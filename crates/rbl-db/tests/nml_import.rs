@@ -119,7 +119,7 @@ fn full_collection(one: &Path, two: &Path) -> NmlDocument {
         r#"<CUE_V2 NAME="AutoGrid" DISPL_ORDER="0" TYPE="4" START="25.000000" LEN="0.000000" REPEATS="-1" HOTCUE="-1"><GRID BPM="122.000000"></GRID></CUE_V2>"#.to_owned(),
         cue(0, 1000.0, 0.0, 0, "Drop"),
         cue(5, 2000.0, 1500.0, 1, "n.n."),
-        cue(0, 3000.0, 0.0, 4, "AutoGrid"),
+        cue(0, 3000.0, 0.0, 4, "n.n."),
         cue(0, 4000.0, 0.0, -1, "n.n."),
         cue(5, 5000.0, 500.0, -1, "Break"),
     ]
@@ -444,15 +444,16 @@ mod nml_import {
         let cues = [
             r#"<CUE_V2 NAME="AutoGrid" DISPL_ORDER="0" TYPE="4" START="25.000000" LEN="0.000000" REPEATS="-1" HOTCUE="-1"><GRID BPM="122.000000"></GRID></CUE_V2>"#.to_owned(),
             cue(0, 25.0, 0.0, 0, "AutoGrid"),  // Traktor's own, on the grid: left out
-            cue(0, 28.0, 0.0, -1, "autogrid"), // any case, within 5 ms: left out
-            cue(0, 500.0, 0.0, 1, "AutoGrid"), // away from the grid: a cue like any other
+            cue(0, 28.0, 0.0, -1, "autogrid"), // any case: left out
+            cue(0, 500.0, 0.0, 1, "AutoGrid"), // far from the grid: left out
+            cue(1, 900.0, 0.0, 3, " AutoGrid "), // another type, padded: left out
             cue(0, 25.0, 0.0, 2, "Intro"),     // on the grid but named by the DJ
         ]
         .concat();
         let report = f.import(&collection(&[entry(&one, r#"TITLE="Grid""#, &cues)], ""));
 
-        assert_eq!((report.auto_grid_cues_skipped, report.cues_added), (2, 2));
-        assert_eq!(f.cues(&one), vec![(2, 500, -1, String::new()), (3, 25, -1, "Intro".to_owned())]);
+        assert_eq!((report.auto_grid_cues_skipped, report.cues_added), (4, 1));
+        assert_eq!(f.cues(&one), vec![(3, 25, -1, "Intro".to_owned())]);
     }
 
     #[test]

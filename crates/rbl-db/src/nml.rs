@@ -12,11 +12,12 @@
 //! Positions in a collection are on Traktor's timeline; the caller's
 //! `offset_ms` (`rbl_core::mpeg::traktor_offset_ms_at` in the app) is
 //! subtracted from each. Beat grids, `MIX`, cue colours and smart lists are
-//! not imported, and neither is the `AutoGrid` cue Traktor puts on the first
-//! grid marker of every track it analyses. A hot cue keeps its slot (A to C
+//! not imported, and neither is any cue named `AutoGrid`, which Traktor
+//! makes itself when it analyses a track. A hot cue keeps its slot (A to C
 //! are `Kind` 1 to 3, D to H 5 to 9) unless the slot holds another cue, when
-//! it becomes a memory cue. A write the writer refuses is reported and the
-//! import goes on, unless the refusal is that rekordbox is running.
+//! it becomes a memory cue. A write the writer refuses (a tag, a cue, a
+//! folder, a playlist or its tracks) is reported and the import goes on,
+//! unless the refusal is that rekordbox is running.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -38,7 +39,7 @@ pub const CUE_MATCH_MS: u32 = 5;
 /// Traktor's own playlists at the top of the tree, never imported.
 const SYSTEM_PLAYLISTS: [&str; 2] = ["_LOOPS", "_RECORDINGS"];
 
-/// The name Traktor gives the cue it puts on a track's first grid marker.
+/// The name of the cue Traktor makes itself when it analyses a track.
 const AUTO_GRID: &str = "AutoGrid";
 
 /// The lowest and highest tempo taken from a collection; anything else is noise.
@@ -78,7 +79,7 @@ pub struct NmlImportReport {
     pub smart_lists_skipped: Vec<String>,
     /// Tracks with a Traktor beat grid, which is not imported.
     pub grids_not_imported: usize,
-    /// Traktor's automatic `AutoGrid` cues on the first grid marker, left out.
+    /// Cues named `AutoGrid`, which Traktor makes itself, left out.
     pub auto_grid_cues_skipped: usize,
     /// The tracks that are new, `(id, title)`, so they can be analysed.
     pub tracks: Vec<(String, String)>,
@@ -213,6 +214,25 @@ fn rekordbox_blocks(library: &Library) -> bool {
     library.location().is_real_install && crate::is_rekordbox_running()
 }
 
+/// One write. A refusal or conflict is reported as `"{what}: {reason}"` and
+/// the import goes on; rekordbox running, or any other error, stops it.
+fn attempt<T>(
+    writer: &mut Writer,
+    report: &mut NmlImportReport,
+    what: &str,
+    action: impl FnOnce(&mut Writer) -> Result<T>,
+) -> Result<Option<T>> {
+    match action(&mut *writer) {
+        Ok(value) => Ok(Some(value)),
+        Err(error @ DbError::WriteRefused(_)) if rekordbox_blocks(writer.library()) => Err(error),
+        Err(DbError::WriteRefused(reason) | DbError::Conflict(reason)) => {
+            report.skipped.push(format!("{what}: {reason}"));
+            Ok(None)
+        }
+        Err(other) => Err(other),
+    }
+}
+
 /// One library track the collection's values go onto.
 struct Target<'a> {
     writer: &'a mut Writer,
@@ -310,18 +330,10 @@ impl Target<'_> {
         Ok(())
     }
 
-    /// One write. A refusal is noted against the track and the import goes
-    /// on; any other error stops it.
+    /// One write onto the track, through [`attempt`].
     fn attempt<T>(&mut self, what: &str, action: impl FnOnce(&mut Writer) -> Result<T>) -> Result<Option<T>> {
-        match action(&mut *self.writer) {
-            Ok(value) => Ok(Some(value)),
-            Err(error @ DbError::WriteRefused(_)) if rekordbox_blocks(self.writer.library()) => Err(error),
-            Err(DbError::WriteRefused(reason)) => {
-                self.report.skipped.push(format!("{}: {what} not set: {reason}", self.label));
-                Ok(None)
-            }
-            Err(other) => Err(other),
-        }
+        let what = format!("{}: {what} not set", self.label);
+        attempt(self.writer, self.report, &what, action)
     }
 
     /// The collection's cues and loops the track does not have yet: hot cues
@@ -331,8 +343,7 @@ impl Target<'_> {
     fn add_cues(&mut self, track: &NmlTrack, offset_ms: f64) -> Result<()> {
         let id = self.id;
         let mut marks = marks_of(self.writer.library().connection(), id)?;
-        let first_marker = track.grid.first().map(|marker| marker.start_ms);
-        let mut order: Vec<&NmlCue> = track.cues.iter().filter(|cue| !is_auto_grid(cue, first_marker)).collect();
+        let mut order: Vec<&NmlCue> = track.cues.iter().filter(|cue| !is_auto_grid(cue)).collect();
         self.report.auto_grid_cues_skipped += track.cues.len() - order.len();
         order.sort_by(|a, b| {
             (a.hotcue.is_none(), a.hotcue).cmp(&(b.hotcue.is_none(), b.hotcue)).then(a.start_ms.total_cmp(&b.start_ms))
@@ -377,12 +388,11 @@ impl Target<'_> {
     }
 }
 
-/// Traktor's automatic cue: a plain cue named `AutoGrid` (any case) within
-/// [`CUE_MATCH_MS`] of the first grid marker.
-fn is_auto_grid(cue: &NmlCue, first_marker: Option<f64>) -> bool {
-    cue.kind == CueKind::Cue
-        && cue.name.trim().eq_ignore_ascii_case(AUTO_GRID)
-        && first_marker.is_some_and(|start| (cue.start_ms - start).abs() <= f64::from(CUE_MATCH_MS))
+/// Traktor's own cue, named `AutoGrid` in any case, whatever its type or
+/// place: Traktor writes it on the first grid marker when it analyses a
+/// track and leaves it behind when the grid moves.
+fn is_auto_grid(cue: &NmlCue) -> bool {
+    cue.name.trim().eq_ignore_ascii_case(AUTO_GRID)
 }
 
 /// A cue already on a track.
@@ -462,8 +472,11 @@ impl Tree<'_> {
                     let id = if let Some(id) = found {
                         id
                     } else {
+                        let what = format!("Folder {name}: not created, nor anything in it");
+                        let created = attempt(self.writer, self.report, &what, |writer| writer.create_folder(name, parent))?;
+                        let Some(id) = created else { continue };
                         self.report.folders_created += 1;
-                        self.writer.create_folder(name, parent)?
+                        id
                     };
                     self.claimed.insert(id.clone());
                     self.nodes(children, &id, false)?;
@@ -493,11 +506,17 @@ impl Tree<'_> {
         let id = if let Some(id) = found {
             id
         } else {
+            let what = format!("Playlist {name}: not created");
+            let created = attempt(self.writer, self.report, &what, |writer| writer.create_playlist(name, parent))?;
+            let Some(id) = created else { return Ok(()) };
             self.report.playlists_created += 1;
-            self.writer.create_playlist(name, parent)?
+            id
         };
         if !members.is_empty() {
-            self.report.playlist_tracks_added += self.writer.add_tracks(&id, &members)?.rows;
+            let what = format!("Playlist {name}: tracks not added");
+            if let Some(added) = attempt(self.writer, self.report, &what, |writer| writer.add_tracks(&id, &members))? {
+                self.report.playlist_tracks_added += added.rows;
+            }
         }
         self.claimed.insert(id);
         Ok(())
@@ -519,5 +538,26 @@ mod tests {
         let connection = writer.library().connection();
         assert_eq!(ids_ignoring_case(connection, Path::new("/FIXTURE/Audio/TRACK001.MP3")).unwrap(), vec![track_id(1)]);
         assert_eq!(ids_ignoring_case(connection, Path::new("/fixture/audio/track009.mp3")).unwrap(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_playlist_whose_tracks_cannot_be_added_is_reported_and_the_import_goes_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let shape = Shape { tracks: 1, playlists: 0, tracks_per_playlist: 0, history_sessions: 0, start_usn: 1000 };
+        let location = fixture::build(dir.path(), shape).unwrap();
+        let mut writer = Writer::open(location, dir.path().join("backups")).unwrap();
+        // "gone" names a track the library does not hold.
+        let ids = HashMap::from([("gone".to_owned(), "999999".to_owned()), ("here".to_owned(), track_id(0))]);
+        let nodes = [
+            NmlNode::Playlist { name: "Broken".to_owned(), uuid: String::new(), keys: vec!["gone".to_owned()] },
+            NmlNode::Playlist { name: "Fine".to_owned(), uuid: String::new(), keys: vec!["here".to_owned()] },
+        ];
+        let mut report = NmlImportReport::default();
+        let mut tree = Tree { writer: &mut writer, ids: &ids, claimed: HashSet::new(), report: &mut report };
+        tree.nodes(&nodes, ROOT, true).unwrap();
+
+        assert_eq!((report.playlists_created, report.playlist_tracks_added), (2, 1));
+        assert_eq!(report.skipped.len(), 1, "{:?}", report.skipped);
+        assert!(report.skipped[0].starts_with("Playlist Broken: tracks not added: "), "{:?}", report.skipped);
     }
 }
