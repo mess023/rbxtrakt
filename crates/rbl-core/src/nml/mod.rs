@@ -18,8 +18,10 @@ pub use tree::Element;
 
 use crate::musickey::{self, Key, Mode};
 
-/// NML version written by [`NmlDocument::to_nml`] (Traktor 2.x to 4 read it; Traktor 4 itself writes 20).
-pub const WRITE_VERSION: &str = "19";
+/// NML version written by [`NmlDocument::to_nml`]: the one Traktor Pro 4 writes.
+/// Traktor Pro 4 treats a version 19 collection as outdated and sets a
+/// `collection_backup_outdated.nml` aside when it loads one.
+pub const WRITE_VERSION: &str = "20";
 /// Names Traktor gives cues it made itself; read as "no name".
 pub const PLACEHOLDER_CUE_NAMES: [&str; 3] = ["n.n.", "AutoGrid", "Beat Marker"];
 /// Grid markers beyond this collapse to one (dynamic-analysis noise).
@@ -195,7 +197,7 @@ impl NmlDocument {
     }
 
     /// A complete document: the declaration, `NML VERSION` [`WRITE_VERSION`],
-    /// `HEAD`, `MUSICFOLDERS`, `COLLECTION`, `SETS`, `PLAYLISTS` under `$ROOT`
+    /// `HEAD`, `COLLECTION`, `SETS`, `PLAYLISTS` under `$ROOT`
     /// and `INDEXING`. Entries are written one at a time, so a large library
     /// never exists twice in memory as a tree.
     pub fn to_nml(&self, stamp: &NmlStamp) -> String {
@@ -206,9 +208,8 @@ impl NmlDocument {
         out.push_str("\">");
         let mut head = Element::new("HEAD");
         head.set_attr("COMPANY", "www.native-instruments.com");
-        head.set_attr("PROGRAM", "Traktor");
+        head.set_attr("PROGRAM", "Traktor Pro 4");
         head.write(&mut out);
-        Element::new("MUSICFOLDERS").write(&mut out);
         out.push_str("<COLLECTION ENTRIES=\"");
         out.push_str(&self.tracks.len().to_string());
         out.push_str("\">");
@@ -811,7 +812,8 @@ mod tests {
         };
         let text = doc.to_nml(&stamp());
         assert!(text.starts_with(tree::HEADER));
-        assert!(text.contains("<NML VERSION=\"19\">"));
+        assert!(text.contains("<NML VERSION=\"20\"><HEAD COMPANY=\"www.native-instruments.com\" PROGRAM=\"Traktor Pro 4\"></HEAD>"));
+        assert!(!text.contains("MUSICFOLDERS"));
         assert!(text.contains(
             "<ENTRY MODIFIED_DATE=\"2026/12/13\" MODIFIED_TIME=\"4000\" LOCK=\"1\" \
              LOCK_MODIFICATION_TIME=\"2026-12-13T01:06:40\" TITLE=\"Crazy\" ARTIST=\"Beyoncé &amp; Jay-Z\">"

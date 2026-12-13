@@ -6,6 +6,8 @@ RBXport can copy its collection to Traktor Pro 4 in Traktor's own collection
 format (NML), and import a Traktor collection. There is no live link: each
 action is a one-time copy in one direction.
 
+RBXport writes NML version 20, the version Traktor Pro 4 itself writes.
+
 ## The three File menu items
 
 | Menu item | What it does | Before you start |
