@@ -23,6 +23,9 @@ use super::{
     real, release_date, root_node, set_text, CueKind, NmlCue, NmlDocument, NmlNode, NmlStamp, NmlTrack, GRID_TYPE,
 };
 
+/// The name of the cue Traktor puts on its grid's first beat.
+const AUTOGRID: &str = "AutoGrid";
+
 /// The children of an `ENTRY` in Traktor's order. A missing one is inserted
 /// before the first child that comes after it here; unknown children keep
 /// their place.
@@ -53,10 +56,10 @@ pub enum MergeError {
 ///
 /// An entry is matched by its primary key ([`normalized_key`]), the first
 /// one not yet matched; a track of ours with no match is appended, taking
-/// the `VOLUMEID` the collection already uses for its volume when ours has
-/// none. A folder or playlist is matched by type and exact name among its
-/// siblings; a matched playlist lists our tracks in our order and then the
-/// tracks only Traktor had.
+/// the `VOLUMEID` the collection already uses for its volume over ours, so
+/// one drive never gets two ids. A folder or playlist is matched by type and
+/// exact name among its siblings; a matched playlist lists our tracks in our
+/// order and then the tracks only Traktor had.
 pub fn merge(existing: &str, ours: &NmlDocument, stamp: &NmlStamp) -> Result<(String, MergeReport), MergeError> {
     let (mut root, closed) =
         tree::parse_with_close(existing).filter(|(root, _)| root.name == "NML").ok_or(MergeError::NotACollection)?;
@@ -71,6 +74,11 @@ pub fn merge(existing: &str, ours: &NmlDocument, stamp: &NmlStamp) -> Result<(St
     let mut out = String::with_capacity(existing.len() + ours.tracks.len() * 2048);
     out.push_str(tree::HEADER);
     root.write(&mut out);
+    // The file's own line ending (Traktor on Windows writes CRLF). Attribute
+    // values escape their line feeds, so every raw one ends a line.
+    if existing.contains("\r\n") {
+        out = out.replace('\n', "\r\n");
+    }
     Ok((out, report))
 }
 
@@ -205,8 +213,14 @@ fn replace_cues(entry: &mut Element, track: &NmlTrack) {
     let (old, kept): (Vec<Element>, Vec<Element>) =
         std::mem::take(&mut entry.children).into_iter().partition(|child| child.name == "CUE_V2");
     entry.children = kept;
-    let (old_grid, old_cues): (Vec<Element>, Vec<Element>) =
+    let (old_grid, mut old_cues): (Vec<Element>, Vec<Element>) =
         old.into_iter().partition(|cue| cue_type(cue) == Some(GRID_TYPE));
+    // Traktor's "AutoGrid" cue marks its grid's start: it moves with the grid.
+    if let Some(marker) = track.grid.first() {
+        for cue in old_cues.iter_mut().filter(|cue| cue.attr("NAME") == Some(AUTOGRID)) {
+            cue.set_attr("START", &number(marker.start_ms));
+        }
+    }
     let mut block = if track.grid.is_empty() { old_grid } else { grid_elements(&track.grid) };
     block.extend(if track.cues.is_empty() { old_cues } else { merged_cues(old_cues, &track.cues) });
     let at = first.unwrap_or_else(|| insert_index(entry, after("CUE_V2"))).min(entry.children.len());
@@ -395,10 +409,11 @@ fn with_collection_keys(nodes: &[NmlNode], keys: &HashMap<String, String>) -> Ve
         .collect()
 }
 
-/// The track with the collection's `VOLUMEID` for its volume when it has none.
+/// The track with the `VOLUMEID` the collection already uses for its volume;
+/// ours only where the collection has none for it.
 fn with_volume_id<'a>(track: &'a NmlTrack, volume_ids: &HashMap<String, String>) -> Cow<'a, NmlTrack> {
     match volume_ids.get(&track.location.volume) {
-        Some(id) if track.location.volume_id.is_empty() => {
+        Some(id) if id != &track.location.volume_id => {
             let mut owned = track.clone();
             owned.location.volume_id.clone_from(id);
             Cow::Owned(owned)
@@ -589,6 +604,40 @@ mod tests {
         assert_eq!(doc.tracks[0].cues.len(), 10, "Traktor's cues stay");
         assert!(doc.tracks[0].lock);
         assert!(text.contains("LOCK=\"1\" LOCK_MODIFICATION_TIME=\"2026-12-13T01:06:40\""));
+    }
+
+    #[test]
+    fn traktors_autogrid_cue_moves_with_our_grid() {
+        let grid = vec![GridMarker { start_ms: 57.0, bpm: 124.0 }];
+        let drop_cue = NmlCue { name: "Drop".to_owned(), kind: CueKind::Cue, start_ms: 1000.0, len_ms: 0.0, hotcue: Some(1) };
+        for cues in [Vec::new(), vec![drop_cue]] {
+            let ours = NmlDocument { tracks: vec![NmlTrack { grid: grid.clone(), cues, ..eight() }], playlists: Vec::new() };
+            let (text, _, doc) = merged(&ours);
+            assert!(text.contains(
+                "<CUE_V2 NAME=\"AutoGrid\" DISPL_ORDER=\"0\" TYPE=\"0\" START=\"57.000000\" LEN=\"0.000000\" REPEATS=\"-1\" HOTCUE=\"0\" COLOR=\"#FFFFFF\">"
+            ));
+            assert!(!text.contains("START=\"31.415926\""), "neither Traktor's grid nor its AutoGrid cue stays at the old start");
+            assert!(doc.tracks[0].cues.iter().any(|cue| cue.hotcue == Some(0) && (cue.start_ms - 57.0).abs() < 1e-6));
+            assert_eq!(merge(&text, &ours, &stamp()).unwrap().0, text, "a second merge changes nothing");
+        }
+    }
+
+    #[test]
+    fn merging_keeps_the_collections_line_endings() {
+        let lf = canonical_fixture();
+        let crlf = lf.replace('\n', "\r\n");
+        for source in [&lf, &crlf] {
+            let (text, _) = merge(source, &NmlDocument::default(), &stamp()).unwrap();
+            assert_eq!(&text, source);
+        }
+        let ours = NmlDocument {
+            tracks: vec![NmlTrack { title: "Renamed".to_owned(), comment: "one\ntwo".to_owned(), ..eight() }],
+            playlists: Vec::new(),
+        };
+        let (text, _) = merge(&crlf, &ours, &stamp()).unwrap();
+        assert!(!text.replace("\r\n", "").contains('\n'), "every line ends in CRLF");
+        assert!(text.contains("COMMENT=\"one&#xA;two\""));
+        assert_eq!(text.replace("\r\n", "\n"), merge(&lf, &ours, &stamp()).unwrap().0);
     }
 
     #[test]
