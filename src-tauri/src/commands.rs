@@ -371,6 +371,22 @@ fn enrich_rows(state: &AppState, rows: &mut [RowDto], columns: &[String]) -> App
     if columns.iter().any(|column| column == "fileCreated") {
         enrich_file_created(state, rows)?;
     }
+    if columns.iter().any(|column| column == "lastPlayed") {
+        enrich_last_played(state, rows)?;
+    }
+    Ok(())
+}
+
+/// When each row's track was last played, in milliseconds since the Unix
+/// epoch, or null for never and for a file the library does not hold.
+fn enrich_last_played(state: &AppState, rows: &mut [RowDto]) -> AppResult<()> {
+    let library = state.library()?;
+    for row in rows {
+        let played = library.row_of(&row.id)
+            .and_then(|index| library.last_played.get(index as usize).copied())
+            .filter(|&at| at > 0);
+        row.extra.get_or_insert_with(Default::default).insert("lastPlayed".to_owned(), serde_json::json!(played));
+    }
     Ok(())
 }
 
@@ -1105,8 +1121,16 @@ fn step_track_edits(
 }
 
 /// Shared by desktop and CDJ edits; the writer holds the edit gate until
-/// both persistence and the new index are visible.
+/// both persistence and the new index are visible. A history change, a
+/// removal too, also re-reads Last played, and so does a tree edit, which
+/// can move or delete a history session.
 pub(crate) fn refresh_after_edit(state: &AppState, db: &rbl_db::Library, touched: Touched) -> Result<u32, rbl_db::DbError> {
+    let histories = matches!(touched, Touched::Histories(_) | Touched::Playlists);
+    let generation = refresh_index_after_edit(state, db, touched)?;
+    if histories { state.refresh_last_played(db) } else { Ok(generation) }
+}
+
+fn refresh_index_after_edit(state: &AppState, db: &rbl_db::Library, touched: Touched) -> Result<u32, rbl_db::DbError> {
     match touched {
         Touched::Metadata(ids) => state.refresh_metadata(db, &ids, false),
         Touched::Histories(ids) if !ids.is_empty() => state.refresh_metadata(db, &ids, true),
@@ -5415,9 +5439,16 @@ pub async fn record_play<R: tauri::Runtime>(
     track: String,
 ) -> AppResult<u32> {
     let marked = Arc::clone(&state);
+    let own = Arc::clone(&state);
     let emitter = app.clone();
     let id = track.clone();
-    let generation = edit(app, state, "record_play", Touched::Histories(vec![track.clone()]), move |w| w.record_play(&track).map(|_| ())).await?;
+    let generation = edit(app, state, "record_play", Touched::Histories(vec![track.clone()]), move |w| {
+        // This row comes after the cumulative Playback time, not the
+        // 90-second rule: Last played must not count it.
+        let (_, row) = w.record_play_row(&track)?;
+        own.last_played.own_history(&row);
+        Ok(())
+    }).await?;
     // The track list colours it from now on, as PERFORMANCE mode colours a
     // track it adds to history (#540).
     if marked.mark_deck_played(&id) {

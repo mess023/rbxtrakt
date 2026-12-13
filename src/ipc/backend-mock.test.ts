@@ -709,6 +709,23 @@ describe("mock File Created column (#308)", () => {
   });
 });
 
+describe("mock Last played column", () => {
+  it("sends milliseconds or null only when asked, and sorts never played first", async () => {
+    const backend = createMockBackend({ trackCount: 20 });
+    const plain = await backend.openView({ source: { kind: "collection" }, sort: "trackNo", descending: false, query: "" });
+    const [first] = await backend.fetchRows(plain.viewId, 0, 1);
+    expect(first?.extra?.lastPlayed).toBeUndefined();
+
+    const view = await backend.openView({ source: { kind: "collection" }, sort: "lastPlayed", descending: false, query: "" });
+    const rows = await backend.fetchRows(view.viewId, 0, 20, ["lastPlayed"]);
+    const values = rows.map((row) => row.extra?.lastPlayed);
+    expect(values.slice(0, 5)).toEqual([null, null, null, null, null]);
+    const played = values.slice(5) as number[];
+    expect(played.every((value) => Number.isInteger(value) && value > Date.UTC(2025, 0, 1))).toBe(true);
+    expect([...played].sort((a, b) => a - b)).toEqual(played);
+  });
+});
+
 describe("mock Relocate Undo (#502)", () => {
   // The mock's relocate keeps what it was asked on `window`.
   afterEach(() => vi.unstubAllGlobals());

@@ -83,6 +83,12 @@ pub enum SortColumn {
     /// is not in [`SortColumn::ALL`], which is built at load. Unknown times
     /// sort first, as blanks do elsewhere.
     FileCreated,
+    /// When the track was last played: the newest of RBXport's own plays
+    /// that passed its 90-second rule and the history rows with a real play
+    /// time, which rekordbox has no column for (an RBXport-only exception).
+    /// Set after load ([`Library::set_last_played`]), so it is not in
+    /// [`SortColumn::ALL`]. Never played sorts first, as blanks do elsewhere.
+    LastPlayed,
 }
 
 impl SortColumn {
@@ -137,9 +143,10 @@ impl SortColumn {
             SortColumn::DateCreated => 32,
             SortColumn::PublishTrackInfo => 33,
             SortColumn::Message => 34,
-            // Past the end of `ranks`: its order lives in
-            // `Library::file_created_rank`, built on first use.
-            SortColumn::FileCreated => SortColumn::ALL.len(),
+            // Past the end of `ranks`: their orders live in
+            // `Library::file_created_rank`, built on first use, and
+            // `Library::last_played_rank`, built when the column is set.
+            SortColumn::FileCreated | SortColumn::LastPlayed => SortColumn::ALL.len(),
         }
     }
 
@@ -414,6 +421,9 @@ impl Library {
         if column == SortColumn::FileCreated {
             return Some(self.file_created_rank());
         }
+        if column == SortColumn::LastPlayed {
+            return (!self.last_played_rank.is_empty()).then_some(self.last_played_rank.as_slice());
+        }
         self.ranks.get(column.rank_slot()).map(Vec::as_slice)
     }
 
@@ -513,7 +523,7 @@ impl Library {
             SortColumn::Bpm | SortColumn::Duration | SortColumn::Rating | SortColumn::PlayCount | SortColumn::Size
             | SortColumn::Year | SortColumn::SampleRate | SortColumn::Bitrate | SortColumn::Color
             | SortColumn::DiscNo | SortColumn::TrackNumber | SortColumn::FileType | SortColumn::BitDepth
-            | SortColumn::PublishTrackInfo => {
+            | SortColumn::PublishTrackInfo | SortColumn::LastPlayed => {
                 order.sort_by_key(|&r| self.sort_number(r, column));
             }
             SortColumn::FileCreated => {
@@ -575,6 +585,7 @@ impl Library {
             SortColumn::TrackNumber => at(&self.track_number, row),
             SortColumn::FileType => at(&self.file_type, row),
             SortColumn::BitDepth => at(&self.bit_depth, row),
+            SortColumn::LastPlayed => at(&self.last_played, row),
             // Ticked first, as `comparePublic` orders it.
             SortColumn::PublishTrackInfo => u64::from(at(&self.publish, row) == 0),
             _ => 0,

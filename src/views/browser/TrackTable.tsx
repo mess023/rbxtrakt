@@ -24,7 +24,7 @@ import { useLoadedRows } from "@/store/useLoadedRows";
 import { useTrackView, type PendingEdits, type Seed } from "@/store/useTrackView";
 import { PAGE_SIZE } from "@/lib/rowCache";
 import { SEEDED_ROWS } from "@/lib/session";
-import { formatBitrate, formatBpm, formatBytes, formatDuration } from "@/lib/format";
+import { formatBitrate, formatBpm, formatBytes, formatDateTime, formatDuration } from "@/lib/format";
 import {
   applyClick, clickSettles, cursorIn, cursorNeedsList, cursorOf, cursorTarget, emptySelection, extendSelection, inListOrder, pressModifier, pressSelects, selectAll,
   selectedTracks, type CursorMove, type ExtendMove, type SelectionState,
@@ -117,8 +117,11 @@ function headingsOf(head: HTMLElement): Element[] {
 /** How long a finished native drag still waits for its DOM drop. */
 const NATIVE_DROP_GRACE_MS = 2000;
 
-/** A cell's text. `colorNames` are the library's, 1 to 8 (`useColorNames`). */
-export function cellText(row: RowDto, key: Column["key"], colorNames: readonly string[] = STOCK_COLOR_NAMES): string {
+/**
+ * A cell's text. `colorNames` are the library's, 1 to 8 (`useColorNames`);
+ * `locale` is the app's language, for the columns formatted here.
+ */
+export function cellText(row: RowDto, key: Column["key"], colorNames: readonly string[] = STOCK_COLOR_NAMES, locale = "en"): string {
   const extra = row.extra ?? {};
   const value = extra[key];
   if (["dateAdded", "releaseDate", "dateCreated", "fileCreated"].includes(key)) return row.dateLabels?.[key] ?? "";
@@ -147,6 +150,7 @@ export function cellText(row: RowDto, key: Column["key"], colorNames: readonly s
     case "sampleRate": return typeof value === "number" && value > 0 ? `${value / 1000} kHz` : "";
     case "bitrate": return typeof value === "number" ? formatBitrate(value) : "";
     case "bitDepth": return typeof value === "number" && value > 0 ? `${value} bit` : "";
+    case "lastPlayed": return typeof value === "number" ? formatDateTime(value, locale) : "";
     case "year": case "discNo": case "djPlayCount": case "trackNumber":
       return typeof value === "number" && value > 0 ? String(value) : "";
     case "albumArtist": case "composer": case "lyricist": case "mixName": case "remixer":
@@ -427,11 +431,13 @@ const EditableCell = memo(function EditableCell({
 const TrackRow = memo(function TrackRow({
   row, top, selected, played, loaded, onSelect, onOpen, onDragStart, onDragEnd, index, columns, onRate,
   onComment, onEditField, onEditColor, onColorMenu, onEditBlocked, onMenu, keyDisplay, keyChoices, onOpenKeys, previewCues, clickToEdit, tooltips, trafficKey, trafficReach,
-  reorderable, isLocalDrag, dropEdge, onReorderOver, onReorderDrop, startupCache, previewHeight, colorNames,
+  reorderable, isLocalDrag, dropEdge, onReorderOver, onReorderDrop, startupCache, previewHeight, colorNames, locale,
 }: {
   row: RowDto | undefined;
   /** The library's colour names, 1 to 8 (`useColorNames`). */
   colorNames: readonly string[];
+  /** Preferences: the app's language, for Last Played's date and time. */
+  locale: string;
   top: number;
   /**
    * The strip the row's waveform and its cue badges share, from
@@ -834,9 +840,9 @@ const TrackRow = memo(function TrackRow({
             className={col.align === "right" ? `${styles.cell} ${styles.right}` : styles.cell}
             data-col={col.key}
             role="gridcell"
-            data-i18n-ignore={row.dateLabels?.[col.key] !== undefined || undefined}
+            data-i18n-ignore={row.dateLabels?.[col.key] !== undefined || col.key === "lastPlayed" || undefined}
           >
-            {cellText(row, col.key, colorNames)}
+            {cellText(row, col.key, colorNames, locale)}
           </div>
         );
       })}
@@ -2450,6 +2456,9 @@ export const TrackTable = memo(function TrackTable({
             setMenu({ x: e.clientX, y: e.clientY, target: col.key });
           }}
           role="columnheader"
+          // A column's own rule, shown whatever the Tooltip preference says:
+          // it explains what the column holds, not how to use the app.
+          title={col.tooltip}
         >
           {col.key === "summary" && summarySort && summaryChoice ? `${translate("Summary")} (${translate(summaryChoice.label)})` : col.label}
           {sortIndicator(col)}
@@ -2735,6 +2744,7 @@ export const TrackTable = memo(function TrackTable({
                 startupCache={seed !== undefined}
                 previewHeight={band.height}
                 colorNames={colorNames}
+                locale={preferences.view.locale}
               />
             );
           })}

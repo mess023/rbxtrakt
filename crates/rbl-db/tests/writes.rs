@@ -3013,6 +3013,20 @@ fn a_play_goes_on_todays_session_and_can_be_taken_off_again() {
 }
 
 #[test]
+fn a_recorded_play_names_the_history_row_it_wrote() {
+    let mut f = fixture();
+    let (changed, id) = f.writer.record_play_row(&track_id(2)).unwrap();
+    assert_eq!(changed.rows, 1);
+    let (content, created): (String, String) = f
+        .conn()
+        .query_row("SELECT ContentID, created_at FROM djmdSongHistory WHERE ID = ?1", [&id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    assert_eq!(content, track_id(2));
+    // The moment it was written, which is a real play time.
+    assert!(rbl_core::time::parse_millis(&created).is_some(), "{created}");
+}
+
+#[test]
 fn each_link_session_gets_its_own_history_in_todays_month_folder() {
     let mut f = fixture();
     let today = rbl_core::time::local_date();

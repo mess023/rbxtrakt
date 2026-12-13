@@ -2017,5 +2017,7 @@
   "{count} track skipped.": "{count} track skipped.",
   "{count} tracks skipped.": "{count} tracks skipped.",
   "{count} hot cue beyond H became a memory cue.": "{count} hot cue beyond H became a memory cue.",
-  "{count} hot cues beyond H became memory cues.": "{count} hot cues beyond H became memory cues."
+  "{count} hot cues beyond H became memory cues.": "{count} hot cues beyond H became memory cues.",
+  "Last Played": "마지막 재생",
+  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "이 앱에서 트랙이 끊김 없이 90초 동안 마지막으로 재생된 시각, 또는 rekordbox 히스토리에 시각이 기록된 가장 최근 재생"
 }

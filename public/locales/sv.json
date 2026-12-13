@@ -2015,5 +2015,7 @@
   "{count} track skipped.": "{count} track skipped.",
   "{count} tracks skipped.": "{count} tracks skipped.",
   "{count} hot cue beyond H became a memory cue.": "{count} hot cue beyond H became a memory cue.",
-  "{count} hot cues beyond H became memory cues.": "{count} hot cues beyond H became memory cues."
+  "{count} hot cues beyond H became memory cues.": "{count} hot cues beyond H became memory cues.",
+  "Last Played": "Senast spelad",
+  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "När spåret senast spelades i 90 sekunder utan avbrott i den här appen, eller dess senaste uppspelning med tidpunkt i en rekordbox-historik"
 }

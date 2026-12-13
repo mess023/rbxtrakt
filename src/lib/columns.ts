@@ -33,6 +33,8 @@ export interface ColumnSpec {
    * other columns; hiding it is stored as `Layout.trackNoHidden`.
    */
   fixed?: true;
+  /** The heading's hover explanation, for a column whose rule is not obvious from its name. */
+  tooltip?: string;
 }
 
 /** How narrow a column may be dragged before it stops being readable. */
@@ -113,6 +115,12 @@ export const CATALOGUE: readonly ColumnSpec[] = [
   // when the file was created on this machine's file system, read from the
   // file. Not rekordbox's Date Created, which is a date stored in the library.
   { key: "fileCreated", label: "File Created", width: 128, align: "right", sortable: true },
+  // RBXport-only, like File Created: when the track last played, by this
+  // app's 90-second rule or a timed play in a rekordbox history.
+  {
+    key: "lastPlayed", label: "Last Played", width: 150, align: "right", sortable: true,
+    tooltip: "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history",
+  },
 ];
 
 /** Ticked in the header menu when nothing has been customised. */
@@ -164,7 +172,7 @@ export const EXTRA_COLUMNS: readonly ColumnKey[] = [
   "size", "discNo", "albumArtist", "composer", "lyricist", "fileType", "year",
   "mixName", "remixer", "originalArtist", "sampleRate", "bitrate", "bitDepth",
   "location", "dateCreated", "publishTrackInfo", "message", "color",
-  "djPlayCount", "myTag", "trackNumber", "cloud", "fileCreated",
+  "djPlayCount", "myTag", "trackNumber", "cloud", "fileCreated", "lastPlayed",
 ];
 
 /** The header menu's order in the supplied rekordbox capture. */
@@ -177,8 +185,8 @@ const MENU_ORDER: readonly ColumnKey[] = [
   "originalArtist", "key", "sampleRate", "bitrate", "bitDepth", "fileName",
   "location", "dateAdded", "dateCreated", "hotCue", "publishTrackInfo", "message",
   "color", "djPlayCount", "myTag", "album", "cloud",
-  // Not in rekordbox's menu: RBXport's own column (#308), after all of its.
-  "fileCreated",
+  // Not in rekordbox's menu: RBXport's own columns (#308), after all of its.
+  "fileCreated", "lastPlayed",
 ];
 export const MENU_COLUMNS: readonly ColumnSpec[] = MENU_ORDER
   .map((key) => CATALOGUE.find((column) => column.key === key))

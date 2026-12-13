@@ -411,11 +411,12 @@ test("the header menu lists every column and toggles one on", async ({ page }) =
   const menu = page.getByRole("menu", { name: "Columns" });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Auto-size all columns" })).toBeVisible();
-  // The 39 columns transcribed from rekordbox's own menu, then File Created
-  // (#308), which rbx appends after them.
+  // `#` first (this fork lets it be hidden), the 39 columns transcribed from
+  // rekordbox's own menu, then File Created (#308) and Last Played.
   const items = menu.getByRole("menuitemcheckbox");
-  await expect(items).toHaveCount(40);
-  await expect(items.last()).toHaveAccessibleName("File Created");
+  await expect(items).toHaveCount(42);
+  await expect(items.first()).toHaveAccessibleName("#");
+  await expect(items.last()).toHaveAccessibleName("Last Played");
   await expect(menu.getByRole("menuitemcheckbox", { name: "Track Title" })).toBeDisabled();
   await expect(menu.getByRole("menuitemcheckbox", { name: "Size", exact: true })).toBeEnabled();
   await expect(menu.getByRole("menuitemcheckbox", { name: "Cloud" })).toBeEnabled();
@@ -477,6 +478,23 @@ test("File Created shows the file's creation day and sorts blanks first (#308)",
   await expect(values.first()).toHaveText("");
   await header.click();
   await expect(values.first()).toHaveText(/^\d{1,2}\/\d{1,2}\/\d{2}$/);
+});
+
+test("Last Played shows a date and time, explains its rule, and sorts never played first", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("columnheader", { name: "Track Title" }).click({ button: "right" });
+  await page.getByRole("menu", { name: "Columns" })
+    .getByRole("menuitemcheckbox", { name: "Last Played", exact: true }).click();
+
+  const header = page.getByRole("columnheader", { name: /^Last Played/ });
+  await expect(header).toHaveAttribute("title", /90 seconds without a break/);
+  const values = page.locator('[role="gridcell"][data-col="lastPlayed"]');
+  await header.click();
+  await expect(header).toHaveAttribute("data-sorted", "true");
+  // The mock's tracks never played lead, blank.
+  await expect(values.first()).toHaveText("");
+  await header.click();
+  await expect(values.first()).toHaveText(/^\d{1,2}\/\d{1,2}\/\d{2}, \d{1,2}:\d{2}\s[AP]M$/);
 });
 
 test("Color sorts in rekordbox's palette order, not by name", async ({ page }) => {

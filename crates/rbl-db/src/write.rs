@@ -5634,6 +5634,12 @@ impl Writer {
     /// them]. A track played twice is listed twice, which is what a history
     /// is.
     pub fn record_play(&mut self, content: &str) -> Result<Changed> {
+        self.record_play_row(content).map(|(changed, _)| changed)
+    }
+
+    /// [`Self::record_play`], with the new `djmdSongHistory.ID`, so the
+    /// caller can tell the row it wrote from the ones rekordbox wrote.
+    pub fn record_play_row(&mut self, content: &str) -> Result<(Changed, String)> {
         self.prepare()?;
         // Ids for whatever has to be made, found before the transaction.
         let candidates = [
@@ -5656,7 +5662,8 @@ impl Writer {
         let session_id = history_node(&tx, &session_name, &month_id, 0, &candidates[2], &node_uuids[2], &created, &stamp)?;
         let changed = append_play(&tx, &session_id, content, &play, &stamp)?;
         tx.commit()?;
-        Ok(changed)
+        let [id, _] = play;
+        Ok((changed, id))
     }
 
     /// Starts the history of a LINK session, as rekordbox does when a player

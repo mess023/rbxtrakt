@@ -62,6 +62,8 @@ pub struct AppState {
     drawing: parking_lot::Mutex<HashMap<String, Arc<rbl_analysis::waveform::Waveform>>>,
     /// The tracks the track list colours as played (#540).
     played: PlayedMarks,
+    /// The plays behind the Last played column, logged in the state folder.
+    pub(crate) last_played: crate::last_played::LastPlayed,
 }
 
 /// What rekordbox 7.2.19 colours green in its track list, held for the life
@@ -317,14 +319,18 @@ impl AppState {
     /// State for the installed library, with backups under the app's own
     /// data directory.
     pub fn new() -> Self {
-        Self::with_backups(default_backup_dir())
+        let mut state = Self::with_backups(default_backup_dir());
+        state.last_played = crate::last_played::LastPlayed::new(crate::last_played::default_path());
+        state
     }
 
     /// State that stores manual backups under `backup_dir`. The location is
     /// not chosen here: it arrives with the library, in [`Self::set_library`].
+    /// The Last played log is kept there too, so a test's state stays its own.
     pub fn with_backups(backup_dir: impl Into<std::path::PathBuf>) -> Self {
         let backup_dir = backup_dir.into();
         let backup_destination = rbl_backup::default_destination(&backup_dir);
+        let last_played = crate::last_played::LastPlayed::new(backup_dir.join(crate::last_played::FILE));
         Self {
             edit_gate: parking_lot::ReentrantMutex::new(()),
             edit_history: parking_lot::Mutex::new(EditHistory::default()),
@@ -343,6 +349,7 @@ impl AppState {
             fresh_analysis: parking_lot::Mutex::new(HashMap::new()),
             drawing: parking_lot::Mutex::new(HashMap::new()),
             played: PlayedMarks::default(),
+            last_played,
         }
     }
 
@@ -723,8 +730,13 @@ impl AppState {
     }
 
     pub fn set_library_from_db(
-        &self, library: Library, read_only: bool, load_ms: u64, db: &rbl_db::Library,
+        &self, mut library: Library, read_only: bool, load_ms: u64, db: &rbl_db::Library,
     ) -> AppResult<()> {
+        // The history is read before the publish takes its locks.
+        let master = &db.location().master_db;
+        self.last_played.identify(master, db.connection());
+        let history = crate::last_played::read_history(db.connection());
+        self.last_played.apply(&mut library, master, Some(history.as_slice()));
         self.publish_library(
             library, read_only, db.schema().db_version, load_ms, db.location().clone(), db.opened_file(),
         )
@@ -740,7 +752,7 @@ impl AppState {
     }
 
     fn publish_library(
-        &self, library: Library, read_only: bool, db_version: Option<i64>, load_ms: u64,
+        &self, mut library: Library, read_only: bool, db_version: Option<i64>, load_ms: u64,
         location: rbl_db::LibraryLocation, file_identity: Option<rbl_core::durable::FileIdentity>,
     ) -> AppResult<()> {
         let _gate = self.edit_gate.lock();
@@ -783,6 +795,9 @@ impl AppState {
             // released, by which point its file paths must be available.
             session.refresh_file_exports(&library);
         }
+        // Under the lock, so a play logged while this library was read is
+        // not lost to it.
+        self.last_played.apply(&mut library, &location.master_db, None);
         inner.library = Some(Arc::new(library));
         inner.library_problem = None;
         inner.location = Some(location);
@@ -936,6 +951,51 @@ impl AppState {
         inner.view_order.clear();
         inner.generation = inner.generation.wrapping_add(1).max(1);
         Ok(inner.generation)
+    }
+
+    /// Logs a deck play that passed the 90-second rule and raises the
+    /// track's Last played. The new generation, or `None` when the track is
+    /// not the open library's: a loose or device file, or a library that
+    /// changed under the deck.
+    pub fn record_deck_play(&self, track: &str, loaded: &std::path::Path, deck: &str, at: u64) -> AppResult<Option<u32>> {
+        if track.starts_with("file:") {
+            return Ok(None);
+        }
+        let master = self.location()?.master_db;
+        // The id must still name the file that played, as `loaded_rows` checks.
+        if !self.library()?.audio_path_of(track).is_some_and(|path| std::path::Path::new(path) == loaded) {
+            return Ok(None);
+        }
+        // Saved before waiting for the gate, which a backup or an import
+        // can hold for minutes: the play is on disk even if the app closes
+        // first, and a library published meanwhile reads it from the log.
+        self.last_played.append_play(&master, track, deck, at);
+        // As an edit does: this copy must not replace a library published
+        // since it was taken.
+        let _gate = self.edit_gate.lock();
+        let mut inner = self.inner.write();
+        if inner.location.as_ref().is_none_or(|location| location.master_db != master) {
+            return Ok(None);
+        }
+        let Some(current) = inner.library.as_ref() else { return Ok(None) };
+        let mut next = (**current).clone();
+        self.last_played.apply(&mut next, &master, None);
+        Ok(Some(replace_library(&mut inner, next)))
+    }
+
+    /// Reads Last played from the histories again, after an edit that may
+    /// have changed them. The read comes before the lock; the index is
+    /// copied and published only when the column changed.
+    pub fn refresh_last_played(&self, db: &rbl_db::Library) -> Result<u32, rbl_db::DbError> {
+        let history = crate::last_played::read_history(db.connection());
+        let mut inner = self.inner.write();
+        let current = inner.library.as_ref().ok_or_else(|| rbl_db::DbError::Open("No library loaded".into()))?;
+        let Some(values) = self.last_played.column(current, &db.location().master_db, Some(history.as_slice())) else {
+            return Ok(inner.generation);
+        };
+        let mut next = (**current).clone();
+        next.set_last_played(values);
+        Ok(replace_library(&mut inner, next))
     }
 
     /// Starts or replaces the LINK session. Returns the previous one, if
@@ -1113,6 +1173,18 @@ fn default_backup_dir() -> std::path::PathBuf {
     rbl_backup::state_dir()
 }
 
+/// Publishes `library` as the new index: the views built on the old one are
+/// dropped and the generation moves on, which is what the interface
+/// refreshes on. The new generation.
+fn replace_library(inner: &mut Inner, library: Library) -> u32 {
+    inner.library = Some(Arc::new(library));
+    inner.views.clear();
+    inner.folders.clear();
+    inner.view_order.clear();
+    inner.generation = inner.generation.wrapping_add(1).max(1);
+    inner.generation
+}
+
 /// A view of either kind, on its way into the table.
 enum Registered {
     Library(OpenView),
@@ -1187,6 +1259,7 @@ pub fn sort_from_wire(name: &str) -> SortColumn {
         "publishTrackInfo" => SortColumn::PublishTrackInfo,
         "message" => SortColumn::Message,
         "fileCreated" => SortColumn::FileCreated,
+        "lastPlayed" => SortColumn::LastPlayed,
         _ => SortColumn::TrackNo,
     }
 }
@@ -1453,7 +1526,7 @@ mod tests {
             ("fileType", SortColumn::FileType), ("bitDepth", SortColumn::BitDepth),
             ("lyricist", SortColumn::Lyricist), ("dateCreated", SortColumn::DateCreated),
             ("publishTrackInfo", SortColumn::PublishTrackInfo), ("message", SortColumn::Message),
-            ("fileCreated", SortColumn::FileCreated),
+            ("fileCreated", SortColumn::FileCreated), ("lastPlayed", SortColumn::LastPlayed),
         ];
         for (name, column) in wire {
             assert_eq!(sort_from_wire(name), column, "{name}");

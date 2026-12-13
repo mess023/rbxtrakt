@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { formatBitrate, formatBpm, formatBytes, formatDuration, formatEpochDate, formatListTotals, formatShortDate, formatStatusSize, formatStatusTime, statusBarListText } from "./format";
+import { formatBitrate, formatBpm, formatBytes, formatDateTime, formatDuration, formatEpochDate, formatListTotals, formatShortDate, formatStatusSize, formatStatusTime, statusBarListText } from "./format";
 
 describe("formatDuration", () => {
   it("pads to two digits like rekordbox", () => {
@@ -51,6 +51,26 @@ describe("formatEpochDate", () => {
     expect(formatEpochDate(undefined)).toBe("");
     expect(formatEpochDate(Number.NaN)).toBe("");
     expect(formatEpochDate(Number.MAX_VALUE)).toBe("");
+  });
+});
+
+describe("formatDateTime", () => {
+  // A moment on this machine's clock, so the local date and time are known
+  // whatever time zone the tests run in.
+  const evening = new Date(2026, 0, 1, 21, 30).getTime();
+  it("prints the local date and time in the app's language", () => {
+    // ICU puts a plain or a narrow no-break space before PM, depending on its version.
+    expect(formatDateTime(evening, "en")).toMatch(/^1\/1\/26, 9:30\sPM$/);
+    expect(formatDateTime(evening)).toMatch(/^1\/1\/26, 9:30\sPM$/);
+    expect(formatDateTime(evening, "nl")).toMatch(/^01-01-2026,?\s21:30$/);
+    expect(formatDateTime(evening, "de")).toMatch(/^01\.01\.26,?\s21:30$/);
+  });
+  it("is blank for a track never played or an unreadable time", () => {
+    expect(formatDateTime(null)).toBe("");
+    expect(formatDateTime(undefined)).toBe("");
+    expect(formatDateTime(0)).toBe("");
+    expect(formatDateTime(Number.NaN)).toBe("");
+    expect(formatDateTime(Number.MAX_VALUE)).toBe("");
   });
 });
 

@@ -2019,5 +2019,7 @@
   "{count} track skipped.": "{count} track skipped.",
   "{count} tracks skipped.": "{count} tracks skipped.",
   "{count} hot cue beyond H became a memory cue.": "{count} hot cue beyond H became a memory cue.",
-  "{count} hot cues beyond H became memory cues.": "{count} hot cues beyond H became memory cues."
+  "{count} hot cues beyond H became memory cues.": "{count} hot cues beyond H became memory cues.",
+  "Last Played": "Ultima riproduzione",
+  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Quando il brano è stato riprodotto l'ultima volta per 90 secondi senza interruzioni in questa app, o la sua ultima riproduzione con orario in una cronologia di rekordbox"
 }

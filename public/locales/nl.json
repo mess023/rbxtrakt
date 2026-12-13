@@ -2016,5 +2016,7 @@
   "{count} track skipped.": "{count} muziekstuk overgeslagen.",
   "{count} tracks skipped.": "{count} muziekstukken overgeslagen.",
   "{count} hot cue beyond H became a memory cue.": "{count} hot cue voorbij H werd een memory cue.",
-  "{count} hot cues beyond H became memory cues.": "{count} hot cues voorbij H werden memory cues."
+  "{count} hot cues beyond H became memory cues.": "{count} hot cues voorbij H werden memory cues.",
+  "Last Played": "Laatst afgespeeld",
+  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Wanneer de track voor het laatst 90 seconden aan één stuk in deze app speelde, of de laatste keer afspelen met tijdstip in een rekordbox-geschiedenis"
 }
