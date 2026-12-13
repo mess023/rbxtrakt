@@ -1,0 +1,59 @@
+name: Build Windows installer
+
+# Builds an unsigned NSIS installer for the rbxtrakt fork on every push, so a
+# change can be tried without a local Rust toolchain. The fork config
+# (src-tauri/tauri.fork.conf.json) turns off updater artifacts and points the
+# updater away from the upstream download server, so an installed fork build
+# never replaces itself with an upstream release.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64 installer
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_TARGET_DIR: C:/rbl-target
+      OPENSSL_SRC_PERL: C:\Strawberry\perl\bin\perl.exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.99.0
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint and test the changed frontend code
+        run: |
+          pnpm exec eslint src/app/App.tsx src/lib/session.ts src/lib/session.test.ts --max-warnings 0
+          pnpm exec vitest run src/lib/session.test.ts src/lib/splitter
+
+      - name: Build the installer
+        run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.fork.conf.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rbxtrakt-windows-installer
+          path: C:/rbl-target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 30

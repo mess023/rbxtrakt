@@ -1,4 +1,5 @@
 import { useLoadedTracks } from "@/store/useLoadedTracks";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { LoadedTrack } from "@/ipc/types";
 import { ImportSkipsDialog } from "@/components/ImportSkipsDialog";
 import { ConfirmHost } from "@/components/ConfirmDialog";
@@ -498,6 +499,10 @@ function AppBody() {
   // The tree's width, dragged by the splitter. Held here because the grid that
   // sizes both panes lives here.
   const [treeWidth, setTreeWidth] = useState(restored.treeWidth);
+  // Folded away, the tree gives its whole column to the track list; the
+  // dragged width is kept so unfolding brings back the same tree.
+  const [treeCollapsed, setTreeCollapsed] = useState(restored.treeCollapsed);
+  const toggleTree = useCallback(() => setTreeCollapsed((collapsed) => !collapsed), []);
   const bodyRef = useRef<HTMLDivElement>(null);
   const dragFrom = useRef<{ x: number; width: number } | null>(null);
   const [bodyWidth, setBodyWidth] = useState(0);
@@ -1121,7 +1126,7 @@ function AppBody() {
 
   // What was dragged is what was asked for; what is drawn is what the window
   // allows, so a window that shrinks and grows again gives the width back.
-  const infoBoundsNow = infoBounds(bodyWidth, treeWidth, subOpen && !subBelow);
+  const infoBoundsNow = infoBounds(bodyWidth, treeCollapsed ? 0 : treeWidth, subOpen && !subBelow);
   const infoShown = infoWidth === null || bodyWidth <= 0 ? null : clampWidth(infoWidth, infoBoundsNow);
 
   // Re-clamp when the window changes: a width that fitted a wide window can
@@ -1142,12 +1147,14 @@ function AppBody() {
 
   const onSplitterDown = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
+      // A folded tree has no edge to drag; the toggle unfolds it.
+      if (treeCollapsed) return;
       dragFrom.current = { x: event.clientX, width: treeWidth };
       // Capture, so the drag survives the pointer leaving the 4px handle.
       event.currentTarget.setPointerCapture(event.pointerId);
       event.preventDefault();
     },
-    [treeWidth],
+    [treeWidth, treeCollapsed],
   );
 
   const onSplitterMove = useCallback(
@@ -1161,7 +1168,7 @@ function AppBody() {
 
   const onSplitterUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     dragFrom.current = null;
-    event.currentTarget.releasePointerCapture(event.pointerId);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }, []);
 
   /** Runs one edit and reports what happened, refusals included. */
@@ -3469,6 +3476,7 @@ function AppBody() {
     if (!sessionReady) return;
     saveSession({
       treeWidth,
+      treeCollapsed,
       selectedNodeId: selectedNode?.id ?? null,
       treeExpansion,
       sort: sortState,
@@ -3496,7 +3504,7 @@ function AppBody() {
       jumpSize,
       dualControl: dual,
     });
-  }, [sessionReady, treeWidth, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual]);
+  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual]);
 
   // The last screen, handed to the table until the backend answers. Dropped as
   // soon as the library is up, so a stale row cannot outlive its replacement —
@@ -3747,9 +3755,10 @@ function AppBody() {
         className={styles.body}
         ref={bodyRef}
         style={{
-          ["--tree-w" as string]: `${treeWidth}px`,
+          ["--tree-w" as string]: treeCollapsed ? "0px" : `${treeWidth}px`,
           ...(infoShown === null ? {} : { ["--info-w" as string]: `${infoShown}px` }),
         }}
+        data-tree-collapsed={treeCollapsed ? "" : undefined}
         data-info={infoOpen || myTagOpen ? "" : undefined}
         data-mytag={myTagOpen ? "" : undefined}
         data-sub={subOpen ? "" : undefined}
@@ -3804,11 +3813,27 @@ function AppBody() {
           onPointerDown={onSplitterDown}
           onPointerMove={onSplitterMove}
           onPointerUp={onSplitterUp}
+          onDoubleClick={toggleTree}
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize the library tree"
-          aria-valuenow={treeWidth}
-        />
+          aria-valuenow={treeCollapsed ? 0 : treeWidth}
+        >
+          <button
+            type="button"
+            className={styles.treeToggle}
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+            onClick={toggleTree}
+            aria-label={treeCollapsed ? "Show the library tree" : "Hide the library tree"}
+            aria-expanded={!treeCollapsed}
+            title={treeCollapsed
+              ? "Show the library tree (or double-click the divider)"
+              : "Hide the library tree so the track list fills the window (or double-click the divider)"}
+          >
+            {treeCollapsed ? <ChevronRight size={12} aria-hidden /> : <ChevronLeft size={12} aria-hidden />}
+          </button>
+        </div>
         {selectedDevice ? (
           <Suspense fallback={<div aria-hidden />}><DevicePanel
             device={selectedDevice}

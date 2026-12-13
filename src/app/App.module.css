@@ -266,3 +266,36 @@
   inset: 0 -5px;
 }
 .splitter:hover { background: var(--c-raised); }
+
+/* Folded: the tree keeps its state but takes no room and cannot be reached;
+   the gutter stays as the way back. */
+.body[data-tree-collapsed] > [data-browser-pane="tree"] {
+  visibility: hidden;
+  overflow: hidden;
+  min-width: 0;
+}
+.body[data-tree-collapsed] > .splitter { cursor: default; }
+
+/* A small tab on the divider that folds and unfolds the tree. It hangs over
+   the track list's edge so the 1px gutter does not have to grow for it. */
+.treeToggle {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 36px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--c-raised);
+  color: var(--c-icon-on, currentColor);
+  cursor: pointer;
+  opacity: 0.35;
+}
+.splitter:hover .treeToggle,
+.treeToggle:focus-visible,
+.body[data-tree-collapsed] .treeToggle { opacity: 1; }

@@ -28,6 +28,7 @@ describe("sanitiseSession", () => {
   it("accepts a session it wrote itself", () => {
     const session = {
       treeWidth: 420,
+      treeCollapsed: true,
       selectedNodeId: "pl-7",
       treeExpansion: { collapsed: ["folder-1"], expanded: ["dir:0:/Music"] },
       sort: { column: "bpm", descending: true },
@@ -124,6 +125,14 @@ describe("sanitiseSession", () => {
     expect(sanitiseSession({ treeWidth: "wide" }).treeWidth).toBe(DEFAULT_TREE_WIDTH);
     // A width from a wider screen is kept; the splitter clamps it to the window.
     expect(sanitiseSession({ treeWidth: 4000 }).treeWidth).toBe(4000);
+  });
+
+  it("keeps the tree folded only when that was stored as true", () => {
+    expect(sanitiseSession({ treeCollapsed: true }).treeCollapsed).toBe(true);
+    expect(sanitiseSession({ treeCollapsed: "yes" }).treeCollapsed).toBe(false);
+    expect(sanitiseSession({}).treeCollapsed).toBe(false);
+    // Folding keeps the dragged width for when the tree comes back.
+    expect(sanitiseSession({ treeWidth: 420, treeCollapsed: true }).treeWidth).toBe(420);
   });
 
   it("rejects a sort column that is not one", () => {

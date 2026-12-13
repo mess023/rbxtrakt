@@ -37,6 +37,8 @@ export const SEEDED_NODES = 4000;
 export interface Session {
   /** The library tree's width in pixels, before clamping to the window. */
   treeWidth: number;
+  /** The library tree folded away, so the track list takes the full width. */
+  treeCollapsed: boolean;
   /** The tree node that was selected, if it still exists at load. */
   selectedNodeId: string | null;
   /** Folder open/closed choices that override the library's defaults. */
@@ -131,6 +133,7 @@ export const DEFAULT_SUB_HEIGHT = 320;
 
 export const DEFAULT_SESSION: Session = {
   treeWidth: DEFAULT_TREE_WIDTH,
+  treeCollapsed: false,
   selectedNodeId: null,
   treeExpansion: { collapsed: [], expanded: [] },
   sort: DEFAULT_SORT,
@@ -236,6 +239,7 @@ export function sanitiseSession(value: unknown): Session {
   const subSummarySort = sortOrDefault(raw.subSummarySort);
   return {
     treeWidth: widthOrDefault(raw.treeWidth, DEFAULT_TREE_WIDTH),
+    treeCollapsed: raw.treeCollapsed === true,
     selectedNodeId: typeof raw.selectedNodeId === "string" ? raw.selectedNodeId : null,
     treeExpansion: treeExpansionOrDefault(raw.treeExpansion),
     sort: sortOrDefault(raw.sort),
