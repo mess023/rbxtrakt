@@ -1121,12 +1121,18 @@ fn step_track_edits(
 }
 
 /// Shared by desktop and CDJ edits; the writer holds the edit gate until
-/// both persistence and the new index are visible.
+/// both persistence and the new index are visible. A history change, a
+/// removal too, also re-reads Last played.
 pub(crate) fn refresh_after_edit(state: &AppState, db: &rbl_db::Library, touched: Touched) -> Result<u32, rbl_db::DbError> {
+    let histories = matches!(touched, Touched::Histories(_));
+    let generation = refresh_index_after_edit(state, db, touched)?;
+    if histories { state.refresh_last_played(db) } else { Ok(generation) }
+}
+
+fn refresh_index_after_edit(state: &AppState, db: &rbl_db::Library, touched: Touched) -> Result<u32, rbl_db::DbError> {
     match touched {
         Touched::Metadata(ids) => state.refresh_metadata(db, &ids, false),
-        // Every history change, a removal too, re-reads Last played.
-        Touched::Histories(ids) => state.refresh_metadata(db, &ids, true),
+        Touched::Histories(ids) if !ids.is_empty() => state.refresh_metadata(db, &ids, true),
         Touched::Cues(track) => {
             let library = state.library().map_err(|e| rbl_db::DbError::Open(e.to_string()))?;
             rbl_index::reload_cues_of(db, &library, &track)?;
@@ -1148,7 +1154,8 @@ pub(crate) fn refresh_after_edit(state: &AppState, db: &rbl_db::Library, touched
                     return Ok(state.invalidate_tag_list_views());
                 }
                 Touched::Playlists => library.set_playlists(rbl_index::reload_playlists(db, &library)?),
-                _ => unreachable!("track and history changes handled above"),
+                Touched::Histories(_) => library.set_histories(rbl_index::reload_histories(db, &library)?),
+                _ => unreachable!("track changes handled above"),
             }
             Ok(state.invalidate_views())
         }
