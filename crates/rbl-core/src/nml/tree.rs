@@ -1,8 +1,8 @@
 //! An NML document as a tree of elements, read and written the way Traktor
 //! writes it.
 //!
-//! Traktor writes every element as `<TAG a="v">…</TAG>` followed by a line
-//! break (CRLF on Windows), never self-closing, and escapes attribute
+//! Traktor writes every element as `<TAG a="v">…</TAG>` followed by a
+//! line feed (LF), never self-closing, and escapes attribute
 //! values with `&amp;`, `&lt;`, `&quot;`, `&#xA;` and `&#xD;`, leaving `>` and `'` raw and
 //! non-ASCII text as UTF-8 [OBS: a `collection.nml` Traktor Pro 4 wrote].
 //! Writing a tree read from such a file gives the file back byte for byte
