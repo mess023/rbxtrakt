@@ -58,6 +58,25 @@ export function formatEpochDate(seconds: number | null | undefined, locale?: str
   return formatShortDate(`${String(date.getFullYear()).padStart(4, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, locale);
 }
 
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * `1/1/26, 9:30 PM` / `01-01-2026, 21:30`: a moment in milliseconds since the
+ * epoch, as a date and time on this machine's clock in the app's language.
+ * Blank for a missing, unset (0) or unreadable time.
+ */
+export function formatDateTime(ms: number | null | undefined, locale = "en"): string {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "";
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return "";
+  let format = dateTimeFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", calendar: "gregory" });
+    dateTimeFormats.set(locale, format);
+  }
+  return format.format(date);
+}
+
 /** `144.8 GB` / `15.2 MB` — status-bar totals. */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "";

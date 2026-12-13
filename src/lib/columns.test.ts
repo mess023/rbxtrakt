@@ -35,12 +35,13 @@ describe("the catalogue", () => {
     // this number moves, the capture and the code have drifted apart. `#` is
     // not among them: it is a fixed column, and neither the capture nor
     // german.lang's column names has it.
-    // RBXport's one column of its own (#308) follows them.
-    const rekordbox = MENU_COLUMNS.filter((column) => column.key !== "fileCreated");
+    // RBXport's own columns (#308, then Last Played) follow them.
+    const own = ["fileCreated", "lastPlayed"];
+    const rekordbox = MENU_COLUMNS.filter((column) => !own.includes(column.key));
     expect(rekordbox).toHaveLength(39);
     expect(rekordbox[0]?.label).toBe("Attribute");
     expect(rekordbox.at(-1)?.label).toBe("Cloud");
-    expect(MENU_COLUMNS.at(-1)?.key).toBe("fileCreated");
+    expect(MENU_COLUMNS.slice(-2).map((column) => column.key)).toEqual(own);
     expect(MENU_COLUMNS.slice(3, 8).map((column) => column.label)).toEqual([
       "Track Title", "Release Date", "Artist", "Genre", "Comments",
     ]);
@@ -106,6 +107,22 @@ describe("the File Created column (#308)", () => {
     expect(AVAILABLE_COLUMNS).toContain("fileCreated");
     expect(EXTRA_COLUMNS).toContain("fileCreated");
     expect(toggleColumn(defaultLayout(), "fileCreated").order.at(-1)).toBe("fileCreated");
+  });
+});
+
+describe("the Last Played column", () => {
+  it("is offered last, sorted, read only when shown, and explains its rule on hover", () => {
+    const column = specOf("lastPlayed");
+    expect(column?.label).toBe("Last Played");
+    expect(column?.sortable).toBe(true);
+    expect(column?.align).toBe("right");
+    expect(column?.tooltip).toMatch(/90 seconds without a break/);
+    expect(DEFAULT_VISIBLE).not.toContain("lastPlayed");
+    expect(AVAILABLE_COLUMNS).toContain("lastPlayed");
+    expect(EXTRA_COLUMNS).toContain("lastPlayed");
+    expect(MENU_COLUMNS.at(-1)?.key).toBe("lastPlayed");
+    expect(toggleColumn(defaultLayout(), "lastPlayed").order.at(-1)).toBe("lastPlayed");
+    expect(resolve(toggleColumn(defaultLayout(), "lastPlayed")).at(-1)?.tooltip).toBe(column?.tooltip);
   });
 });
 

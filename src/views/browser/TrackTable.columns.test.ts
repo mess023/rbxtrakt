@@ -22,7 +22,7 @@ describe("browser detail columns", () => {
         bitrate: 320, bitDepth: 16, location: "/Music/track.mp3",
         dateCreated: "2026-09-24", publishTrackInfo: true, message: "Available",
         color: 1, djPlayCount: 3, myTag: "Peak", trackNumber: 4, cloud: true,
-        fileCreated: 1_790_000_000,
+        fileCreated: 1_790_000_000, lastPlayed: 1_790_000_000_000,
       },
     };
     for (const column of EXTRA_COLUMNS) {
@@ -36,6 +36,14 @@ describe("browser detail columns", () => {
     expect(cellText(row, "fileCreated")).toBe("12.10.26");
     expect(cellText({ ...row, dateLabels: { fileCreated: "" }, extra: { fileCreated: null } }, "fileCreated")).toBe("");
     expect(cellText({ ...row, dateLabels: {}, extra: {} }, "fileCreated")).toBe("");
+  });
+
+  it("prints when the track last played as a local date and time in the app's language", () => {
+    const row = { extra: { lastPlayed: new Date(2026, 0, 1, 21, 30).getTime() } } as unknown as RowDto;
+    expect(cellText(row, "lastPlayed")).toMatch(/^1\/1\/26, 9:30\sPM$/);
+    expect(cellText(row, "lastPlayed", undefined, "nl")).toMatch(/^01-01-2026,?\s21:30$/);
+    expect(cellText({ ...row, extra: { lastPlayed: null } }, "lastPlayed", undefined, "nl")).toBe("");
+    expect(cellText({ ...row, extra: {} }, "lastPlayed")).toBe("");
   });
 
   it("prints VBR for a bitrate the library holds at zero, and nothing for one it did not send", () => {

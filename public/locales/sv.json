@@ -1968,5 +1968,7 @@
   "Not written to the file's tags: {files}": "Not written to the file's tags: {files}",
   "Turning this on modifies your music files. Editing a track's title, artist, album, year, track or disc number, original artist, composer, remixer, lyricist, genre, label or key also rewrites that file's tags, keeping artwork and other tags. Only MP3, AIFF and FLAC files can be written; a read-only or unreadable file stops the edit and nothing is saved, and other formats are reported. Off by default, and Library Protection still blocks every edit.": "Turning this on modifies your music files. Editing a track's title, artist, album, year, track or disc number, original artist, composer, remixer, lyricist, genre, label or key also rewrites that file's tags, keeping artwork and other tags. Only MP3, AIFF and FLAC files can be written; a read-only or unreadable file stops the edit and nothing is saved, and other formats are reported. Off by default, and Library Protection still blocks every edit.",
   "Write metadata edits to the audio file's tags": "Write metadata edits to the audio file's tags",
-  "and {count} more": "and {count} more"
+  "and {count} more": "and {count} more",
+  "Last Played": "Senast spelad",
+  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "När spåret senast spelades i 90 sekunder utan avbrott i den här appen, eller dess senaste uppspelning med tidpunkt i en rekordbox-historik"
 }
