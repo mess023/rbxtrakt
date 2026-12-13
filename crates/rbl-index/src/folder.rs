@@ -277,7 +277,7 @@ impl Library {
             SortColumn::Bpm | SortColumn::Duration | SortColumn::Rating | SortColumn::PlayCount | SortColumn::Size
             | SortColumn::Year | SortColumn::SampleRate | SortColumn::Bitrate | SortColumn::Color
             | SortColumn::DiscNo | SortColumn::TrackNumber | SortColumn::FileType | SortColumn::BitDepth
-            | SortColumn::PublishTrackInfo => {
+            | SortColumn::PublishTrackInfo | SortColumn::LastPlayed => {
                 let key = |entry: &FolderEntry| match *entry {
                     FolderEntry::Track(row) => self.sort_number(row, spec.sort),
                     // A loose file has no number; it goes with the blanks,

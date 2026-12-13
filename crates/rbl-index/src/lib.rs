@@ -89,6 +89,11 @@ pub struct Library {
     pub rating: Vec<u8>,
     pub color: Vec<u8>,
     pub play_count: Vec<u16>,
+    /// When each track was last played, in milliseconds since the Unix
+    /// epoch (UTC); 0 for never. Not read at load: the app fills it from its
+    /// own play log and the history rows that carry a real play time
+    /// ([`Library::set_last_played`]).
+    pub last_played: Vec<u64>,
     pub analysed: Vec<u8>,
     /// `BitRate`, `SampleRate` and `FileSize` as the library records them;
     /// an export writes these into the stick's database rather than
@@ -149,6 +154,10 @@ pub struct Library {
     /// The sort ranks over `file_created`, outside `ranks` because they
     /// cannot be built at load.
     file_created_rank: OnceLock<Vec<u32>>,
+    /// The sort ranks over `last_played`, outside `ranks` because the column
+    /// is set after load. Empty until it is set, which leaves a sort by it in
+    /// the view's own order.
+    last_played_rank: Vec<u32>,
 
     /// Every cue, grouped by track.
     ///
@@ -226,6 +235,7 @@ impl Clone for Library {
             rating: self.rating.clone(),
             color: self.color.clone(),
             play_count: self.play_count.clone(),
+            last_played: self.last_played.clone(),
             analysed: self.analysed.clone(),
             bitrate: self.bitrate.clone(),
             sample_rate: self.sample_rate.clone(),
@@ -252,6 +262,7 @@ impl Clone for Library {
             by_path: self.by_path.clone(),
             file_created: self.file_created.clone(),
             file_created_rank: self.file_created_rank.clone(),
+            last_played_rank: self.last_played_rank.clone(),
             cues: RwLock::new(self.cues.read().clone()),
             ranks: self.ranks.clone(),
             search: self.search.clone(),
@@ -537,6 +548,15 @@ impl Library {
         self.forget_file_created();
         self.rebuild_ranks(&[SortColumn::Location]);
         changed.len()
+    }
+
+    /// Replaces the Last played column, milliseconds since the Unix epoch
+    /// with 0 for never, and its sort order. Rows past the end of `values`
+    /// were never played.
+    pub fn set_last_played(&mut self, mut values: Vec<u64>) {
+        values.resize(self.count, 0);
+        self.last_played = values;
+        self.last_played_rank = self.column_rank(SortColumn::LastPlayed);
     }
 
     /// Sets the row count. Only the snapshot reader needs this: every other
