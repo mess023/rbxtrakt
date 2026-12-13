@@ -6,7 +6,7 @@
  * and a radio that cannot be chosen still says the choice exists.
  */
 import { getBackend } from "@/ipc/client";
-import { BROWSE_ICON_SIZES, BROWSE_SCALE_STEPS } from "@/lib/preferences";
+import { BROWSE_ICON_SIZES, BROWSE_SCALE_STEPS, keyDisplayFor, keyNotationOf } from "@/lib/preferences";
 import { LANGUAGE_CHOICES, useTranslation } from "@/i18n";
 import { usePreferencesContext } from "@/store/usePreferences";
 import styles from "./Preferences.module.css";
@@ -219,12 +219,15 @@ export function ViewPane({ tab, onResetColumns, onResetLayout }: ViewPaneProps) 
       <Section title="Key display format">
         <Radios
           label="Key display format"
-          value={view.keyDisplay}
+          value={keyNotationOf(view)}
           choices={[
-            { value: "classic", label: "Classic" },
-            { value: "alphanumeric", label: "Alphanumeric" },
+            { value: "classic", label: "Classic — Am, Ebm, Bb" },
+            { value: "sharps", label: "Classic (sharps) — Am, D#m, A#" },
+            { value: "camelot", label: "Camelot (Alphanumeric) — 8A, 2A, 6B" },
+            { value: "openkey", label: "Open Key (Traktor) — 1m, 7m, 11d" },
+            { value: "full", label: "Musical (full) — A minor, Eb minor, Bb major" },
           ]}
-          onChange={(keyDisplay) => set({ keyDisplay })}
+          onChange={(keyNotation) => set({ keyNotation, keyDisplay: keyDisplayFor(keyNotation) })}
         />
         <Separator />
         <Sub>Sort keys</Sub>

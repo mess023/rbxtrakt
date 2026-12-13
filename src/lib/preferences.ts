@@ -14,7 +14,7 @@ import { legacyAnalysisOrder } from "./analysisChoice";
 import { ANALYSIS_SLOTS, SLOTS } from "./queue";
 import { KEY_PRESETS, type KeyPreset } from "./keyPresets";
 import type { KeyChord } from "./shortcuts";
-import { fromCamelot, toCamelot, type TrafficLightReach } from "./camelot";
+import { KEY_NOTATIONS, writeKey, type KeyNotation, type TrafficLightReach } from "./camelot";
 import type {
   KeyDisplay, MenuSlot, OverviewWaveform, WaveformColor, WaveformPosition,
 } from "@/ipc/types";
@@ -150,8 +150,14 @@ export interface ViewPreferences {
   browseLineSpace: number;
   /** Browse › Sidebar Icon Size, in CSS pixels. */
   browseIconSize: (typeof BROWSE_ICON_SIZES)[number];
-  /** Key display format: `Ebm` or `2A`. */
+  /** Key display format: `Ebm` or `2A`. Also what USB export, devices and key tags use. */
   keyDisplay: KeyDisplay;
+  /**
+   * How keys are written on screen, when chosen; absent means the notation
+   * `keyDisplay` implies. Only the screen: a device knows Classic and
+   * Alphanumeric alone, so `keyDisplay` keeps feeding everything else.
+   */
+  keyNotation?: KeyNotation;
   /** How the browser's Key column is ordered. */
   keySort: "alphabetical" | "musical";
   /** Full/Preview Waveform: the deck's overview, single-sided or mirrored. */
@@ -499,13 +505,24 @@ export const DEFAULT_PREFERENCES: Preferences = {
   },
 };
 
-/** Show either notation regardless of how the library stored the key. */
-export function formatKey(key: string, display: KeyDisplay): string {
+/** The notation keys are shown in: the one chosen, else the one `keyDisplay` implies. */
+export function keyNotationOf(view: Pick<ViewPreferences, "keyDisplay" | "keyNotation">): KeyNotation {
+  return view.keyNotation ?? (view.keyDisplay === "alphanumeric" ? "camelot" : "classic");
+}
+
+/** What devices, export and key tags use for a screen notation: they know two. */
+export function keyDisplayFor(notation: KeyNotation): KeyDisplay {
+  return notation === "camelot" || notation === "openkey" ? "alphanumeric" : "classic";
+}
+
+/**
+ * Show a key in any notation regardless of how the library stored it. A key
+ * the wheel does not know — a blank, "Unknown", a typo — is shown as it is
+ * rather than hidden.
+ */
+export function formatKey(key: string, display: KeyDisplay | KeyNotation): string {
   if (key === "") return key;
-  if (display === "classic") return fromCamelot(key) || key;
-  // A key the wheel does not know — a blank, "Unknown", a typo — is shown as
-  // it is rather than hidden.
-  return toCamelot(key) || key;
+  return writeKey(key, display === "alphanumeric" ? "camelot" : display);
 }
 
 /** The stored key changes that are chords: a key, and booleans for the rest. */
@@ -609,6 +626,7 @@ export function sanitisePreferences(value: unknown): Preferences {
         ?? LEGACY_BROWSE_ICON_SIZES[step(view.browseIconSize, -1)]
         ?? d.view.browseIconSize,
       keyDisplay: oneOf(view.keyDisplay, KEY_DISPLAYS, d.view.keyDisplay),
+      ...(KEY_NOTATIONS.includes(view.keyNotation as KeyNotation) ? { keyNotation: view.keyNotation as KeyNotation } : {}),
       keySort: oneOf(
         view.keySort,
         ["alphabetical", "musical"] as const,

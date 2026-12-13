@@ -1,8 +1,11 @@
 import styles from "./TempoField.module.css";
-import { transposeKey } from "@/lib/camelot";
+import { transposeKey, writeKey, type KeyNotation } from "@/lib/camelot";
 
-export function KeyShift({ musicalKey, shift, disabled, onChange }: {
+export function KeyShift({ musicalKey, notation, shift, disabled, onChange }: {
+  /** The key as the library stores it, in any notation. */
   musicalKey: string;
+  /** The notation it is shown in, after the shift. */
+  notation: KeyNotation;
   shift: number;
   disabled: boolean;
   onChange: (shift: number) => void;
@@ -13,7 +16,7 @@ export function KeyShift({ musicalKey, shift, disabled, onChange }: {
         disabled={disabled || shift <= -12} onClick={() => onChange(shift - 1)}>←</button>
       <button type="button" className={styles.keyReset}
         aria-label="Reset key shift" disabled={disabled || shift === 0} onClick={() => onChange(0)}>
-        <span className={styles.musicalKey} data-shifted={shift !== 0 || undefined}>{transposeKey(musicalKey, shift)}</span>
+        <span className={styles.musicalKey} data-shifted={shift !== 0 || undefined}>{writeKey(transposeKey(writeKey(musicalKey, "classic"), shift), notation)}</span>
         {shift !== 0 ? (
           <span className={styles.keyShift} data-testid="key-shift">{`${shift > 0 ? "+" : ""}${shift}`}</span>
         ) : null}

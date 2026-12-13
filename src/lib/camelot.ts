@@ -43,6 +43,51 @@ export function fromCamelot(code: string): string {
   return (m[2].toUpperCase() === "A" ? MINOR : MAJOR)[n - 1] ?? "";
 }
 
+/**
+ * How a key is written on screen:
+ * - `classic` `Ebm`, `Bb` (flats, as rekordbox writes them)
+ * - `sharps` `D#m`, `A#` (Traktor's "Musical (all sharps)")
+ * - `camelot` `2A`, `6B` (rekordbox's Alphanumeric, Mixed In Key)
+ * - `openkey` `7m`, `11d` (Traktor's Open Key)
+ * - `full` `Eb minor`, `Bb major`
+ */
+export type KeyNotation = "classic" | "sharps" | "camelot" | "openkey" | "full";
+
+export const KEY_NOTATIONS: readonly KeyNotation[] = ["classic", "sharps", "camelot", "openkey", "full"];
+
+const SHARPS: Record<string, string> = {
+  Abm: "G#m", Ebm: "D#m", Bbm: "A#m", Dbm: "C#m", Db: "C#", Ab: "G#", Eb: "D#", Bb: "A#",
+};
+
+/**
+ * Writes a key in `notation`. Any key the wheel knows is accepted, in any
+ * notation it may have been stored in; anything else comes back as it is.
+ */
+export function writeKey(key: string, notation: KeyNotation): string {
+  const code = toCamelot(key) || fromOpenKey(key);
+  if (!code) return key;
+  const n = Number(code.slice(0, -1));
+  const minor = code.endsWith("A");
+  const classic = fromCamelot(code);
+  switch (notation) {
+    case "camelot": return code;
+    // Open Key's 1m is Camelot's 8A: the same wheel, started seven steps on.
+    case "openkey": return `${((n - 8 + 12) % 12) + 1}${minor ? "m" : "d"}`;
+    case "sharps": return SHARPS[classic] ?? classic;
+    case "full": return `${minor ? classic.slice(0, -1) : classic} ${minor ? "minor" : "major"}`;
+    case "classic": return classic;
+  }
+}
+
+/** `1m` -> `8A`, `1d` -> `8B`. Empty string when it is not an Open Key code. */
+export function fromOpenKey(code: string): string {
+  const m = /^(\d{1,2})([md])$/i.exec(code.trim());
+  if (!m?.[1] || !m[2]) return "";
+  const n = Number(m[1]);
+  if (n < 1 || n > 12) return "";
+  return `${((n + 6) % 12) + 1}${m[2].toLowerCase() === "m" ? "A" : "B"}`;
+}
+
 /** Transpose a displayed key by semitones, preserving minor and Camelot notation. */
 export function transposeKey(key: string, semitones: number): string {
   if (!Number.isInteger(semitones) || semitones % 12 === 0) return key;

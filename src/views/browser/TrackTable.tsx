@@ -44,14 +44,13 @@ import { EXTRA_COLUMNS, FIXED_WIDTH, reorderTarget, type ColumnKey, type ColumnS
 import { colorDot, colorNameOf, STOCK_COLOR_NAMES, useColorNames } from "@/store/useColorNames";
 import { COLOR_CHOICES } from "@/views/info/fields";
 import { useTranslation } from "@/i18n";
-import { browseListVars, browseRowScale, formatKey } from "@/lib/preferences";
-import { trafficLightLit, type TrafficLightReach } from "@/lib/camelot";
+import { browseListVars, browseRowScale, formatKey, keyNotationOf } from "@/lib/preferences";
+import { trafficLightLit, type KeyNotation, type TrafficLightReach } from "@/lib/camelot";
 import { TickIcon } from "@/components/icons";
 import type { ArtworkMode, TrafficLightSource } from "@/lib/session";
 import type { ListPosition } from "@/lib/continuousPlay";
 import { usePreferences, useTooltip } from "@/store/usePreferences";
 import { usePlayedTracks } from "@/store/usePlayedTracks";
-import type { KeyDisplay } from "@/ipc/types";
 import { ColumnMenu } from "./ColumnMenu";
 import { createDragAutoscroll } from "@/lib/dragAutoscroll";
 import { setRowDragImage } from "./dragGhost";
@@ -452,7 +451,7 @@ const TrackRow = memo(function TrackRow({
   index: number;
   columns: readonly ColumnSpec[];
   /** Preferences: `Ebm` or `2A`. */
-  keyDisplay: KeyDisplay;
+  keyDisplay: KeyNotation;
   /** The keys the Key cell offers; null until fetched. */
   keyChoices: readonly string[] | null;
   /** The Key cell opened: fetch the list. */
@@ -1207,7 +1206,8 @@ export const TrackTable = memo(function TrackTable({
   const extraColumns = useMemo(() => [...EXTRA_COLUMNS, "dateAdded", "releaseDate"].filter((key) => columns.some((column) => column.key === key)), [columns]);
   const view = useTrackView(spec, libraryGeneration, pendingEdits, seed, extraColumns);
   const played = usePlayedTracks();
-  const { keyDisplay, previewCueMarkers, tooltips } = preferences.view;
+  const { previewCueMarkers, tooltips } = preferences.view;
+  const keyDisplay = keyNotationOf(preferences.view);
   // The keys the Keyboard pane's preset and the person's own changes give.
   const keyOverrides = keyMap(preferences.keyboard);
   const tip = useTooltip();

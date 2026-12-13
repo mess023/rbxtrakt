@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  compatibleKeys, fromCamelot, normalizeKey, toCamelot, trafficLightCodes, trafficLightLit, transposeKey,
+  compatibleKeys, fromCamelot, fromOpenKey, KEY_NOTATIONS, normalizeKey, toCamelot, trafficLightCodes, trafficLightLit, transposeKey, writeKey,
 } from "./camelot";
 
 describe("camelot", () => {
@@ -82,5 +82,37 @@ describe("a library that stores Camelot codes", () => {
     expect(trafficLightLit("9A", "Am", "related3")).toBe(true);
     expect(trafficLightLit("Em", "8A", "related3")).toBe(true);
     expect(trafficLightLit("7A", "7A", "same")).toBe(true);
+  });
+});
+
+describe("writing a key in each notation", () => {
+  it("writes the same key in all five", () => {
+    const write = (key: string) => KEY_NOTATIONS.map((notation) => writeKey(key, notation));
+    expect(write("Am")).toEqual(["Am", "Am", "8A", "1m", "A minor"]);
+    expect(write("C")).toEqual(["C", "C", "8B", "1d", "C major"]);
+    expect(write("Ebm")).toEqual(["Ebm", "D#m", "2A", "7m", "Eb minor"]);
+    expect(write("Bb")).toEqual(["Bb", "A#", "6B", "11d", "Bb major"]);
+    expect(write("F#m")).toEqual(["F#m", "F#m", "11A", "4m", "F# minor"]);
+  });
+
+  it("reads a key stored in any notation", () => {
+    for (const stored of ["Ebm", "D#m", "2A", "7m"]) expect(writeKey(stored, "openkey"), stored).toBe("7m");
+    expect(writeKey("12m", "camelot")).toBe("7A");
+    expect(writeKey("12d", "classic")).toBe("F");
+  });
+
+  it("maps every Open Key code back to the Camelot code it names", () => {
+    for (let n = 1; n <= 12; n++) {
+      for (const letter of ["A", "B"]) {
+        expect(fromOpenKey(writeKey(`${n}${letter}`, "openkey"))).toBe(`${n}${letter}`);
+      }
+    }
+    expect(fromOpenKey("13m")).toBe("");
+    expect(fromOpenKey("1x")).toBe("");
+  });
+
+  it("leaves a key it does not know as it is", () => {
+    expect(writeKey("Unknown", "openkey")).toBe("Unknown");
+    expect(writeKey("", "full")).toBe("");
   });
 });

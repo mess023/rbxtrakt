@@ -9,6 +9,8 @@ import {
   BROWSE_SCALE_DEFAULT,
   DEFAULT_PREFERENCES,
   formatKey,
+  keyDisplayFor,
+  keyNotationOf,
   quantizeFraction,
   sanitisePreferences,
   savePreferences,
@@ -293,6 +295,26 @@ describe("formatKey", () => {
     // A key the wheel does not know is shown as it is, not hidden.
     expect(formatKey("Unknown", "alphanumeric")).toBe("Unknown");
     expect(formatKey("", "alphanumeric")).toBe("");
+  });
+  it("shows the notation chosen on screen, else the one keyDisplay implies", () => {
+    expect(formatKey("Ebm", "openkey")).toBe("7m");
+    expect(formatKey("Ebm", "full")).toBe("Eb minor");
+    expect(keyNotationOf({ keyDisplay: "alphanumeric" })).toBe("camelot");
+    expect(keyNotationOf({ keyDisplay: "classic" })).toBe("classic");
+    expect(keyNotationOf({ keyDisplay: "classic", keyNotation: "openkey" })).toBe("openkey");
+  });
+
+  it("gives devices and export the nearest notation they know", () => {
+    expect(keyDisplayFor("openkey")).toBe("alphanumeric");
+    expect(keyDisplayFor("camelot")).toBe("alphanumeric");
+    expect(keyDisplayFor("sharps")).toBe("classic");
+    expect(keyDisplayFor("full")).toBe("classic");
+  });
+
+  it("keeps a stored notation only when it is one it knows", () => {
+    expect(sanitisePreferences({ view: { keyNotation: "openkey" } }).view.keyNotation).toBe("openkey");
+    expect(sanitisePreferences({ view: { keyNotation: "sideways" } }).view.keyNotation).toBeUndefined();
+    expect(sanitisePreferences({}).view.keyNotation).toBeUndefined();
   });
 });
 
