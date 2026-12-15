@@ -734,7 +734,7 @@ export function sanitisePreferences(value: unknown): Preferences {
     },
     advanced: {
       itunesLibrary: typeof advanced.itunesLibrary === "string" ? advanced.itunesLibrary.trim() : d.advanced.itunesLibrary,
-      relocateFolders: strings(advanced.relocateFolders),
+      relocateFolders: [...new Set(strings(advanced.relocateFolders))],
       relocateMusic: bool(advanced.relocateMusic, d.advanced.relocateMusic),
       relocateVideo: bool(advanced.relocateVideo, d.advanced.relocateVideo),
       relocateDesktop: bool(advanced.relocateDesktop, d.advanced.relocateDesktop),

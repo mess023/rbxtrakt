@@ -8,9 +8,7 @@
  * Library Protection, Edit Library and the Playback time setting.
  * Others holds BEAT/BPM SYNC, the quantize beat value and play history.
  *
- * Not here: Auto Relocate Search Folders and Duplicates (hidden; Auto
- * Relocate searches the stored folders, Music, Movies and Desktop by
- * default), rekordbox xml (not read), Auto Export and
+ * Not here: rekordbox xml (not read), Auto Export and
  * Database management's Move Database (neither is built), display
  * speed, the long-press menu and the Tag List (none exist here), the
  * export name (link export is not built), hot cue GATE, loop export,
@@ -22,13 +20,14 @@ import { getBackend } from "@/ipc/client";
 import type { DatabaseDrive, LibrarySummary } from "@/ipc/types";
 import { useTranslation } from "@/i18n";
 import { errorMessage } from "@/lib/errorMessage";
+import { detectPlatform } from "@/lib/shortcuts";
 import { PLAYBACK_TIME, QUANTIZE_BEATS } from "@/lib/preferences";
 import { detectPlatform } from "@/lib/shortcuts";
 import { colorDot, colorNameOf, STOCK_COLOR_NAMES, useColorNames } from "@/store/useColorNames";
 import { usePreferencesContext } from "@/store/usePreferences";
 import styles from "./Preferences.module.css";
 import { PathMappings } from "./PathMappings";
-import { Button, Note, Radios, Section, Select, Separator, Slider, Sub, Toggle } from "./controls";
+import { Button, Checkbox, Note, Radios, Section, Select, Separator, Slider, Sub, Toggle } from "./controls";
 
 export type AdvancedTab = "database" | "browse" | "others";
 
@@ -379,13 +378,60 @@ export function AdvancedPane({ tab, summary }: {
         </dl>
       </Section>
       {detectPlatform().linux ? null : <ItunesSection />}
-      {/* Last, as in rekordbox, under the external-drive settings. */}
       <DatabaseManagementSection readOnly={summary?.readOnly ?? false} />
+      <RelocateSection />
       <PathMappings
         readOnly={(summary?.readOnly ?? false) || advanced.protectLibrary}
         protectedLibrary={advanced.protectLibrary}
       />
     </>
+  );
+}
+
+/** [OBS] DetailAutoRelocate puts the most recently added root first. */
+function RelocateSection() {
+  const t = useTranslation();
+  const { preferences: { advanced }, update } = usePreferencesContext();
+  const { relocateFolders: folders, relocateUserFolders: enabled } = advanced;
+  const [selected, setSelected] = useState("");
+  const [choosing, setChoosing] = useState(false);
+  const [error, setError] = useState("");
+  const current = folders.includes(selected) ? selected : folders[0] ?? "";
+  const add = async () => {
+    setChoosing(true);
+    setError("");
+    try {
+      const backend = await getBackend();
+      const folder = await backend.pickFolder(t("Choose a new fullpath for"));
+      if (!folder) return;
+      if (!folders.includes(folder)) update("advanced", { relocateFolders: [folder, ...folders] });
+      setSelected(folder);
+    } catch (e) {
+      setError(t(errorMessage(e)));
+    } finally {
+      setChoosing(false);
+    }
+  };
+  return (
+    <Section title={t("Auto Relocate Search Folders")}>
+      <Checkbox label={t("Music")} checked={advanced.relocateMusic} onChange={relocateMusic => update("advanced", { relocateMusic })} />
+      <Checkbox label={detectPlatform().mac ? t("Movies") : t("Video")} checked={advanced.relocateVideo} onChange={relocateVideo => update("advanced", { relocateVideo })} />
+      <Checkbox label={t("Desktop")} checked={advanced.relocateDesktop} onChange={relocateDesktop => update("advanced", { relocateDesktop })} />
+      <Checkbox label={t("Specified user folders")} checked={enabled} onChange={relocateUserFolders => update("advanced", { relocateUserFolders })} />
+      <div className={styles.actions}>
+        <select className={styles.select} data-plain aria-label={t("Search folders")} title={current}
+          value={current} disabled={!enabled || choosing} onChange={e => setSelected(e.target.value)}>
+          {folders.length === 0 && <option value="">{t("(no choices)")}</option>}
+          {folders.map(folder => <option key={folder} value={folder}>{folder}</option>)}
+        </select>
+        <Button disabled={!enabled || choosing} onClick={() => void add()}>{t("Add")}</Button>
+        <Button disabled={!enabled || choosing || !current} onClick={() => {
+          update("advanced", { relocateFolders: folders.filter(path => path !== current) });
+          setSelected("");
+        }}>{t("Del")}</Button>
+      </div>
+      {error && <Note failed>{error}</Note>}
+    </Section>
   );
 }
 
