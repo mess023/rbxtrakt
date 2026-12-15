@@ -64,7 +64,8 @@ use crate::{Cue, Cues, Library, Playlists, Row, TagCategory};
 /// columns match tracks by (issue #779).
 /// 18 keeps the Analysis Lock bit (0x80) in the analysed column, which the
 /// browser's lock icon reads (issue #1192).
-pub const FORMAT: u32 = 18;
+/// 19 keeps sparse other-device and local download flags for missing-file scans.
+pub const FORMAT: u32 = 19;
 
 const MAGIC: &[u8; 4] = b"RBLX";
 
@@ -378,6 +379,8 @@ fn stream(library: &Library, fingerprint: Fingerprint, emit: &mut dyn FnMut(&[u8
     }
     w.u64s(&cloud.iter().map(|(_, p)| p.content_link.cast_unsigned()).collect::<Vec<_>>());
     w.u64s(&cloud.iter().map(|(_, p)| p.service_id.cast_unsigned()).collect::<Vec<_>>());
+    w.u32s(&library.other_device);
+    w.u32s(&library.downloaded_here);
     w.flush();
     (w.emit)(&w.crc.finalize().to_le_bytes());
 }
@@ -648,9 +651,15 @@ pub fn decode(data: &[u8], want: Fingerprint) -> Option<Library> {
     let cloud_rows = r.u32s()?;
     let (folder, org, device) = (r.strings()?, r.strings()?, r.strings()?);
     let (links, services) = (r.u64s()?, r.u64s()?);
+    lib.other_device = r.u32s()?;
+    lib.downloaded_here = r.u32s()?;
+    for rows in [&cloud_rows, &lib.other_device, &lib.downloaded_here] {
+        if rows.last().is_some_and(|&row| row as usize >= count) || rows.windows(2).any(|pair| pair[0] >= pair[1]) {
+            return None;
+        }
+    }
     let n = cloud_rows.len();
     if [folder.len(), org.len(), device.len(), links.len(), services.len()] != [n; 5]
-        || cloud_rows.iter().any(|&row| row as usize >= count)
     {
         return None;
     }
