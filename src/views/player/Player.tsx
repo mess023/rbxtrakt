@@ -93,7 +93,7 @@ import { TempoSlider } from "./TempoSlider";
 import type { HotCueColor } from "@/lib/preferences";
 import { hotCueColour } from "@/lib/hotCueColours";
 import { memoryCueMarkerColour } from "@/lib/memoryCueColours";
-import { keyNotationOf, quantizeFraction } from "@/lib/preferences";
+import { browserKeyDisplay, quantizeFraction } from "@/lib/preferences";
 import { loadDeckQuantize, saveDeckQuantize } from "@/lib/deckQuantize";
 import {
   beatNudgeFor, beatWait, inPhaseAt, MAX_TEMPO, MIN_TEMPO, syncTo, tempoFor, type Deck as SyncDeck,
@@ -2729,7 +2729,7 @@ export const Player = memo(function Player({
             positionSource={playback}
             total={total}
             sleeve={sleeve}
-            keyControl={<KeyShift musicalKey={track?.key ?? ""} notation={keyNotationOf(viewPrefs)}
+            keyControl={<KeyShift musicalKey={track?.key ?? ""} notation={browserKeyDisplay(viewPrefs)}
               shift={playback.keyShift} disabled={playback.idle || !playback.shiftsKey} onChange={playback.setKeyShift} />}
             bpmX100={Math.round(bpmX100 * playback.tempo)}
             baseBpmX100={bpmX100}
@@ -2752,7 +2752,7 @@ export const Player = memo(function Player({
               <RatingStars rating={rated?.rating ?? 0} onRate={rate} className={styles.stars} starClassName={styles.starIcon} />
               <TimeReadouts source={playback} total={total} classes={styles} />
               <div className={styles.keyControl}>
-                <KeyShift musicalKey={track.key} notation={keyNotationOf(viewPrefs)} shift={playback.keyShift}
+                <KeyShift musicalKey={track.key} notation={browserKeyDisplay(viewPrefs)} shift={playback.keyShift}
                   disabled={playback.idle || !playback.shiftsKey} onChange={playback.setKeyShift} />
               </div>
               <TempoToggle className={styles.readout} bpmX100={Math.round(bpmX100 * playback.tempo)} baseBpmX100={bpmX100} onBpmChange={setDisplayedBpm} />
