@@ -17,7 +17,7 @@ import type {
   LinkStatus, MissingExportFile, MissingTrack, MissingTracks, PreviewState, UnanalysedTracks, ReferenceStickSettings, RelocateProgress, RelocateReport, RemovedFiles, RowDto, ScriptRequest, Tick,
   TreeNode, ViewHandle,
   MappedPathWritePlan, MappedPathWriteReport, PathMappingPreview, PathMappingsState, PathRoot, PathRule,
-  SelectionDetails, TrackDetails, TrackDrop, TrackLookups, RelatedPlaylist,
+  SelectionDetails, TrackDetails, TrackDrop, TrackLookups, RelatedPlaylist, RekordboxViewColors,
 } from "./types";
 import { tauriInvoke } from "./invoke";
 
@@ -280,6 +280,8 @@ async function realBackend(): Promise<Backend> {
   const invoke = await tauriInvoke();
   return {
     rekordboxBrowseSettings: () => invoke<string | null>("rekordbox_browse_settings"),
+    rekordboxViewColors: () => invoke<RekordboxViewColors>("rekordbox_view_colours"),
+    setHotCueColor: (colour) => invoke<void>("set_hot_cue_colour", { colour }),
     librarySummary: () => invoke<LibrarySummary>("library_summary"),
     disableReadOnly: () => invoke<void>("disable_read_only"),
     rememberScreenAssets: (ids, waveformKind) => invoke<void>("remember_screen_assets", { ids, waveformKind }),
