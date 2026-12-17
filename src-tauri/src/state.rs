@@ -71,6 +71,10 @@ pub struct AppState {
     /// The drops the user corrected by hand, kept in the state folder and
     /// applied to every library that is published.
     pub(crate) drop_overrides: crate::drop_override::Store,
+    /// RBXport's View › HOT CUE color as the window last reported it, as
+    /// rekordbox's `HotCueColorType` numbers it (1 CDJ to 4 COLORFUL); 0
+    /// until then, when rekordbox's own setting stands in for it.
+    hot_cue_colour: std::sync::atomic::AtomicU8,
 }
 
 /// What rekordbox 7.2.19 colours green in its track list, held for the life
@@ -376,7 +380,28 @@ impl AppState {
             last_played,
             buildup,
             drop_overrides,
+            hot_cue_colour: std::sync::atomic::AtomicU8::new(0),
         }
+    }
+
+    /// Records the window's HOT CUE color, by rekordbox's number for it.
+    pub fn set_hot_cue_colour(&self, value: rbl_anlz::cues::HotCueColourType) {
+        let number = match value {
+            rbl_anlz::cues::HotCueColourType::Cdj => 1,
+            rbl_anlz::cues::HotCueColourType::Cold1 => 2,
+            rbl_anlz::cues::HotCueColourType::Cold2 => 3,
+            rbl_anlz::cues::HotCueColourType::Colorful => 4,
+        };
+        self.hot_cue_colour.store(number, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// The HOT CUE color an export draws uncoloured hot cues in: the
+    /// window's, else rekordbox's own (an automatic sync can start before
+    /// the window has said), else COLORFUL, rekordbox's default.
+    pub fn hot_cue_colour(&self) -> rbl_anlz::cues::HotCueColourType {
+        rbl_anlz::cues::HotCueColourType::from_setting(i64::from(self.hot_cue_colour.load(std::sync::atomic::Ordering::Relaxed)))
+            .or_else(crate::browse_settings::rekordbox_hot_cue_colour)
+            .unwrap_or_default()
     }
 
     /// The colouring marks a LINK session copies its played marks into.
