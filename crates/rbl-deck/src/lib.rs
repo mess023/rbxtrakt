@@ -36,6 +36,7 @@ pub mod decode;
 mod fade;
 mod limiter;
 mod metronome;
+mod readahead;
 mod meter;
 mod mixer;
 #[cfg(feature = "rubberband")]
@@ -92,6 +93,10 @@ pub enum DeckError {
     Decode(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+    /// The track's file stopped being readable while it played: the disk was
+    /// removed, or kept failing to read after the read-ahead's retries.
+    #[error("the track's file could not be read, so the deck stopped; check that its drive or card is still connected: {0}")]
+    TrackRead(std::io::Error),
     /// The operating system refused to let the deck read the selected track.
     #[error("{}", track_access_message(.0))]
     TrackAccessDenied(std::io::Error),
