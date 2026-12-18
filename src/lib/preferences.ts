@@ -350,6 +350,14 @@ export const FOLDER_DROP_CLASH = ["copy", "replace", "keep", "ask"] as const;
 export type FolderDropClash = (typeof FOLDER_DROP_CLASH)[number];
 
 export interface AdvancedPreferences {
+  /**
+   * Database › iTunes › iTunes Library File (#1375): the iTunes / Music
+   * `Library.xml` the Sync Manager's iTunes column reads, as rekordbox keeps
+   * it under Preferences › Advanced › Database [OBS rekordbox FAQ,
+   * `DetailiTunesLibraryFileComponent` in rekordbox 7]. Empty is the file at
+   * its usual place, found when the column opens.
+   */
+  itunesLibrary: string;
   /** Auto Relocate Search Folders › Specified user folders: the list. */
   relocateFolders: string[];
   /**
@@ -513,6 +521,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   automix: { mixBeats: 32, lowSwap: false, lowSwapBeats: 16 },
   usbExport: { xdjR1Support: false, deleteUnlistedMusic: false, maximumCompatibility: false, conversionFormat: "wav", verifyAllFiles: false, importButtonCues: true, importButtonHistory: true, importButtonSettings: false, importButtonRatings: true },
   advanced: {
+    itunesLibrary: "",
     relocateFolders: [],
     relocateMusic: true,
     relocateVideo: true,
@@ -722,6 +731,7 @@ export function sanitisePreferences(value: unknown): Preferences {
       lowSwapBeats: lowSwapWithin(oneOfNumber(automix.lowSwapBeats, LOW_SWAP_BEATS, d.automix.lowSwapBeats), mixBeats),
     },
     advanced: {
+      itunesLibrary: typeof advanced.itunesLibrary === "string" ? advanced.itunesLibrary.trim() : d.advanced.itunesLibrary,
       relocateFolders: strings(advanced.relocateFolders),
       relocateMusic: bool(advanced.relocateMusic, d.advanced.relocateMusic),
       relocateVideo: bool(advanced.relocateVideo, d.advanced.relocateVideo),

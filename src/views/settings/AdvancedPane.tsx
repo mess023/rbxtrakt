@@ -10,7 +10,7 @@
  *
  * Not here: Auto Relocate Search Folders and Duplicates (hidden; Auto
  * Relocate searches the stored folders, Music, Movies and Desktop by
- * default), iTunes and rekordbox xml (neither is read), Auto Export and
+ * default), rekordbox xml (not read), Auto Export and
  * Database management's Move Database (neither is built), display
  * speed, the long-press menu and the Tag List (none exist here), the
  * export name (link export is not built), hot cue GATE, loop export,
@@ -23,6 +23,7 @@ import type { DatabaseDrive, LibrarySummary } from "@/ipc/types";
 import { useTranslation } from "@/i18n";
 import { errorMessage } from "@/lib/errorMessage";
 import { PLAYBACK_TIME, QUANTIZE_BEATS } from "@/lib/preferences";
+import { detectPlatform } from "@/lib/shortcuts";
 import { colorDot, colorNameOf, STOCK_COLOR_NAMES, useColorNames } from "@/store/useColorNames";
 import { usePreferencesContext } from "@/store/usePreferences";
 import styles from "./Preferences.module.css";
@@ -377,6 +378,7 @@ export function AdvancedPane({ tab, summary }: {
           </dd>
         </dl>
       </Section>
+      {detectPlatform().linux ? null : <ItunesSection />}
       {/* Last, as in rekordbox, under the external-drive settings. */}
       <DatabaseManagementSection readOnly={summary?.readOnly ?? false} />
       <PathMappings
@@ -384,6 +386,49 @@ export function AdvancedPane({ tab, summary }: {
         protectedLibrary={advanced.protectLibrary}
       />
     </>
+  );
+}
+
+/**
+ * Database › iTunes › iTunes Library File (#1375). rekordbox 7's
+ * `DetailiTunesLibraryFileComponent` is a combo box of the file in use,
+ * "(no recently selected files)" when none is set, and a "Browse" button
+ * [OBS static, macOS 7.x: ctor literals and `SettingIF::getCurrentitunesLibraryFile`];
+ * its FAQ sends a DJ whose iTunes library does not show here to choose the
+ * XML. The file chosen is read once to check it is an iTunes library, then
+ * kept, and the Sync Manager reads it each time it opens. Empty is the file
+ * at its usual place.
+ */
+function ItunesSection() {
+  const t = useTranslation();
+  const { preferences: { advanced }, update } = usePreferencesContext();
+  const [choosing, setChoosing] = useState(false);
+  const [error, setError] = useState("");
+  const browse = async () => {
+    setChoosing(true);
+    setError("");
+    try {
+      const backend = await getBackend();
+      const library = await backend.chooseItunesLibrary();
+      if (library) update("advanced", { itunesLibrary: library.path });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setChoosing(false);
+    }
+  };
+  return (
+    <Section title="iTunes">
+      <Sub>{t("iTunes Library File")}</Sub>
+      <div className={styles.actions}>
+        <select className={styles.select} data-plain aria-label={t("iTunes Library File")} title={advanced.itunesLibrary}
+          value={advanced.itunesLibrary} disabled>
+          <option value={advanced.itunesLibrary}>{advanced.itunesLibrary || t("(no recently selected files)")}</option>
+        </select>
+        <Button disabled={choosing} onClick={() => void browse()}>{t("Browse")}</Button>
+      </div>
+      {error && <Note failed>{error}</Note>}
+    </Section>
   );
 }
 
