@@ -992,6 +992,11 @@ export interface TrackTableProps {
   /** Convert Memory Cues to Hot Cues, on the row under the pointer. */
   onConvertMemoryCues?: (row: RowDto) => void;
   onRemoveFromCollection?: RemoveTracks;
+  /**
+   * Remove from Collection and Delete File: asks on its own, then the tracks
+   * leave the collection and their files are deleted from the disk for good.
+   */
+  onRemoveFromCollectionAndDeleteFiles?: (ids: readonly string[]) => Promise<boolean>;
   /** Auto Relocate, from a missing track's menu: the selected tracks. */
   onAutoRelocate?: (ids: readonly string[]) => void;
   /**
@@ -1177,7 +1182,7 @@ export const TrackTable = memo(function TrackTable({
   onColumnAutoSizeAll, onColumnSqueeze, onFocusedRow, onDragTracks, dragging = false, onDropTracks, onDropFiles, onDragError, onRate, onComment, onReorder, onRenumber, subBrowser = false, onEditField, onEditColor, onRenameColors, onEditBlocked, seed, onFirstRows,
   libraryGeneration, pendingEdits, pendingRows = 0, onSelectedTracks, onAnalyse,
   onShowInformation, onShowInFinder, onRemoveFromPlaylist, onRemoveFromHistory, onResetPlayCount,
-  onRemoveFromCollection, onAutoRelocate, onRelocate, onConvertMemoryCues, readOnly = false,
+  onRemoveFromCollection, onRemoveFromCollectionAndDeleteFiles, onAutoRelocate, onRelocate, onConvertMemoryCues, readOnly = false,
   onImportToCollection, onAnalysisLock, onAddToPlaylist, onAddToTagList, onRemoveFromTagList, onExportTrack, onReloadTag,
   playlists = [], devices = [], deviceMenu,
   players = 0, onLoadTrack, onSelectedRow, filterOpen = false, onToggleFilter, filterBar,
@@ -2855,6 +2860,22 @@ export const TrackTable = memo(function TrackTable({
               case "removeFromCollection":
                 runCommand("removeFromCollection", { scope: listScope });
                 break;
+              case "removeFromCollectionAndDeleteFiles": {
+                // Only the selected tracks this list shows. The selection can
+                // still hold tracks picked in the list or search before, and
+                // their files must not go with these. While the list is still
+                // loading, the view's ids are the previous list's: do nothing.
+                if (view.loading) break;
+                const chosen = selection.ids;
+                void view.idsInRange(0, view.count)
+                  .then((listed) => {
+                    const shown = new Set(listed);
+                    return onRemoveFromCollectionAndDeleteFiles?.([...chosen].filter((id) => shown.has(id)));
+                  })
+                  // A list that cannot be read removes nothing.
+                  .catch(() => undefined);
+                break;
+              }
               case "autoRelocate":
                 runCommand("autoRelocate", { scope: listScope });
                 break;

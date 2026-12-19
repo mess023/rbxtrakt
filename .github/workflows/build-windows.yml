@@ -168,11 +168,23 @@ jobs:
           pnpm exec eslint src/lib/columns.ts src/lib/columns.test.ts src/lib/format.ts src/lib/format.test.ts src/views/browser/TrackTable.tsx src/views/browser/TrackTable.columns.test.ts src/ipc/types.ts src/ipc/backend-mock.ts src/ipc/backend-mock.test.ts src/lib/session.ts src/lib/session.test.ts --max-warnings 0
           pnpm exec vitest run src/lib/columns.test.ts src/lib/format.test.ts src/views/browser/TrackTable.columns.test.ts src/ipc/backend-mock.test.ts src/lib/session.test.ts
 
+      # The files of "Remove from Collection and Delete File" that no step
+      # above lints or runs. Both commands always run, so one run reports on
+      # both.
+      - name: Lint and test Remove from Collection and Delete File (frontend)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          failed=0
+          pnpm exec eslint src/lib/bulkJobs.ts src/lib/bulkJobs.test.ts src/lib/contextMenus.ts src/lib/contextMenus.test.ts --max-warnings 0 || failed=1
+          pnpm exec vitest run src/lib/bulkJobs.test.ts src/lib/contextMenus.test.ts || failed=1
+          exit "$failed"
+
       # No -D warnings: pedantic warnings elsewhere in these crates, or ones a
       # newer toolchain adds, must not block the installer. The step fails on
-      # any diagnostic in a file the Last played work touched, and on any
-      # non-zero exit: a compile error or deny-level lint anywhere stops Clippy
-      # from linting the crates that depend on it.
+      # any diagnostic in a file the Last played or Delete File work touched,
+      # and on any non-zero exit: a compile error or deny-level lint anywhere
+      # stops Clippy from linting the crates that depend on it.
       - name: Clippy Last played crates
         if: ${{ !cancelled() }}
         shell: bash
@@ -182,10 +194,10 @@ jobs:
           cargo clippy --locked -p rbl-index -p rbl-db -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
-          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](lib|view|folder)|tests[/\\]last_played)|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](commands|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
+          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](lib|view|folder)|tests[/\\]last_played)|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](commands|delete_files|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
           failed=0
           if grep -E "$touched" "$log"; then
-            echo "::error::Clippy reports the diagnostics above in files the Last played work touched."
+            echo "::error::Clippy reports the diagnostics above in files the Last played or Delete File work touched."
             failed=1
           fi
           if [ "$status" -ne 0 ]; then
@@ -195,9 +207,9 @@ jobs:
           fi
           exit "$failed"
 
-      # Only the Last played tests gate the installer: the rest of these
-      # crates' suites has never run on Windows in this fork. A filter that
-      # selects no test fails instead of passing.
+      # Only the Last played tests and the Delete File test gate the installer:
+      # the rest of these crates' suites has never run on Windows in this
+      # fork. A filter that selects no test fails instead of passing.
       - name: Test Last played crates
         if: ${{ !cancelled() }}
         shell: bash
@@ -231,6 +243,8 @@ jobs:
           lib last_played:: || failed=1
           # The history edit path, which now also refreshes Last played.
           lib state::edit_refresh_tests::small_edits_refresh_and_persist --exact || failed=1
+          # The test of "Remove from Collection and Delete File".
+          lib delete_files:: || failed=1
           exit "$failed"
 
       - name: Build the installer

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ImportReport } from "@/ipc/types";
-import { importInSlices, removeInSlices } from "./bulkJobs";
+import { addRemovedFiles, importInSlices, removedFilesReport, removeInSlices, type RemovedFilesSofar } from "./bulkJobs";
 
 const ids = (n: number, prefix = "t") => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 
@@ -67,6 +67,71 @@ describe("removeInSlices", () => {
       .rejects.toThrow("locked");
     expect(removed).toBe(100);
     expect(lib.tracks.size).toBe(200);
+  });
+});
+
+describe("Remove from Collection and Delete File", () => {
+  it("adds up the slices, and says what went beyond the selection and which files stayed, with why", () => {
+    const files: RemovedFilesSofar = { removed: 0, extra: [], deleted: [], failed: [] };
+    // Two selected tracks a slice. The first call also took out t9, which was
+    // not selected, and t2, which the second slice was still to send: each
+    // used the same file as a track of the first slice.
+    addRemovedFiles(files, {
+      generation: 1,
+      removed: 4,
+      extra: ["t9", "t2"],
+      deleted: ["D:/a/a.mp3"],
+      failed: [{ path: "D:/a/c.mp3", reason: "The file was already gone." }],
+    });
+    addRemovedFiles(files, {
+      generation: 2,
+      removed: 1,
+      extra: [],
+      deleted: ["D:/a/b.mp3"],
+      failed: [{ path: "D:/a/d.mp3", reason: "The file is in use, so it could not be deleted." }],
+    });
+    expect(files).toEqual({
+      removed: 5,
+      extra: ["t9", "t2"],
+      deleted: ["D:/a/a.mp3", "D:/a/b.mp3"],
+      failed: [
+        { path: "D:/a/c.mp3", reason: "The file was already gone." },
+        { path: "D:/a/d.mp3", reason: "The file is in use, so it could not be deleted." },
+      ],
+    });
+    // t2 was selected, so only t9 went beyond the selection.
+    const done = "Removed 5 tracks from the collection and deleted 2 files. 1 was not selected: it used the same file as a selected one.";
+    expect(removedFilesReport(files, ["t0", "t1", "t2", "t3"], false)).toEqual({
+      status: `${done} 2 files were not deleted.`,
+      details: [
+        done,
+        "2 files were not deleted:",
+        "D:/a/c.mp3: The file was already gone.",
+        "D:/a/d.mp3: The file is in use, so it could not be deleted.",
+      ].join("\n"),
+    });
+    // Every file deleted leaves nothing to list, and a stop part-way says so.
+    const stopped: RemovedFilesSofar = { removed: 3, extra: ["t8", "t9"], deleted: ["D:/a/a.mp3"], failed: [] };
+    expect(removedFilesReport(stopped, ["t0", "t1"], true)).toEqual({
+      status: "Stopped: removed 3 tracks from the collection and deleted 1 file. 2 were not selected: they used the same file as a selected one.",
+      details: null,
+    });
+    // One track whose file stayed, and nothing beyond the selection: one of
+    // each is said in the singular, with no word about the selection.
+    const one: RemovedFilesSofar = {
+      removed: 1,
+      extra: [],
+      deleted: [],
+      failed: [{ path: "D:/a/c.mp3", reason: "The file was already gone." }],
+    };
+    expect(removedFilesReport(one, ["t0"], false)).toEqual({
+      status: "Removed 1 track from the collection and deleted 0 files. 1 file was not deleted.",
+      details: [
+        "Removed 1 track from the collection and deleted 0 files.",
+        "1 file was not deleted:",
+        "D:/a/c.mp3: The file was already gone.",
+      ].join("\n"),
+    });
   });
 });
 

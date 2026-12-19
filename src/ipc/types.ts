@@ -1926,6 +1926,23 @@ export interface ImportReport {
   existing: { id: string; title: string }[];
 }
 
+/** What one call of Remove from Collection and Delete File removed and deleted. */
+export interface RemovedFiles {
+  /** The library's generation after the removal, as `removeFromCollection` answers it. */
+  generation: number;
+  /**
+   * Tracks the call took out of the collection: the ones asked for, and the
+   * other tracks that used one of their files.
+   */
+  removed: number;
+  /** The ids of those other tracks: removed by the call, not asked for in it. */
+  extra: string[];
+  /** Files deleted from the disk for good. */
+  deleted: string[];
+  /** Files that could not be deleted, each with the backend's reason. */
+  failed: { path: string; reason: string }[];
+}
+
 /** What dropping one folder onto the playlist tree did. */
 export interface FolderPlaylistReport {
   /** The folder's name, which is the playlist's unless `renamed` says so. */
@@ -2208,6 +2225,13 @@ export interface Edits {
   removeFromHistory(history: string, tracks: string[]): Promise<number>;
   /** Remove from Collection: the tracks leave the library and every playlist. The files stay. */
   removeFromCollection(tracks: string[]): Promise<number>;
+  /**
+   * Remove from Collection and Delete File: the same removal, after which each
+   * track's file is deleted from the disk for good, not moved to the Recycle
+   * Bin or Trash. Other tracks in the collection that use one of those files
+   * are removed with them.
+   */
+  removeFromCollectionAndDeleteFiles(tracks: string[]): Promise<RemovedFiles>;
   /**
    * Merge in the Duplicated File Manager: `representative` stays, `others`
    * leave the collection and every playlist as one step of Edit › Undo. The

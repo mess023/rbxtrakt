@@ -29,6 +29,7 @@ export type TrackAction =
   | "removeFromTagList"
   | "removeFromHistory"
   | "removeFromCollection"
+  | "removeFromCollectionAndDeleteFiles"
   | "showInformation"
   | "showInFinder"
   | "loadPlayer1"
@@ -178,6 +179,10 @@ export const TRACK_MENU: readonly MenuRow<TrackAction>[] = [
   SEPARATOR,
   { label: "Remove from Playlist", action: "removeFromPlaylist", needs: "playlist" },
   { label: "Remove from Collection", action: "removeFromCollection" },
+  // Not rekordbox's row: this fork's own. The same removal, after which the
+  // tracks' files are deleted from the disk for good. A missing track has no
+  // file to delete, so `MISSING_TRACK_MENU` does not offer it.
+  { label: "Remove from Collection and Delete File", action: "removeFromCollectionAndDeleteFiles" },
   { label: "Remove from History", action: "removeFromHistory", needs: "history" },
   SEPARATOR,
   { label: "Show information", action: "showInformation" },
@@ -560,6 +565,7 @@ const WRITES: ReadonlySet<string> = new Set([
   "reloadTag",
   "removeFromHistory",
   "removeFromCollection",
+  "removeFromCollectionAndDeleteFiles",
   "autoRelocate",
   "relocate",
   "createPlaylist",

@@ -13,7 +13,7 @@ import type {
   UpdateProgress, UpdateReady, XmlImportReport, TraktorCollection, TraktorExportReport, TraktorImportReport,
   ExportProgress, ExportReport, ExplorerChildren, ExplorerRoot, FilterValues, FolderPlaylistReport, Phrase, ImportReport,
   DatabaseDrive, EditHistoryState, ItunesLibrary, LibraryProblem, LibrarySummary, LinkPeerSeen, Meters,
-  LinkStatus, MissingExportFile, MissingTrack, MissingTracks, PreviewState, UnanalysedTracks, ReferenceStickSettings, RelocateReport, RowDto, ScriptRequest, Tick,
+  LinkStatus, MissingExportFile, MissingTrack, MissingTracks, PreviewState, UnanalysedTracks, ReferenceStickSettings, RelocateReport, RemovedFiles, RowDto, ScriptRequest, Tick,
   TreeNode, ViewHandle,
   MappedPathWritePlan, MappedPathWriteReport, PathMappingPreview, PathMappingsState, PathRoot, PathRule,
   SelectionDetails, TrackDetails, TrackLookups, RelatedPlaylist,
@@ -824,6 +824,8 @@ async function realBackend(): Promise<Backend> {
       recordPlay: (track) => invoke<number>("record_play", { track }),
       removeFromHistory: (history, tracks) => invoke<number>("remove_from_history", { history, tracks }),
       removeFromCollection: (tracks) => invoke<number>("remove_from_collection", { tracks }),
+      removeFromCollectionAndDeleteFiles: (tracks) =>
+        invoke<RemovedFiles>("remove_from_collection_and_delete_files", { tracks }),
       mergeDuplicates: (representative, others) =>
         invoke<EditHistoryState>("merge_duplicates", { representative, others }),
       reorderPlaylist: (playlist, tracks) =>

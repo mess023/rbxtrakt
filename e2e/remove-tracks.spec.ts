@@ -276,6 +276,6 @@ test("a macOS Control-click menu removes the whole selection (#136, #135)", asyn
   await selectThree(page);
   // A left press with Control, then contextmenu: what macOS sends.
   await rows(page).nth(3).click({ modifiers: ["Control"] });
-  await page.getByRole("menuitem", { name: "Remove from Collection" }).click();
+  await page.getByRole("menuitem", { name: "Remove from Collection", exact: true }).click();
   await expect(status(page)).toContainText("Removed 3 tracks from the collection.");
 });

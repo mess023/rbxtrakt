@@ -146,8 +146,9 @@ change the button's grid transformation or reuse TAP/Shift Beatgrid to center.
 
 ### Keys that are not in the key map
 
-- Delete and backspace in a track list run the same removal the list's
-  context menu runs (`deleteKeyAction` in `src/lib/contextMenus.ts`).
+- Delete and backspace in a track list run the list's plain removal from
+  its context menu (`deleteKeyAction` in `src/lib/contextMenus.ts`), never
+  Remove from Collection and Delete File, which has no key.
   With the primary modifier held (Command on macOS) the playlist, history
   and Tag List removals skip their confirmation, as rekordbox's alert
   promises: "Press Command + Delete to remove immediately" (#1054). The

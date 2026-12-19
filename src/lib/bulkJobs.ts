@@ -1,4 +1,4 @@
-import type { ImportReport } from "@/ipc/types";
+import type { ImportReport, RemovedFiles } from "@/ipc/types";
 import { slices } from "./jobQueue";
 
 /**
@@ -76,4 +76,48 @@ export async function removeInSlices(
     progress(removed);
   }
   return removed;
+}
+
+/** What Remove from Collection and Delete File came to, over every slice it reached. */
+export type RemovedFilesSofar = Omit<RemovedFiles, "generation">;
+
+/** Adds one slice's tracks and files to the running totals. */
+export function addRemovedFiles(sofar: RemovedFilesSofar, slice: RemovedFiles): void {
+  sofar.removed += slice.removed;
+  sofar.extra.push(...slice.extra);
+  sofar.deleted.push(...slice.deleted);
+  sofar.failed.push(...slice.failed);
+}
+
+/**
+ * What Remove from Collection and Delete File says when it is over: the status
+ * line, and for a message box every file left on the disk with why, or
+ * `null` when there is none. `selected` is every track that was asked
+ * for, sent or not: a track a slice took along because it used another's
+ * file is only "not selected" when it is not one of those. `stopped` is a
+ * Stop that left selected tracks unsent.
+ *
+ * The status line is drawn in the page, where the catalogs' templates are
+ * matched against any text (`src/i18n/index.tsx`): it must not end as one
+ * of them does, "track." among them.
+ */
+export function removedFilesReport(
+  files: RemovedFilesSofar,
+  selected: readonly string[],
+  stopped: boolean,
+): { status: string; details: string | null } {
+  const tracks = `${files.removed} track${files.removed === 1 ? "" : "s"}`;
+  const deleted = `${files.deleted.length} file${files.deleted.length === 1 ? "" : "s"}`;
+  const asked = new Set(selected);
+  const extra = files.extra.filter((id) => !asked.has(id)).length;
+  const others = extra < 1
+    ? ""
+    : extra === 1
+      ? " 1 was not selected: it used the same file as a selected one."
+      : ` ${extra} were not selected: they used the same file as a selected one.`;
+  const done = `${stopped ? "Stopped: removed" : "Removed"} ${tracks} from the collection and deleted ${deleted}.${others}`;
+  const kept = files.failed.map(({ path, reason }) => `${path}: ${reason}`);
+  if (kept.length === 0) return { status: done, details: null };
+  const left = kept.length === 1 ? "1 file was not deleted" : `${kept.length} files were not deleted`;
+  return { status: `${done} ${left}.`, details: [done, `${left}:`, ...kept].join("\n") };
 }

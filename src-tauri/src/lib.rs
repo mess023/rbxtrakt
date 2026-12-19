@@ -53,6 +53,7 @@ mod protocol;
 mod relocate;
 mod traktor;
 mod missing_files;
+mod delete_files;
 mod missing_files_request;
 mod sync_window;
 mod report;
@@ -785,6 +786,7 @@ pub fn run() {
             commands::reset_played_tracks,
             commands::remove_from_history,
             commands::remove_from_collection,
+            delete_files::remove_from_collection_and_delete_files,
             commands::reorder_playlist,
             commands::set_track_rating,
             commands::set_track_comment,

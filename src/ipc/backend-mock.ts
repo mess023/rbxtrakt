@@ -1411,6 +1411,14 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       announceHistory();
       return next;
     },
+    // The mock has no disk: every track's file counts as deleted.
+    removeFromCollectionAndDeleteFiles: async (tracks) => ({
+      generation: await edits.removeFromCollection(tracks),
+      removed: tracks.length,
+      extra: [],
+      deleted: tracks.map((track) => `/Music/${track}.mp3`),
+      failed: [],
+    }),
     reorderPlaylist: (playlist, tracks) => {
       const current = membersOf(playlist);
       // Mirrors the backend: tracks not named keep their place after the rest,

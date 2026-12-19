@@ -48,6 +48,8 @@ describe("TRACK_MENU", () => {
       "Convert Memory Cues to Hot Cues",
       "Remove from Playlist",
       "Remove from Collection",
+      // This fork's own row; rekordbox draws none.
+      "Remove from Collection and Delete File",
       "Remove from History",
       "Show information",
       "Show in Finder",
@@ -318,6 +320,9 @@ describe("enabled", () => {
     // The same rule the rest of the app follows: a refusal, not a race.
     const locked = { ...OPEN, readOnly: true };
     expect(enabled(entry("Remove from Playlist"), locked)).toBe(false);
+    // This fork's own removal writes too, and more than the library.
+    expect(enabled(entry("Remove from Collection and Delete File"), OPEN)).toBe(true);
+    expect(enabled(entry("Remove from Collection and Delete File"), locked)).toBe(false);
     // Reading is still fine.
     expect(enabled(entry("Show information"), locked)).toBe(true);
   });
@@ -343,10 +348,14 @@ describe("the Explorer's track menu, against rekordbox's", () => {
     ],
   };
   // Where this still differs, and why. In every view: rows this does not do
-  // (iTunes, Auto Load, KUVO) and Load, which rekordbox greyed in its Export
-  // layout. Over a loose file only: entries rekordbox leaves live whose effect
+  // (iTunes, Auto Load, KUVO), Load, which rekordbox greyed in its Export
+  // layout, and Remove from Collection and Delete File, this fork's own row,
+  // which rekordbox does not draw: live over an imported file, greyed over a
+  // loose one. Over a loose file only: entries rekordbox leaves live whose effect
   // on a file outside the collection has not been observed [UNKNOWN].
-  const EVERY_VIEW = ["Load", "Get Info from iTunes", "Auto Load Hot Cue", "Track information"];
+  const EVERY_VIEW = [
+    "Load", "Get Info from iTunes", "Auto Load Hot Cue", "Track information", "Remove from Collection and Delete File",
+  ];
   const LOOSE_UNOBSERVED = ["Add To Tag List", "Reload Tag", "Export Track", "Reset DJ Play Count", "Show information"];
 
   const rows = trackMenuFor(2, [{ id: "p1", name: "Warm Up" }], [{ id: "/Volumes/USB", name: "USB" }], { explorer: true });
@@ -359,7 +368,8 @@ describe("the Explorer's track menu, against rekordbox's", () => {
       "Load", "Import To Collection", "Analyze Track", "Analysis Lock", "Add To Playlist", "Add To Tag List",
       "Reload Tag", "Get Info from iTunes", "Track Type", "Export Track", "Auto Load Hot Cue",
       "Reset DJ Play Count", "Add New Analysis Data", "Remove from Playlist", "Remove from Collection",
-      "Remove from History", "Show information", "Show in Finder", "Track information",
+      "Remove from Collection and Delete File", "Remove from History", "Show information", "Show in Finder",
+      "Track information",
     ]);
     expect(rows.filter((row) => row === SEPARATOR)).toHaveLength(7);
     // The rest of the browser keeps it, as rekordbox's Collection does.

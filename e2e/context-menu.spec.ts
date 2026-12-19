@@ -169,18 +169,20 @@ test("the track menu is the same panel, with rekordbox's entries less the cloud"
   await expect(menu).toBeVisible();
 
   const items = await rows(menu);
-  // Twenty-one in the capture, less Cloud Library Sync.
-  expect(items).toHaveLength(20);
+  // Twenty-one in the capture, less Cloud Library Sync, plus this fork's own
+  // Remove from Collection and Delete File.
+  expect(items).toHaveLength(21);
   expect(items.map((i) => i.label)).toContain("Convert Memory Cues to Hot Cues");
   expect(items.map((i) => i.label)).not.toContain("Cloud Library Sync");
   for (const item of items) {
     expect(item.height, item.label).toBe(25);
     expect(item.textLeft, item.label).toBe(26);
   }
-  // Twenty rows and seven separators; 1212px at 2x in the capture, one row less
-  // here. The groups are unchanged: the cloud row shared one with Export Track.
+  // Twenty-one rows and seven separators; 1212px at 2x in the capture, and the
+  // same here: one row less for the cloud, one more for the fork's own. The
+  // groups are unchanged: the cloud row shared one with Export Track.
   const height = await menu.evaluate((m) => m.getBoundingClientRect().height);
-  expect(height).toBe(20 * 25 + 7 * 11 + 2 + 2);
+  expect(height).toBe(21 * 25 + 7 * 11 + 2 + 2);
   await expect(menu.getByRole("menuitem", { name: "Track information" })).toHaveAttribute(
     "aria-disabled",
     "true",

@@ -9,7 +9,7 @@ import { dropFolders, type FolderClashAnswer } from "@/lib/folderDrop";
 import { importCollection } from "@/lib/xmlImport";
 import { exportForTraktor, importTraktorCollection, writeIntoTraktor } from "@/lib/traktor";
 import { JobQueue, slices, type JobView } from "@/lib/jobQueue";
-import { importInSlices, removeInSlices } from "@/lib/bulkJobs";
+import { addRemovedFiles, importInSlices, removedFilesReport, removeInSlices, type RemovedFilesSofar } from "@/lib/bulkJobs";
 import { INITIAL_SYNC, deckStartedPlaying, isFollowing, masterOutputOnAir, pressMaster, selectSyncMaster, toggleBeatSync, type MasterPlayback, type SyncState } from "@/lib/syncMaster";
 import { skippedTail } from "@/lib/importSkips";
 import { useBackupProgress } from "@/store/useBackupProgress";
@@ -2255,6 +2255,66 @@ function AppBody() {
     [jobs, report, t, refreshPlaylistTree],
   );
 
+  // Remove from Collection and Delete File, this fork's own entry: the same
+  // removal, after which the backend deletes each track's file from the disk
+  // for good. Other tracks in the collection that use one of those files go
+  // with them. Asked on its own, in its own words, because nothing brings a
+  // file back; `removeFromCollection` above is left exactly as it was.
+  const removeFromCollectionAndDeleteFiles = useCallback(
+    async (ids: readonly string[]): Promise<boolean> => {
+      if (ids.length === 0) return false;
+      const backend = await getBackend();
+      const one = ids.length === 1;
+      const title = t("Remove from Collection and Delete File");
+      const sure = await backend.confirm(
+        `Remove ${ids.length} track${one ? "" : "s"} from the collection and delete ${one ? "its file" : "their files"} from the disk? The tracks leave the collection and every playlist. The files are deleted for good and do not go to the Recycle Bin or Trash. This can’t be undone. Other tracks in the collection that use the same file are removed too.`,
+        { yes: t("Delete"), no: t("Cancel"), title },
+      );
+      if (!sure) return false;
+      jobs.add({
+        label: t("Removing {count} from the collection and deleting the files", { count: ids.length }),
+        total: ids.length,
+        run: async ({ signal, update }) => {
+          // Each slice is one transaction and then its files, as the backend
+          // orders them: a Stop leaves the slices before it done whole.
+          const files: RemovedFilesSofar = { removed: 0, extra: [], deleted: [], failed: [] };
+          // Selected tracks sent so far; the backend may remove more.
+          let sent = 0;
+          let failed = true;
+          try {
+            await removeInSlices(
+              ids,
+              async (slice) => {
+                addRemovedFiles(files, await backend.edits.removeFromCollectionAndDeleteFiles(slice));
+              },
+              signal,
+              (count) => {
+                sent = count;
+                update({ done: count });
+              },
+            );
+            failed = false;
+          } finally {
+            if (sent > 0) await refreshPlaylistTree(backend);
+            // Said here, so a slice that failed still accounts for the slices
+            // before it. Only a Stop that left tracks unsent is "Stopped".
+            const said = removedFilesReport(files, ids, signal.aborted && sent < ids.length);
+            report(said.status);
+            // The failed slice's error takes the status line next, over the
+            // summary: what the slices before it removed and deleted is said
+            // in the message box then, whether or not a file stayed.
+            const box = failed && sent > 0
+              ? `${said.details ?? said.status}\nThe run then failed; the error follows on the status line.`
+              : said.details;
+            if (box !== null) await backend.tell(box, title);
+          }
+        },
+      });
+      return true;
+    },
+    [jobs, report, t, refreshPlaylistTree],
+  );
+
   // A missing track's menu [OBS rekordbox 7.2.14, issue #201]. Auto
   // Relocate searches the stored Auto Relocate Search Folders (not shown in
   // Preferences; Music, Movies and Desktop by default) for each selected
@@ -3591,6 +3651,7 @@ function AppBody() {
     onShowInformation: showInformation, onShowInFinder: revealTrack, onRate: rateTrack,
     onComment: commentTrack, onEditColor: editTrackColor, onRenameColors: renameColors, onResetPlayCount: resetPlayCount, onConvertMemoryCues: convertMemoryCues,
     onRemoveFromCollection: removeFromCollection, onImportToCollection: importToCollection,
+    onRemoveFromCollectionAndDeleteFiles: removeFromCollectionAndDeleteFiles,
     onAutoRelocate: autoRelocate, onRelocate: relocate,
     onAnalysisLock: analysisLock, onAddToPlaylist: addToPlaylist, onAddToTagList: addToTagList,
     onRemoveFromTagList: removeFromTagList, onReloadTag: reloadTag, onExportTrack: exportTrackTo,
@@ -3603,7 +3664,7 @@ function AppBody() {
     onDropFilesIntoPlaylist: importDroppedFilesTo, onAnalyseTracks: analyseTracks,
   }), [
     loadedTracks, receiveTrackDrag, layout, loadTrack, openInDeckA, showInformation, revealTrack, rateTrack, commentTrack, editTrackColor, renameColors, resetPlayCount,
-    convertMemoryCues, removeFromCollection, importToCollection, autoRelocate, relocate, analysisLock, addToPlaylist,
+    convertMemoryCues, removeFromCollection, removeFromCollectionAndDeleteFiles, importToCollection, autoRelocate, relocate, analysisLock, addToPlaylist,
     addToTagList, removeFromTagList, reloadTag, exportTrackTo, menuPlaylists, menuDevices,
     editTrackField, readOnly, explainEditLock, pendingEdits, draggedTracks, addDraggedTo,
     removeTracksFromPlaylist, removeTracksFromHistory, reorderPlaylist, importDroppedFilesTo,
@@ -3889,6 +3950,7 @@ function AppBody() {
           onResetPlayCount={resetPlayCount}
           onConvertMemoryCues={convertMemoryCues}
           onRemoveFromCollection={removeFromCollection}
+          onRemoveFromCollectionAndDeleteFiles={removeFromCollectionAndDeleteFiles}
           onAutoRelocate={autoRelocate}
           onRelocate={relocate}
           onImportToCollection={importToCollection}

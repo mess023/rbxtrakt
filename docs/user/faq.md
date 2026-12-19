@@ -42,6 +42,24 @@ Preferences → Advanced → Database → Database management, or in rekordbox u
 Preferences → Advanced. Either one sets the location the other reads. See
 [Library location](../reference/library-location.md).
 
+## Can I remove a track and delete its file from the disk?
+
+Yes. Right-click a track, or a selection of tracks, and choose **Remove from
+Collection and Delete File**, the entry below **Remove from Collection**.
+RBXport asks you to confirm, then removes the tracks from the collection and
+from every playlist and deletes their audio files from the disk. The files are
+deleted permanently: they do not go to the Recycle Bin or Trash and cannot be
+brought back, and the removal cannot be undone. If another track in the
+collection uses the same file as a track you remove, that track is removed
+from the collection too. Folders are never deleted, so a folder that ends up
+empty stays, as do the tracks' analysis files. Afterwards RBXport tells you
+how many tracks it removed, how many files it deleted, and which files it
+could not delete, for example because another program has the file open or
+the file was already gone. The number of tracks can be higher than your
+selection; RBXport says so when it also removed a track you had not selected.
+There is no keyboard shortcut for it: the Delete key keeps running the removal
+that leaves the files in place.
+
 ## Do I need rekordbox to use RBXport on Linux?
 
 No. On first start with no library, RBXport offers to create an empty one, and

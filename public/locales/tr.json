@@ -2020,5 +2020,7 @@
   "{count} hot cue beyond H became a memory cue.": "{count} hot cue beyond H became a memory cue.",
   "{count} hot cues beyond H became memory cues.": "{count} hot cues beyond H became memory cues.",
   "Last Played": "Son çalınma",
-  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Parçanın bu uygulamada kesintisiz 90 saniye en son çalındığı zaman veya bir rekordbox geçmişindeki saati kayıtlı son çalınması"
+  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Parçanın bu uygulamada kesintisiz 90 saniye en son çalındığı zaman veya bir rekordbox geçmişindeki saati kayıtlı son çalınması",
+  "Remove from Collection and Delete File": "Remove from Collection and Delete File",
+  "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files"
 }

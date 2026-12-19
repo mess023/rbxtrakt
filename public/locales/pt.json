@@ -2024,5 +2024,7 @@
   "{count} hot cue beyond H became a memory cue.": "{count} hot cue beyond H became a memory cue.",
   "{count} hot cues beyond H became memory cues.": "{count} hot cues beyond H became memory cues.",
   "Last Played": "Última reprodução",
-  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Quando a faixa foi reproduzida pela última vez durante 90 segundos sem interrupção nesta app, ou a sua última reprodução com hora num histórico do rekordbox"
+  "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Quando a faixa foi reproduzida pela última vez durante 90 segundos sem interrupção nesta app, ou a sua última reprodução com hora num histórico do rekordbox",
+  "Remove from Collection and Delete File": "Remove from Collection and Delete File",
+  "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files"
 }
