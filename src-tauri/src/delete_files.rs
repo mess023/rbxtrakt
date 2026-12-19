@@ -9,7 +9,7 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::State;
 
-use crate::commands::{blocking, permanent_edit, Touched};
+use crate::commands::{blocking, permanent_edit, write_error, Touched};
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -240,6 +240,21 @@ pub async fn remove_from_collection_and_delete_files<R: tauri::Runtime>(
     .await
 }
 
+/// How many tracks beyond `tracks` Remove from Collection and Delete File
+/// would take out of the collection as it is now: the other tracks on the
+/// file of one of them. Asked before the confirmation, so that it can name
+/// the number. Reads only: the removal settles its own list inside the
+/// write, so a count that is stale by then changes nothing but the question.
+#[tauri::command]
+pub async fn tracks_sharing_files(state: State<'_, Arc<AppState>>, tracks: Vec<String>) -> AppResult<u32> {
+    let shared = Arc::clone(&state);
+    blocking("tracks_sharing_files", move || {
+        let plan = shared.read_db(|db| removal(db, &tracks)).map_err(write_error)?;
+        Ok(u32::try_from(plan.extra.len()).unwrap_or(u32::MAX))
+    })
+    .await
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -284,6 +299,10 @@ mod tests {
         app.manage(Arc::clone(&state));
         let selected: Vec<String> = [0, 1, 3, 4, 5, 7].into_iter().map(rbl_db::fixture::track_id).collect();
         let is_live = |index: usize| state.read_db(|db| db.stored_path(&rbl_db::fixture::track_id(index))).unwrap().is_some();
+
+        // The question asked before the confirmation: track 2 would go along.
+        let sharing = tauri::async_runtime::block_on(tracks_sharing_files(app.state(), selected.clone())).unwrap();
+        assert_eq!(sharing, 1, "one track that is not selected is on a selected track's file");
 
         // An unfinished library restore refuses every edit, and a removal
         // that is refused takes no track out and deletes no file.

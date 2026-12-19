@@ -826,6 +826,7 @@ async function realBackend(): Promise<Backend> {
       removeFromCollection: (tracks) => invoke<number>("remove_from_collection", { tracks }),
       removeFromCollectionAndDeleteFiles: (tracks) =>
         invoke<RemovedFiles>("remove_from_collection_and_delete_files", { tracks }),
+      tracksSharingFiles: (tracks) => invoke<number>("tracks_sharing_files", { tracks }),
       mergeDuplicates: (representative, others) =>
         invoke<EditHistoryState>("merge_duplicates", { representative, others }),
       reorderPlaylist: (playlist, tracks) =>

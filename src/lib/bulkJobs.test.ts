@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ImportReport } from "@/ipc/types";
-import { addRemovedFiles, importInSlices, removedFilesReport, removeInSlices, type RemovedFilesSofar } from "./bulkJobs";
+import { addRemovedFiles, importInSlices, removalQuestion, removedFilesReport, removeInSlices, type RemovedFilesSofar } from "./bulkJobs";
 
 const ids = (n: number, prefix = "t") => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 
@@ -132,6 +132,16 @@ describe("Remove from Collection and Delete File", () => {
         "D:/a/c.mp3: The file was already gone.",
       ].join("\n"),
     });
+    // The question asked first names how many more tracks go, says nothing
+    // of them when there are none, and only that some may when that could
+    // not be counted.
+    expect(removalQuestion(1, 0)).toBe(
+      "Remove 1 track from the collection and delete its file from the disk? The track leaves the collection and every playlist. The file is deleted for good and does not go to the Recycle Bin or Trash. This can’t be undone.",
+    );
+    const three = "Remove 3 tracks from the collection and delete their files from the disk? The tracks leave the collection and every playlist. The files are deleted for good and do not go to the Recycle Bin or Trash. This can’t be undone.";
+    expect(removalQuestion(3, 1)).toBe(`${three} 1 other track in the collection uses the same file and is removed too.`);
+    expect(removalQuestion(3, 2)).toBe(`${three} 2 other tracks in the collection use the same file and are removed too.`);
+    expect(removalQuestion(3, null)).toBe(`${three} Other tracks in the collection that use the same file are removed too.`);
   });
 });
 

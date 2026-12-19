@@ -787,6 +787,7 @@ pub fn run() {
             commands::remove_from_history,
             commands::remove_from_collection,
             delete_files::remove_from_collection_and_delete_files,
+            delete_files::tracks_sharing_files,
             commands::reorder_playlist,
             commands::set_track_rating,
             commands::set_track_comment,

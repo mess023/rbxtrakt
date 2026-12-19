@@ -1419,6 +1419,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       deleted: tracks.map((track) => `/Music/${track}.mp3`),
       failed: [],
     }),
+    // The mock has no disk either way: no two tracks share a file.
+    tracksSharingFiles: () => Promise.resolve(0),
     reorderPlaylist: (playlist, tracks) => {
       const current = membersOf(playlist);
       // Mirrors the backend: tracks not named keep their place after the rest,

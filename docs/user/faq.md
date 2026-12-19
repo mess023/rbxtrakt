@@ -51,7 +51,8 @@ from every playlist and deletes their audio files from the disk. The files are
 deleted permanently: they do not go to the Recycle Bin or Trash and cannot be
 brought back, and the removal cannot be undone. If another track in the
 collection uses the same file as a track you remove, that track is removed
-from the collection too. Folders are never deleted, so a folder that ends up
+from the collection too, and the confirmation says how many such tracks there
+are. Folders are never deleted, so a folder that ends up
 empty stays, as do the tracks' analysis files. Afterwards RBXport tells you
 how many tracks it removed, how many files it deleted, and which files it
 could not delete, for example because another program has the file open or

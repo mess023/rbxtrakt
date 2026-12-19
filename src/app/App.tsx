@@ -9,7 +9,7 @@ import { dropFolders, type FolderClashAnswer } from "@/lib/folderDrop";
 import { importCollection } from "@/lib/xmlImport";
 import { exportForTraktor, importTraktorCollection, writeIntoTraktor } from "@/lib/traktor";
 import { JobQueue, slices, type JobView } from "@/lib/jobQueue";
-import { addRemovedFiles, importInSlices, removedFilesReport, removeInSlices, type RemovedFilesSofar } from "@/lib/bulkJobs";
+import { addRemovedFiles, importInSlices, removalQuestion, removedFilesReport, removeInSlices, type RemovedFilesSofar } from "@/lib/bulkJobs";
 import { INITIAL_SYNC, deckStartedPlaying, isFollowing, masterOutputOnAir, pressMaster, selectSyncMaster, toggleBeatSync, type MasterPlayback, type SyncState } from "@/lib/syncMaster";
 import { skippedTail } from "@/lib/importSkips";
 import { useBackupProgress } from "@/store/useBackupProgress";
@@ -2264,12 +2264,12 @@ function AppBody() {
     async (ids: readonly string[]): Promise<boolean> => {
       if (ids.length === 0) return false;
       const backend = await getBackend();
-      const one = ids.length === 1;
       const title = t("Remove from Collection and Delete File");
-      const sure = await backend.confirm(
-        `Remove ${ids.length} track${one ? "" : "s"} from the collection and delete ${one ? "its file" : "their files"} from the disk? The tracks leave the collection and every playlist. The files are deleted for good and do not go to the Recycle Bin or Trash. This can’t be undone. Other tracks in the collection that use the same file are removed too.`,
-        { yes: t("Delete"), no: t("Cancel"), title },
-      );
+      // Counted first, so the question can name how many more tracks go. The
+      // removal settles that itself, so a count that fails costs only the
+      // number.
+      const sharing = await backend.edits.tracksSharingFiles([...ids]).catch(() => null);
+      const sure = await backend.confirm(removalQuestion(ids.length, sharing), { yes: t("Delete"), no: t("Cancel"), title });
       if (!sure) return false;
       jobs.add({
         label: t("Removing {count} from the collection and deleting the files", { count: ids.length }),

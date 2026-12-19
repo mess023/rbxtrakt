@@ -2233,6 +2233,12 @@ export interface Edits {
    */
   removeFromCollectionAndDeleteFiles(tracks: string[]): Promise<RemovedFiles>;
   /**
+   * How many tracks beyond `tracks` Remove from Collection and Delete File
+   * would remove now: the other tracks in the collection that use the file
+   * of one of them. Reads only.
+   */
+  tracksSharingFiles(tracks: string[]): Promise<number>;
+  /**
    * Merge in the Duplicated File Manager: `representative` stays, `others`
    * leave the collection and every playlist as one step of Edit › Undo. The
    * music files stay on disk.

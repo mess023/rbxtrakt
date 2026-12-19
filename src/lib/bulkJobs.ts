@@ -90,6 +90,28 @@ export function addRemovedFiles(sofar: RemovedFilesSofar, slice: RemovedFiles): 
 }
 
 /**
+ * The question Remove from Collection and Delete File asks first. `sharing`
+ * is how many tracks beyond the `count` selected ones use one of their files
+ * and go with them, or `null` when that could not be counted.
+ *
+ * It is drawn in the page, like the status line of `removedFilesReport`.
+ */
+export function removalQuestion(count: number, sharing: number | null): string {
+  const one = count === 1;
+  const others = sharing === null
+    ? " Other tracks in the collection that use the same file are removed too."
+    : sharing < 1
+      ? ""
+      : sharing === 1
+        ? " 1 other track in the collection uses the same file and is removed too."
+        : ` ${sharing} other tracks in the collection use the same file and are removed too.`;
+  const what = one
+    ? "Remove 1 track from the collection and delete its file from the disk? The track leaves the collection and every playlist. The file is deleted for good and does not go to the Recycle Bin or Trash."
+    : `Remove ${count} tracks from the collection and delete their files from the disk? The tracks leave the collection and every playlist. The files are deleted for good and do not go to the Recycle Bin or Trash.`;
+  return `${what} This can’t be undone.${others}`;
+}
+
+/**
  * What Remove from Collection and Delete File says when it is over: the status
  * line, and for a message box every file left on the disk with why, or
  * `null` when there is none. `selected` is every track that was asked
