@@ -24,6 +24,13 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       CARGO_TARGET_DIR: C:/rbl-target
+      # Incremental data is large and of no use to a fresh runner; leaving it
+      # out keeps the build cache small.
+      CARGO_INCREMENTAL: "0"
+      # LNK4099: the vendored OpenSSL static library ships without its PDB.
+      # Harmless (it only means no debug info for OpenSSL), but it floods the
+      # log with hundreds of lines per link.
+      RUSTFLAGS: "-C link-arg=/IGNORE:4099"
       OPENSSL_SRC_PERL: C:\Strawberry\perl\bin\perl.exe
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +46,26 @@ jobs:
         with:
           toolchain: 1.99.0
           targets: x86_64-pc-windows-msvc
+
+      # The compiled dependencies and the downloaded crates, so a build only
+      # recompiles what changed. The key changes with Cargo.lock, the
+      # toolchain and the flags; an older cache is still restored as a start.
+      # Test executables and PDBs are rebuilt anyway and are left out to stay
+      # inside the repository's cache quota.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            C:/rbl-target
+            !C:/rbl-target/**/*.pdb
+            !C:/rbl-target/debug/deps/*.exe
+            !C:/rbl-target/x86_64-pc-windows-msvc/release/bundle
+          key: rust-${{ runner.os }}-1.99.0-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('.github/workflows/build-windows.yml') }}
+          restore-keys: |
+            rust-${{ runner.os }}-1.99.0-${{ hashFiles('Cargo.lock') }}-
+            rust-${{ runner.os }}-1.99.0-
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -287,9 +314,39 @@ jobs:
       # Regression information only: the full suites of the crates the Traktor
       # NML and Last played work touched, including the existing rekordbox XML
       # import and export. Runs after the upload so the installer is not held up.
+      #
+      # The rbxport test executables need the Common Controls manifest, or
+      # Windows refuses to start them (STATUS_ENTRYPOINT_NOT_FOUND), and
+      # `cargo test -p rbxport` relinks them without it. So they are built
+      # once, each gets the manifest, and each is run directly from the
+      # package folder, the way cargo would run it.
       - name: Test the full suites of the touched crates (informational)
         if: ${{ !cancelled() }}
         continue-on-error: true
+        shell: bash
         env:
           RB_LITE_TEST: "1"
-        run: cargo test --locked -p rbl-core -p rbl-db -p rbl-index -p rbxport --no-fail-fast
+        run: |
+          failed=0
+          cargo test --locked -p rbl-core -p rbl-db -p rbl-index --no-fail-fast || failed=1
+          mt=$(/usr/bin/find "/c/Program Files (x86)/Windows Kits/10/bin" -path '*/x64/mt.exe' | /usr/bin/sort -r | head -n 1)
+          if [ -z "$mt" ]; then
+            echo "::error::The Windows SDK x64 mt.exe was not found."
+            exit 1
+          fi
+          mapfile -t exes < <(cargo test --locked -p rbxport --no-run --message-format=json \
+            | grep '^{' \
+            | jq -r 'select(.reason == "compiler-artifact" and .profile.test == true and .executable != null) | .executable' \
+            | sort -u)
+          if [ "${#exes[@]}" -eq 0 ]; then
+            echo "::error::Cargo did not report any rbxport test executable."
+            exit 1
+          fi
+          export CARGO_MANIFEST_DIR="$(cygpath -w "$PWD/src-tauri")"
+          for exe in "${exes[@]}"; do
+            MSYS_NO_PATHCONV=1 "$mt" -nologo -manifest 'src-tauri\windows\test-common-controls-v6.manifest' "-outputresource:$(cygpath -w "$exe");#1" || { failed=1; continue; }
+            echo "::group::$(basename "$exe")"
+            (cd src-tauri && "$exe") || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
