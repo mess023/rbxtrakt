@@ -1,4 +1,5 @@
-//! How long a track builds up before its first drop.
+//! How long a track builds up before its first drop, as a share of its
+//! overview's width.
 //!
 //! An RBXport-only order for the browser's Preview column, which rekordbox
 //! does not sort by: the tracks with no drop at all and the longest build-ups
@@ -41,9 +42,10 @@ pub enum Buildup {
     /// one, or a track without a length.
     #[default]
     NotAnalysed,
-    /// The first drop is `seconds` into the track; `before` is the mean
-    /// height, in `[0, 1]`, of the columns before it, 0 when there are none.
-    Drop { seconds: f64, before: f64 },
+    /// The first drop is `percent` of the way through the overview, in
+    /// `[0, 100)`; `before` is the mean height, in `[0, 1]`, of the columns
+    /// before it, 0 when there are none.
+    Drop { percent: f64, before: f64 },
     /// No drop; `calm` is the track's loud level, lower for a calmer track.
     NoDrop { calm: f64 },
 }
@@ -148,12 +150,15 @@ impl Buildup {
             let total_height: u64 = columns.iter().take(drop).map(|&column| u64::from(height(column))).sum();
             total_height as f64 / 127.0 / drop as f64
         };
-        Self::Drop { seconds: drop as f64 / per_second, before }
+        // The window and the hold stay in seconds; only the length that
+        // sorts is a share of the overview, so short and long tracks compare
+        // by how much of the waveform builds up.
+        Self::Drop { percent: drop as f64 * 100.0 / count as f64, before }
     }
 
     /// The outcome's place under the Preview column, ascending: not
-    /// analysed, then by the whole seconds of build-up (half to even), the
-    /// thickest build-up first among equal seconds, then no drop, the
+    /// analysed, then by the whole percent of build-up (half to even), the
+    /// thickest build-up first among equal percents, then no drop, the
     /// calmest last. The header's first click shows it reversed.
     #[allow(
         clippy::cast_possible_truncation,
@@ -165,7 +170,7 @@ impl Buildup {
         // the numbers do, and subtracting them from the maximum reverses it.
         match self {
             Self::NotAnalysed => (0, 0, 0),
-            Self::Drop { seconds, before } => (1, seconds.round_ties_even() as u64, u64::MAX - before.to_bits()),
+            Self::Drop { percent, before } => (1, percent.round_ties_even() as u64, u64::MAX - before.to_bits()),
             Self::NoDrop { calm } => (2, u64::MAX - calm.to_bits(), 0),
         }
     }
@@ -231,7 +236,7 @@ mod tests {
 
     fn drop_of(outcome: Buildup) -> Option<f64> {
         match outcome {
-            Buildup::Drop { seconds, .. } => Some(seconds),
+            Buildup::Drop { percent, .. } => Some(percent),
             _ => None,
         }
     }
@@ -257,16 +262,18 @@ mod tests {
             &[(1200, 0, (0, 0, 0))],
         ];
         let got: Vec<Buildup> = segments.iter().map(|segments| Buildup::of(&track(segments), 300)).collect();
+        // Percent of a 300-second track: 3 seconds are 1 percent.
+        let percent = |seconds: f64| seconds * 100.0 / 300.0;
         // Zero padding halves the level at the very start: a hard kick
         // lands within the first half window, not exactly at 0.
-        assert!(drop_of(got[0]).unwrap() < SMOOTH_S / 2.0, "{:?}", got[0]);
+        assert!(drop_of(got[0]).unwrap() < percent(SMOOTH_S / 2.0), "{:?}", got[0]);
         // Green, thin or thick, is no drop.
         assert!(calm_of(got[1]).unwrap() <= calm_of(got[2]).unwrap());
         // A step at 100, 60 and 150 seconds: the centred window puts the
         // crossing within a few seconds of it.
-        assert!((drop_of(got[3]).unwrap() - 100.0).abs() <= 3.0, "{:?}", got[3]);
-        assert!((drop_of(got[4]).unwrap() - 60.0).abs() <= 3.0, "{:?}", got[4]);
-        assert!((drop_of(got[5]).unwrap() - 150.0).abs() <= 3.0, "{:?}", got[5]);
+        assert!((drop_of(got[3]).unwrap() - percent(100.0)).abs() <= percent(3.0), "{:?}", got[3]);
+        assert!((drop_of(got[4]).unwrap() - percent(60.0)).abs() <= percent(3.0), "{:?}", got[4]);
+        assert!((drop_of(got[5]).unwrap() - percent(150.0)).abs() <= percent(3.0), "{:?}", got[5]);
         assert_eq!(calm_of(got[6]), Some(0.0), "silence");
         // No drop calmest first, then the longest build-up, the hard kick
         // last, as the header's first click shows them.
@@ -282,18 +289,27 @@ mod tests {
         assert_eq!(Buildup::of(&track(&[(1200, 120, RED)]), 0), Buildup::NotAnalysed);
         // One column of a whole track: the window and the hold are one
         // column, and the drop is at the start.
-        assert_eq!(Buildup::of(&[120, 0, 0, 200, 10, 0], 300), Buildup::Drop { seconds: 0.0, before: 0.0 });
+        assert_eq!(Buildup::of(&[120, 0, 0, 200, 10, 0], 300), Buildup::Drop { percent: 0.0, before: 0.0 });
     }
 
     #[test]
-    fn equal_whole_seconds_order_by_how_thick_the_build_up_is() {
-        let at = |seconds: f64, before: f64| Buildup::Drop { seconds, before };
-        // Half rounds to even: 2.5 and 2.4 are both two seconds, where the
+    fn the_same_share_of_a_short_and_a_long_track_is_the_same_build_up() {
+        // A step a third of the way in, on a 150- and a 600-second track.
+        let overview = track(&[(400, 40, GREEN), (800, 120, RED)]);
+        let (short, long) = (Buildup::of(&overview, 150), Buildup::of(&overview, 600));
+        assert!((drop_of(short).unwrap() - 100.0 / 3.0).abs() <= 1.0, "{short:?}");
+        assert!((drop_of(long).unwrap() - 100.0 / 3.0).abs() <= 1.0, "{long:?}");
+    }
+
+    #[test]
+    fn equal_whole_percents_order_by_how_thick_the_build_up_is() {
+        let at = |percent: f64, before: f64| Buildup::Drop { percent, before };
+        // Half rounds to even: 2.5 and 2.4 are both two percent, where the
         // thicker build-up sorts first.
         assert!(at(2.5, 0.9).sort_key() < at(2.4, 0.1).sort_key());
-        assert!(at(3.5, 0.9).sort_key() > at(2.4, 0.1).sort_key(), "3.5 is four seconds");
+        assert!(at(3.5, 0.9).sort_key() > at(2.4, 0.1).sort_key(), "3.5 is four percent");
         assert!(at(0.0, 0.0).sort_key() > Buildup::NotAnalysed.sort_key());
-        assert!(Buildup::NoDrop { calm: 0.9 }.sort_key() > at(1e9, 0.0).sort_key());
+        assert!(Buildup::NoDrop { calm: 0.9 }.sort_key() > at(99.9, 0.0).sort_key());
         assert!(Buildup::NoDrop { calm: 0.0 }.sort_key() > Buildup::NoDrop { calm: 0.1 }.sort_key(), "calmest last");
     }
 }

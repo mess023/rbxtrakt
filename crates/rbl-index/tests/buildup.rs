@@ -9,8 +9,8 @@ use rbl_index::folder::FolderEntry;
 use rbl_index::testing::{library_from, TestTrack};
 use rbl_index::{Buildup, Library, SortColumn, TrackSource, ViewSpec};
 
-fn at(seconds: f64, before: f64) -> Buildup {
-    Buildup::Drop { seconds, before }
+fn at(percent: f64, before: f64) -> Buildup {
+    Buildup::Drop { percent, before }
 }
 
 fn calm(calm: f64) -> Buildup {
@@ -47,7 +47,7 @@ fn ids(library: &Library, descending: bool) -> Vec<u64> {
 #[test]
 fn not_analysed_sorts_first_then_the_shortest_build_up_and_no_drop_last() {
     let library = library(&[
-        (300, at(150.0, 0.3)),
+        (300, at(50.0, 0.3)),
         (300, calm(0.1)),
         (300, Buildup::NotAnalysed),
         (300, at(0.0, 0.0)),
@@ -65,15 +65,15 @@ fn not_analysed_sorts_first_then_the_shortest_build_up_and_no_drop_last() {
 }
 
 #[test]
-fn the_order_is_by_whole_seconds_of_build_up_then_the_thinnest_first() {
+fn the_order_is_by_whole_percent_of_build_up_then_the_thinnest_first() {
     let library = library(&[
-        // 150 and 90 whole seconds, each twice, with a thicker and a
+        // 50 and 30 whole percent, each twice, with a thicker and a
         // thinner build-up.
-        (300, at(150.4, 0.5)),
-        (300, at(89.6, 0.1)),
-        (300, at(90.4, 0.3)),
-        (300, at(149.6, 0.2)),
-        // Half rounds to even: both are two seconds.
+        (300, at(50.4, 0.5)),
+        (300, at(29.6, 0.1)),
+        (300, at(30.4, 0.3)),
+        (300, at(49.6, 0.2)),
+        // Half rounds to even: both are two percent.
         (300, at(2.5, 0.9)),
         (300, at(2.4, 0.1)),
         // The same outcome twice: a tie, in row order when ascending.
@@ -81,7 +81,7 @@ fn the_order_is_by_whole_seconds_of_build_up_then_the_thinnest_first() {
     ]);
     assert_eq!(ids(&library, false), vec![5, 6, 7, 3, 2, 1, 4]);
     // The header's first click: the longest build-up first and, among
-    // equal seconds, the thinnest.
+    // equal percents, the thinnest.
     assert_eq!(ids(&library, true), vec![4, 1, 2, 3, 7, 6, 5]);
 }
 
@@ -121,7 +121,7 @@ fn a_large_library_reads_on_worker_threads_to_the_same_result() {
     // answer in its own place.
     let outcome = |row: u32| match row % 3 {
         0 => Buildup::NotAnalysed,
-        1 => at(f64::from(row % 1200), 0.5),
+        1 => at(f64::from(row % 100), 0.5),
         _ => calm(0.1),
     };
     let read = library.buildup_or_read(outcome);
@@ -161,7 +161,7 @@ fn a_folder_sorts_its_tracks_by_build_up_with_loose_files_among_the_not_analysed
     );
 
     let library = library_from(&tracks);
-    library.buildup_or_read(|row| [at(150.0, 0.3), calm(0.1), at(25.0, 0.2)][row as usize]);
+    library.buildup_or_read(|row| [at(50.0, 0.3), calm(0.1), at(25.0, 0.2)][row as usize]);
     assert_eq!(library.open_folder(listed(), &spec(false)).entries, [File(0), Track(2), Track(0), Track(1)]);
     assert_eq!(library.open_folder(listed(), &spec(true)).entries, [Track(1), Track(0), Track(2), File(0)]);
 }

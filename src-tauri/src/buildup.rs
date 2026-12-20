@@ -26,8 +26,9 @@ pub const FILE: &str = "buildup.json";
 /// What the file holds outcomes of: this format, read by this rule. A file
 /// with another number is ignored, so raise it whenever [`Buildup::of`] or
 /// one of its constants changes, or the outcomes kept from before would
-/// outlive the change. Version 1 was the bass of the three-band overview.
-const VERSION: u32 = 2;
+/// outlive the change. Version 1 was the bass of the three-band overview,
+/// version 2 the build-up in seconds.
+const VERSION: u32 = 3;
 
 /// The waveform the rule reads: the 1,200-column colour overview (`PWV4` in
 /// the `.EXT`), six bytes a column: height, two unused, red, green, blue.
@@ -155,7 +156,7 @@ impl Entry {
         let sound = |value: f64| value.is_finite() && value.is_sign_positive();
         match self.outcome {
             Buildup::NotAnalysed => true,
-            Buildup::Drop { seconds, before } => sound(seconds) && sound(before),
+            Buildup::Drop { percent, before } => sound(percent) && sound(before),
             Buildup::NoDrop { calm } => sound(calm),
         }
     }
@@ -314,8 +315,13 @@ mod tests {
     const FULL: Segments = &[(1200, (200, 10, 0))];
     const SILENT: Segments = &[(1200, (0, 0, 0))];
 
-    fn at(seconds: f64) -> Buildup {
-        Buildup::Drop { seconds, before: 1.0 }
+    fn at(percent: f64) -> Buildup {
+        Buildup::Drop { percent, before: 1.0 }
+    }
+
+    /// A drop at  of the 1,200, as the rule computes its percent.
+    fn column(column: u32) -> Buildup {
+        at(f64::from(column) * 100.0 / 1200.0)
     }
 
     const NO_DROP: Buildup = Buildup::NoDrop { calm: 0.0 };
@@ -401,21 +407,21 @@ mod tests {
         let written = modified(&file);
 
         let store = Store::new(path.clone());
-        assert_eq!(store.outcome(&file, 300), at(151.25));
+        assert_eq!(store.outcome(&file, 300), column(605));
         store.save();
 
         // Another overview under the same date and size: only the kept
-        // outcome can still say 151.25, so the file was not read again.
+        // outcome can still say column 605, so the file was not read again.
         write_dated(&file, &ext(&colour(FULL)), written);
-        assert_eq!(store.outcome(&file, 300), at(151.25));
+        assert_eq!(store.outcome(&file, 300), column(605));
         let again = Store::new(path.clone());
-        assert_eq!(again.outcome(&file, 300), at(151.25), "kept across a restart");
+        assert_eq!(again.outcome(&file, 300), column(605), "kept across a restart");
 
         // The track's length changed: read again, for that length.
-        assert_eq!(again.outcome(&file, 30), at(1.225));
+        assert_eq!(again.outcome(&file, 30), column(49));
         let rewritten = written + Duration::from_secs(5);
         write_dated(&file, &ext(&colour(LONG)), rewritten);
-        assert_eq!(again.outcome(&file, 30), at(16.175), "an analysis written again is read again");
+        assert_eq!(again.outcome(&file, 30), column(647), "an analysis written again is read again");
         again.save();
 
         // Analysed again with waveforms of another size.
@@ -458,8 +464,8 @@ mod tests {
         let entry = |outcome: serde_json::Value| {
             serde_json::json!({ key.clone(): { "modified": stamped, "size": size, "duration": 300, "outcome": outcome } })
         };
-        let wrong = serde_json::json!({ "drop": { "seconds": 7.0, "before": 1.0 } });
-        let unsound = serde_json::json!({ "drop": { "seconds": -7.0, "before": 1.0 } });
+        let wrong = serde_json::json!({ "drop": { "percent": 7.0, "before": 1.0 } });
+        let unsound = serde_json::json!({ "drop": { "percent": -7.0, "before": 1.0 } });
         // An outcome of the first version, the bass of the three-band overview.
         let first = serde_json::json!({ "drop": { "column": 7, "columns": 1200 } });
 
@@ -481,7 +487,7 @@ mod tests {
         for content in contents {
             std::fs::write(&path, &content).unwrap();
             let store = Store::new(path.clone());
-            assert_eq!(store.outcome(&file, 300), at(151.25), "{}", String::from_utf8_lossy(&content));
+            assert_eq!(store.outcome(&file, 300), column(605), "{}", String::from_utf8_lossy(&content));
             store.save();
             assert_eq!(Store::new(path.clone()).with_entries(|entries, _| entries.len()), 1, "replaced by a file that reads");
         }
@@ -490,9 +496,9 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir_all(&path).unwrap();
         let store = Store::new(path);
-        assert_eq!(store.outcome(&file, 300), at(151.25));
+        assert_eq!(store.outcome(&file, 300), column(605));
         store.save();
-        assert_eq!(store.outcome(&file, 300), at(151.25));
+        assert_eq!(store.outcome(&file, 300), column(605));
     }
 
     /// A fixture library whose first tracks are analysed, each 300 seconds
@@ -582,7 +588,7 @@ mod tests {
         assert_eq!(sorted(&state, false), vec![3, 5, 1, 4, 0, 2]);
         assert_eq!(
             outcomes(&state, 0..6),
-            [at(151.25), at(1.25), NO_DROP, Buildup::NotAnalysed, at(61.25), Buildup::NotAnalysed],
+            [column(605), column(5), NO_DROP, Buildup::NotAnalysed, column(245), Buildup::NotAnalysed],
         );
     }
 
@@ -602,7 +608,7 @@ mod tests {
         // Track 1 keeps its outcome, which only the store can still hold;
         // track 0 is read again and ties with it, in row order.
         assert_eq!(sorted(&state, false), vec![3, 5, 0, 1, 4, 2]);
-        assert_eq!(outcomes(&state, 0..2), [at(1.25), at(1.25)]);
+        assert_eq!(outcomes(&state, 0..2), [column(5), column(5)]);
     }
 
     #[test]
