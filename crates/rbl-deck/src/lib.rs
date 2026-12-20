@@ -1152,6 +1152,7 @@ impl DeckReader {
     }
 
     fn mix_into(&mut self, out: &mut [f32]) {
+        let observed_transport = self.clock.transport();
         let chunk = out.len() / 2;
         self.crossed = None;
         self.rendered = 0;
@@ -1319,7 +1320,7 @@ impl DeckReader {
             && self.consumer.is_empty()
             && self.clock.end_of_stream()
         {
-            self.clock.play_out();
+            self.clock.play_out(observed_transport);
         }
     }
 
