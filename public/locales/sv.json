@@ -2019,5 +2019,7 @@
   "Last Played": "Senast spelad",
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "När spåret senast spelades i 90 sekunder utan avbrott i den här appen, eller dess senaste uppspelning med tidpunkt i en rekordbox-historik",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
-  "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files"
+  "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
+  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "Klicka för att sortera efter uppbyggnad, delen före droppet: punkten där basen når full styrka. Spår med längst uppbyggnad och spår utan drop kommer först.",
+  "The drop: the bass reaches full strength here": "Droppet: här når basen full styrka"
 }

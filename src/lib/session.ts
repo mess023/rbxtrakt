@@ -168,6 +168,7 @@ const SORTABLE: Readonly<Record<SortColumn, true>> = {
   albumArtist: true, remixer: true, originalArtist: true, mixName: true, discNo: true,
   trackNumber: true, fileType: true, bitDepth: true, lyricist: true, dateCreated: true,
   publishTrackInfo: true, message: true, fileCreated: true, lastPlayed: true,
+  preview: true,
 };
 const SORT_COLUMNS: readonly string[] = Object.keys(SORTABLE);
 

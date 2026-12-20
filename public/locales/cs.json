@@ -2022,5 +2022,7 @@
   "Last Played": "Naposledy přehráno",
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Kdy stopa naposledy hrála 90 sekund bez přerušení v této aplikaci, nebo její poslední přehrání s časem v historii rekordboxu",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
-  "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files"
+  "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
+  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "Kliknutím seřadíte podle nástupu (build-up), tedy části před dropem: místem, kde basy naberou plnou sílu. Stopy s nejdelším nástupem a stopy bez dropu jsou první.",
+  "The drop: the bass reaches full strength here": "Drop: zde basy naberou plnou sílu"
 }

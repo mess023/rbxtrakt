@@ -50,6 +50,48 @@ const PARALLEL_FROM: usize = 2048;
 /// slowly, and several in flight hide that.
 const MAX_WORKERS: usize = 8;
 
+/// Reads one value for every row of `0..count` from the disk. `read` is
+/// given a run of rows and answers with a value for each, in order; a large
+/// library's rows are split over worker threads named `thread`, and the
+/// values come back in row order either way.
+pub(crate) fn read_rows<T, F>(count: usize, thread: &str, read: F) -> Vec<T>
+where
+    T: Send,
+    F: Fn(std::ops::Range<usize>) -> Vec<T> + Sync,
+{
+    let workers = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZero::get)
+        .clamp(1, MAX_WORKERS);
+    if count < PARALLEL_FROM || workers < 2 {
+        return read(0..count);
+    }
+    let chunk = count.div_ceil(workers);
+    let read = &read;
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = (0..count)
+            .step_by(chunk)
+            .map(|start| {
+                let rows = start..start.saturating_add(chunk).min(count);
+                let job = std::thread::Builder::new()
+                    .name(thread.to_owned())
+                    .spawn_scoped(scope, {
+                        let rows = rows.clone();
+                        move || read(rows)
+                    });
+                (rows, job)
+            })
+            .collect();
+        let mut all = Vec::with_capacity(count);
+        for (rows, job) in jobs {
+            // A thread that could not start, or died, has its share
+            // read here instead.
+            let part = job.ok().and_then(|job| job.join().ok()).unwrap_or_else(|| read(rows));
+            all.extend(part);
+        }
+        all
+    })
+}
+
 impl Library {
     /// When a track's file was created, in seconds since the Unix epoch.
     ///
@@ -67,39 +109,8 @@ impl Library {
     /// life of this snapshot.
     pub(crate) fn file_created_all(&self) -> &[Option<i64>] {
         self.file_created.get_or_init(|| {
-            let read = |rows: std::ops::Range<usize>| -> Vec<Option<i64>> {
+            read_rows(self.count, "file-created", |rows| {
                 rows.map(|row| created_secs(self.folder_path.get(row))).collect()
-            };
-            let n = self.count;
-            let workers = std::thread::available_parallelism()
-                .map_or(1, std::num::NonZero::get)
-                .clamp(1, MAX_WORKERS);
-            if n < PARALLEL_FROM || workers < 2 {
-                return read(0..n);
-            }
-            let chunk = n.div_ceil(workers);
-            std::thread::scope(|scope| {
-                let jobs: Vec<_> = (0..n)
-                    .step_by(chunk)
-                    .map(|start| {
-                        let rows = start..start.saturating_add(chunk).min(n);
-                        let job = std::thread::Builder::new()
-                            .name("file-created".into())
-                            .spawn_scoped(scope, {
-                                let rows = rows.clone();
-                                move || read(rows)
-                            });
-                        (rows, job)
-                    })
-                    .collect();
-                let mut all = Vec::with_capacity(n);
-                for (rows, job) in jobs {
-                    // A thread that could not start, or died, has its share
-                    // read here instead.
-                    let part = job.ok().and_then(|job| job.join().ok()).unwrap_or_else(|| read(rows));
-                    all.extend(part);
-                }
-                all
             })
         })
     }

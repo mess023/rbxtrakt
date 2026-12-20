@@ -1961,5 +1961,7 @@
   "{count} hot cue beyond H became a memory cue.",
   "{count} hot cues beyond H became memory cues.",
   "Remove from Collection and Delete File",
-  "Removing {count} from the collection and deleting the files"
+  "Removing {count} from the collection and deleting the files",
+  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.",
+  "The drop: the bass reaches full strength here"
 ]

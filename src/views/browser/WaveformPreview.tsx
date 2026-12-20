@@ -166,6 +166,14 @@ export interface WaveformPreviewProps {
   /** Each memory cue's `djmdCue.Color`, in `memoryCues` order; 255 for none. */
   memoryCueColours?: readonly number[] | undefined;
   durationSec: number;
+  /**
+   * Where the build-up ends, as a fraction of the track in [0, 1): the row's
+   * `extra.dropAt`. Null or absent draws no line.
+   *
+   * An element over the canvas, like the playhead, and never part of the
+   * bitmap or the canvas: a new value moves the line without a repaint.
+   */
+  dropAt?: number | null | undefined;
   /** A Devices row can carry cues independently of its waveform. */
   device?: boolean;
   /** Separates cold-start placeholder media from the live library rendering. */
@@ -180,6 +188,7 @@ export const WaveformPreview = memo(function WaveformPreview({
   memoryCues,
   memoryCueColours,
   durationSec,
+  dropAt,
   device,
   startupCache = false,
 }: WaveformPreviewProps) {
@@ -262,6 +271,15 @@ export const WaveformPreview = memo(function WaveformPreview({
         data-preview-wave
         aria-hidden
       />
+      {/* On the pixel a hot cue at the same place puts its badge's left edge. */}
+      {dropAt == null ? null : (
+        <span
+          className={styles.previewDrop}
+          style={{ left: `${Math.min(Math.round(dropAt * width), width - 1)}px` }}
+          title="The drop: the bass reaches full strength here"
+          data-preview-drop
+        />
+      )}
       <PreviewPlayhead trackId={trackId} width={width} />
       <HoverTarget identity={`${trackId}:${width}:${height}`} enabled={durationSec > 0}
         position={(x, y, w) => previewClickMs(x, y, w, durationSec * 1000, hotCues) / (durationSec * 1000)} />

@@ -161,6 +161,16 @@ describe("sanitiseSession", () => {
       .toEqual({ column: "lastPlayed", descending: true });
   });
 
+  it("restores a sort by the Preview column's build-up, in either direction", () => {
+    expect(sanitiseSession({ sort: { column: "preview", descending: true } }).sort)
+      .toEqual({ column: "preview", descending: true });
+    expect(sanitiseSession({ sort: { column: "preview", descending: false } }).sort)
+      .toEqual({ column: "preview", descending: false });
+    // The Summary header never owns it.
+    expect(sanitiseSession({ sort: { column: "preview", descending: true, summary: true } }).sort)
+      .toEqual({ column: "preview", descending: true });
+  });
+
   it("treats a missing panel flag as closed", () => {
     const session = sanitiseSession({ infoOpen: "yes" });
     expect(session.infoOpen).toBe(false);

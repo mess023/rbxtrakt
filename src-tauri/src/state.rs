@@ -64,6 +64,9 @@ pub struct AppState {
     played: PlayedMarks,
     /// The plays behind the Last played column, logged in the state folder.
     pub(crate) last_played: crate::last_played::LastPlayed,
+    /// The build-up outcomes behind a sort by the Preview column, kept in
+    /// the state folder between runs.
+    pub(crate) buildup: crate::buildup::Store,
 }
 
 /// What rekordbox 7.2.19 colours green in its track list, held for the life
@@ -321,16 +324,19 @@ impl AppState {
     pub fn new() -> Self {
         let mut state = Self::with_backups(default_backup_dir());
         state.last_played = crate::last_played::LastPlayed::new(crate::last_played::default_path());
+        state.buildup = crate::buildup::Store::new(crate::buildup::default_path());
         state
     }
 
     /// State that stores manual backups under `backup_dir`. The location is
     /// not chosen here: it arrives with the library, in [`Self::set_library`].
-    /// The Last played log is kept there too, so a test's state stays its own.
+    /// The Last played log and the build-up outcomes are kept there too, so
+    /// a test's state stays its own.
     pub fn with_backups(backup_dir: impl Into<std::path::PathBuf>) -> Self {
         let backup_dir = backup_dir.into();
         let backup_destination = rbl_backup::default_destination(&backup_dir);
         let last_played = crate::last_played::LastPlayed::new(backup_dir.join(crate::last_played::FILE));
+        let buildup = crate::buildup::Store::new(backup_dir.join(crate::buildup::FILE));
         Self {
             edit_gate: parking_lot::ReentrantMutex::new(()),
             edit_history: parking_lot::Mutex::new(EditHistory::default()),
@@ -350,6 +356,7 @@ impl AppState {
             drawing: parking_lot::Mutex::new(HashMap::new()),
             played: PlayedMarks::default(),
             last_played,
+            buildup,
         }
     }
 
@@ -870,6 +877,65 @@ impl AppState {
         rbl_anlz::resolve(&share, &relative).ok()
     }
 
+    /// The analysis registered since the index was read and the share root,
+    /// while `library` is the loaded index. `None` for a retired snapshot,
+    /// which must not read another library's files.
+    fn overview_owner(&self, library: &Arc<Library>) -> Option<(HashMap<String, String>, std::path::PathBuf)> {
+        let fresh = self.fresh_analysis.lock();
+        let inner = self.inner.read();
+        if !inner.library.as_ref().is_some_and(|current| Arc::ptr_eq(current, library)) {
+            return None;
+        }
+        Some((fresh.clone(), inner.location.as_ref()?.share_root.clone()))
+    }
+
+    /// One row's build-up outcome, through the store. This looks at a file,
+    /// so the caller holds no state lock.
+    fn read_buildup(
+        &self, library: &Library, row: rbl_index::Row, fresh: &HashMap<String, String>, share: &std::path::Path,
+    ) -> rbl_index::Buildup {
+        let index = row as usize;
+        let file = Self::link_analysis_path(library, index, fresh)
+            .and_then(|relative| crate::buildup::overview_file(share, relative));
+        file.map_or(rbl_index::Buildup::NotAnalysed, |file| {
+            self.buildup.outcome(&file, library.length_sec.get(index).copied().unwrap_or(0))
+        })
+    }
+
+    /// Reads every track's build-up outcome into `library`, once for a
+    /// snapshot, so the index can sort by it: what an earlier read kept
+    /// where that still holds, and the analysis files for the rest, which
+    /// is then kept too. Nothing for a retired snapshot.
+    pub(crate) fn ensure_buildup(&self, library: &Arc<Library>) {
+        if library.buildup().is_some() {
+            return;
+        }
+        let Some((fresh, share)) = self.overview_owner(library) else {
+            return;
+        };
+        library.buildup_or_read(|row| self.read_buildup(library, row, &fresh, &share));
+        self.buildup.save();
+    }
+
+    /// The build-up outcomes of `rows`, where `None` is a row the library
+    /// does not hold: what a sort by the Preview column read for this
+    /// snapshot, or else each row's own through the store, which costs a
+    /// look at one file's metadata a row and never a read of the library.
+    // ponytail: what a page reads is written to the store's file by the next
+    // whole-library read, not here, so an app closed before one reads those
+    // rows' analysis files once more. Save from here if that shows.
+    pub(crate) fn buildup_of(&self, library: &Arc<Library>, rows: &[Option<rbl_index::Row>]) -> Vec<rbl_index::Buildup> {
+        if let Some(all) = library.buildup() {
+            return rows.iter().map(|row| row.and_then(|row| all.get(row as usize).copied()).unwrap_or_default()).collect();
+        }
+        let Some((fresh, share)) = self.overview_owner(library) else {
+            return vec![rbl_index::Buildup::NotAnalysed; rows.len()];
+        };
+        rows.iter()
+            .map(|row| row.map_or(rbl_index::Buildup::NotAnalysed, |row| self.read_buildup(library, row, &fresh, &share)))
+            .collect()
+    }
+
     /// A track's analysis `.DAT` when it was registered after the index was
     /// read, which the index does not show yet.
     pub(crate) fn registered_analysis(&self, track: &str) -> Option<String> {
@@ -1100,6 +1166,11 @@ impl AppState {
         field: rbl_index::SearchField,
     ) -> AppResult<(u32, u32, u32, Option<rbl_index::ListTotals>)> {
         let library = self.library()?;
+        // The index sorts by the build-up only once it has been handed in:
+        // from the store, or on the first sort ever from the analysis files.
+        if spec.sort == SortColumn::Buildup {
+            self.ensure_buildup(&library);
+        }
         let view = library.open_view_scoped(spec, field);
         let len = u32::try_from(view.len()).unwrap_or(u32::MAX);
         let totals = view.totals();
@@ -1260,6 +1331,8 @@ pub fn sort_from_wire(name: &str) -> SortColumn {
         "message" => SortColumn::Message,
         "fileCreated" => SortColumn::FileCreated,
         "lastPlayed" => SortColumn::LastPlayed,
+        // The Preview column sorts by the length of the build-up.
+        "preview" => SortColumn::Buildup,
         _ => SortColumn::TrackNo,
     }
 }
@@ -1527,6 +1600,7 @@ mod tests {
             ("lyricist", SortColumn::Lyricist), ("dateCreated", SortColumn::DateCreated),
             ("publishTrackInfo", SortColumn::PublishTrackInfo), ("message", SortColumn::Message),
             ("fileCreated", SortColumn::FileCreated), ("lastPlayed", SortColumn::LastPlayed),
+            ("preview", SortColumn::Buildup),
         ];
         for (name, column) in wire {
             assert_eq!(sort_from_wire(name), column, "{name}");

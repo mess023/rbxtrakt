@@ -319,6 +319,16 @@ impl Library {
                 keyed.sort_by_key(|&(created, _)| created);
                 view.entries = keyed.into_iter().map(|(_, entry)| entry).collect();
             }
+            // By what the app has read for the library; nothing is read here.
+            SortColumn::Buildup => {
+                let key = |entry: &FolderEntry| match *entry {
+                    FolderEntry::Track(row) => self.buildup_key(row),
+                    // A loose file has no analysis; it goes with the not
+                    // analysed, which is first.
+                    FolderEntry::File(_) => (0, 0),
+                };
+                view.entries.sort_by_key(key);
+            }
             column => {
                 let files = &view.files;
                 let key = |entry: &FolderEntry| -> &str {

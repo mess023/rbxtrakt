@@ -86,10 +86,14 @@ export function specForNode(
  *
  * "Off" is the view's own order rather than another column's: a playlist that
  * could not be put back the way it was would make sorting it a one-way door.
+ *
+ * Preview alone starts descending: its order is the length of the build-up,
+ * and the first click is for the longest ones and the tracks with no drop.
  */
 export function nextSort(current: SortState, column: SortColumn, summary = false): SortState {
   const owner = summary ? { summary: true as const } : {};
-  if (current.column !== column || (current.summary === true) !== summary) return { column, descending: false, ...owner };
-  if (!current.descending) return { column, descending: true, ...owner };
+  const first = column === "preview";
+  if (current.column !== column || (current.summary === true) !== summary) return { column, descending: first, ...owner };
+  if (current.descending === first) return { column, descending: !first, ...owner };
   return NO_SORT;
 }

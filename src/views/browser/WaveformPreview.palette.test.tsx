@@ -212,7 +212,7 @@ it.each([["deviceLibrary", 1], ["oneLibrary", 2]] as const)(
       <PreferencesProvider value={{ preferences: { ...DEFAULT_PREFERENCES, view: { ...DEFAULT_PREFERENCES.view,
         waveformColor: "rgb", browseLineSpace: 0, previewCueMarkers: true } }, update: noop, reset: noop }}>
         <TrackTable spec={spec} onSortChange={noop} title="USB playlist" query="" onQueryChange={noop}
-          columns={[{ key: "preview", label: "Preview", width: 126, sortable: false }]}
+          columns={[{ key: "preview", label: "Preview", width: 126, sortable: true }]}
           onColumnMove={noop} onColumnResize={noop} onColumnToggle={noop} onColumnAutoSize={noop}
           onColumnAutoSizeAll={noop} libraryGeneration={0} />
       </PreferencesProvider>,

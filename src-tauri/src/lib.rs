@@ -38,6 +38,7 @@ mod diagnostics;
 mod explorer;
 mod device_library;
 mod last_played;
+mod buildup;
 mod link;
 mod rx3_link;
 mod network_labels;

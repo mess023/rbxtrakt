@@ -70,6 +70,21 @@ describe("nextSort", () => {
       descending: false,
     });
   });
+
+  it("cycles Preview descending, ascending, off: the longest build-up first", () => {
+    const first = nextSort(DEFAULT_SORT, "preview");
+    expect(first).toEqual({ column: "preview", descending: true });
+    const second = nextSort(first, "preview");
+    expect(second).toEqual({ column: "preview", descending: false });
+    expect(nextSort(second, "preview")).toEqual(NO_SORT);
+    expect(specForNode(playlist, "", first)).toMatchObject({ sort: "preview", descending: true });
+  });
+
+  it("starts Preview descending from another column, and another column ascending from Preview", () => {
+    expect(nextSort({ column: "bpm", descending: false }, "preview")).toEqual({ column: "preview", descending: true });
+    expect(nextSort({ column: "preview", descending: true }, "bpm")).toEqual({ column: "bpm", descending: false });
+    expect(nextSort({ column: "preview", descending: false }, "bpm")).toEqual({ column: "bpm", descending: false });
+  });
 });
 
 describe("the Explorer's views", () => {

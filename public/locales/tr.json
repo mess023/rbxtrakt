@@ -2022,5 +2022,7 @@
   "Last Played": "Son çalınma",
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Parçanın bu uygulamada kesintisiz 90 saniye en son çalındığı zaman veya bir rekordbox geçmişindeki saati kayıtlı son çalınması",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
-  "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files"
+  "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
+  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "Yükselişe (build-up) göre sıralamak için tıklayın. Yükseliş, drop'tan, yani basın tam güce ulaştığı noktadan önceki bölümdür. En uzun yükselişe sahip parçalar ve drop'u olmayan parçalar önce gelir.",
+  "The drop: the bass reaches full strength here": "Drop: bas burada tam güce ulaşır"
 }

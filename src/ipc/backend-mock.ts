@@ -225,6 +225,10 @@ function makeRows(count: number): RowDto[] {
         fileCreated: i % 10 === 9 ? null : Date.UTC(2025, 0, 1) / 1000 + i * 86_400,
         // Milliseconds since the epoch, and null for a track never played.
         lastPlayed: i % 4 === 3 ? null : Date.UTC(2026, 0, 1, 21, 30) + i * 3_600_000,
+        // Where the drop is, as a fraction of the track: null for a track
+        // with no drop and for one that is not analysed. Sent as
+        // `extra.dropAt` when the Preview column is asked for.
+        dropAt: analysed && i % 5 !== 4 ? (i % 8) / 16 : null,
         publishTrackInfo: false,
         message: "",
         color: i % 9,
@@ -361,6 +365,16 @@ function extraText(row: RowDto, field: string): string {
   return typeof value === "string" ? value : "";
 }
 
+/**
+ * The Preview column's key, as the index ranks it: not analysed lowest, then
+ * the build-up in seconds, then no drop highest.
+ */
+function buildupRank(row: RowDto): number {
+  if (!row.analysed) return -1;
+  const dropAt = row.extra?.dropAt;
+  return typeof dropAt === "number" ? dropAt * row.durationSec : Number.POSITIVE_INFINITY;
+}
+
 function compare(a: RowDto, b: RowDto, col: SortKey): number {
   switch (col) {
     case "keyCamelot": {
@@ -394,6 +408,12 @@ function compare(a: RowDto, b: RowDto, col: SortKey): number {
     case "key": return collator.compare(a.key, b.key);
     case "dateAdded": return collator.compare(a.dateAdded, b.dateAdded);
     case "releaseDate": return collator.compare(a.releaseDate, b.releaseDate);
+    case "preview": {
+      const x = buildupRank(a);
+      const y = buildupRank(b);
+      // Two tracks with no drop are equal; Infinity minus Infinity is not.
+      return x === y ? 0 : x - y;
+    }
   }
 }
 
@@ -2431,7 +2451,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
         if (extraColumns.length === 0) return base;
         return {
           ...base,
-          extra: Object.fromEntries(extraColumns.flatMap((key) =>
+          // The Preview column asks, by its own name, for where the drop is.
+          extra: Object.fromEntries(extraColumns.map((key) => key === "preview" ? "dropAt" : key).flatMap((key) =>
             extra?.[key] === undefined ? [] : [[key, extra[key]]])),
         };
       };

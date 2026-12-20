@@ -12,6 +12,7 @@
 //! - Sort order is precomputed per column as a rank array, which turns a sort
 //!   into `sort_unstable_by_key` over `u32`s.
 
+pub mod buildup;
 pub mod cache;
 mod category;
 pub mod collate;
@@ -29,6 +30,7 @@ pub mod testing;
 mod view;
 pub mod xml_export;
 
+pub use buildup::Buildup;
 pub use category::bpm_bucket;
 pub use filter::{
     whole_bpm, BpmFilter, Counted, FilterValues, TagCategory, TagFilter, TrackFilter,
@@ -159,6 +161,13 @@ pub struct Library {
     /// is set after load. Empty until it is set, which leaves a sort by it in
     /// the view's own order.
     last_played_rank: Vec<u32>,
+    /// What the build-up heuristic made of each track, handed in by the app
+    /// on the first sort by the Preview column ([`buildup`]). A session that
+    /// never sorts by it never pays for it.
+    buildup: OnceLock<Vec<Buildup>>,
+    /// The sort ranks over `buildup`, outside `ranks` because they cannot
+    /// be built at load.
+    buildup_rank: OnceLock<Vec<u32>>,
 
     /// Every cue, grouped by track.
     ///
@@ -264,6 +273,8 @@ impl Clone for Library {
             file_created: self.file_created.clone(),
             file_created_rank: self.file_created_rank.clone(),
             last_played_rank: self.last_played_rank.clone(),
+            buildup: self.buildup.clone(),
+            buildup_rank: self.buildup_rank.clone(),
             cues: RwLock::new(self.cues.read().clone()),
             ranks: self.ranks.clone(),
             search: self.search.clone(),

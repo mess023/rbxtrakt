@@ -22,11 +22,13 @@ describe("browser detail columns", () => {
         bitrate: 320, bitDepth: 16, location: "/Music/track.mp3",
         dateCreated: "2026-09-24", publishTrackInfo: true, message: "Available",
         color: 1, djPlayCount: 3, myTag: "Peak", trackNumber: 4, cloud: true,
-        fileCreated: 1_790_000_000, lastPlayed: 1_790_000_000_000,
+        fileCreated: 1_790_000_000, lastPlayed: 1_790_000_000_000, dropAt: 0.25,
       },
     };
     for (const column of EXTRA_COLUMNS) {
-      expect(cellText(row, column), column).not.toBe("");
+      // Preview asks for where the drop is, which its waveform marks: no text.
+      if (column === "preview") expect(cellText(row, column)).toBe("");
+      else expect(cellText(row, column), column).not.toBe("");
     }
     expect(cellText(row, "hotCue")).toBe("A");
   });

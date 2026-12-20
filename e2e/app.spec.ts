@@ -497,6 +497,31 @@ test("Last Played shows a date and time, explains its rule, and sorts never play
   await expect(values.first()).toHaveText(/^\d{1,2}\/\d{1,2}\/\d{2}, \d{1,2}:\d{2}\s[AP]M$/);
 });
 
+test("Preview sorts by build-up, longest first, explains its rule, and marks the drop on the waveform", async ({ page }) => {
+  await page.goto("/");
+  const header = page.getByRole("columnheader", { name: /^Preview/ });
+  await expect(header).toHaveAttribute("title", /sort by build-up/);
+  const first = page.locator('[role="gridcell"][data-col="preview"]').first();
+  const line = first.locator("[data-preview-drop]");
+  // The view's own order: the mock's first track drops at its very start.
+  await expect(line).toHaveAttribute("title", /bass reaches full strength/);
+
+  // The first click is descending: the mock's analysed tracks with no drop
+  // lead, a waveform without a line.
+  await header.click();
+  await expect(header).toHaveAttribute("data-sorted", "true");
+  await expect(line).toHaveCount(0);
+  await expect(first.locator("canvas")).toHaveCount(1);
+  // The second is ascending: the tracks not analysed lead, with no waveform.
+  await header.click();
+  await expect(first.locator("canvas")).toHaveCount(0);
+  await expect(header).toHaveAttribute("data-sorted", "true");
+  // The third is the view's own order again.
+  await header.click();
+  await expect(header).not.toHaveAttribute("data-sorted", "true");
+  await expect(line).toHaveCount(1);
+});
+
 test("Color sorts in rekordbox's palette order, not by name", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("columnheader", { name: "Track Title" }).click({ button: "right" });

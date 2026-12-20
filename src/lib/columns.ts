@@ -15,7 +15,7 @@ import type { ArtworkMode } from "@/lib/session";
 /** Keys that name a real column. Sortable ones match `SortColumn`. */
 export type ColumnKey =
   | SortColumn
-  | "attr" | "preview" | "artwork" | "summary" | "hotCue" | "myTag" | "cloud";
+  | "attr" | "artwork" | "summary" | "hotCue" | "myTag" | "cloud";
 
 export interface ColumnSpec {
   key: ColumnKey;
@@ -57,7 +57,13 @@ export const CATALOGUE: readonly ColumnSpec[] = [
   // view's own — a playlist as somebody put it — and descending reverses it.
   { key: "trackNo", label: "#", width: 47, align: "right", sortable: true, fixed: true },
   { key: "attr", label: "Attribute", width: 67, sortable: false },
-  { key: "preview", label: "Preview", width: 128, sortable: false },
+  // RBXport-only: rekordbox does not sort its Preview column. Here it sorts
+  // by how long the build-up lasts before the drop, and its first click is
+  // descending (`nextSort`).
+  {
+    key: "preview", label: "Preview", width: 128, sortable: true,
+    tooltip: "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.",
+  },
   // rekordbox's upper-part Artwork column is header id 60, added at 80 with
   // a minimum and maximum of 80 and flags 13 (visible, draggable, on the
   // menu; not resizable, not sortable) [OBS static, rekordbox 7.2.19 macOS:
@@ -167,12 +173,17 @@ export function requiredColumns(mode: ArtworkMode = "partial"): readonly ColumnK
 /** Columns whose edge cannot be dragged: rekordbox adds both Artworks without the resizable flag. */
 export const FIXED_WIDTH: readonly ColumnKey[] = ["artwork"];
 
-/** Fields read from the database only when a table shows one of them. */
+/**
+ * Fields read from the database only when a table shows one of them.
+ * `preview` is not a field: asking for it brings `extra.dropAt`, where the
+ * row's waveform marks the drop.
+ */
 export const EXTRA_COLUMNS: readonly ColumnKey[] = [
   "size", "discNo", "albumArtist", "composer", "lyricist", "fileType", "year",
   "mixName", "remixer", "originalArtist", "sampleRate", "bitrate", "bitDepth",
   "location", "dateCreated", "publishTrackInfo", "message", "color",
   "djPlayCount", "myTag", "trackNumber", "cloud", "fileCreated", "lastPlayed",
+  "preview",
 ];
 
 /** The header menu's order in the supplied rekordbox capture. */

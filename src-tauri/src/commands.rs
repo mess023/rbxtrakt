@@ -291,6 +291,19 @@ pub async fn open_view(state: State<'_, Arc<AppState>>, spec: ViewSpecDto) -> Ap
     // A folder is read from disk, not from the index, so it takes its own
     // path before the source is translated.
     if let crate::dto::TrackSourceDto::Folder { path } = &spec.source {
+        // A folder's tracks sort by the build-up the library holds for
+        // them, which is handed in here when no sort has done it yet.
+        // ponytail: this reads the outcomes of the whole library for one
+        // folder. Read only the folder's tracks if a first sort by the
+        // Preview column from the Explorer shows.
+        if crate::state::sort_from_wire(&spec.sort) == rbl_index::SortColumn::Buildup {
+            let (handle, snapshot) = (Arc::clone(&state), Arc::clone(&library));
+            blocking("read_buildup", move || {
+                handle.ensure_buildup(&snapshot);
+                Ok(())
+            })
+            .await?;
+        }
         return crate::explorer::open_folder(&state, path.clone(), &spec).await;
     }
     let parsed = spec_from_wire(&library, &spec);
@@ -323,6 +336,12 @@ pub async fn fetch_rows(
         return blocking("fetch_device_rows", move || {
             let mut rows = crate::device_library::fetch_rows(&device, offset, len)?;
             crate::system_dates::rows(&mut rows, &extra_columns);
+            // A stick's tracks are not the library's: no drop is known.
+            if extra_columns.iter().any(|column| column == "preview") {
+                for row in &mut rows {
+                    row.extra.get_or_insert_with(Default::default).insert("dropAt".to_owned(), serde_json::Value::Null);
+                }
+            }
             Ok(rows)
         }).await;
     }
@@ -373,6 +392,22 @@ fn enrich_rows(state: &AppState, rows: &mut [RowDto], columns: &[String]) -> App
     }
     if columns.iter().any(|column| column == "lastPlayed") {
         enrich_last_played(state, rows)?;
+    }
+    if columns.iter().any(|column| column == "preview") {
+        enrich_drop_at(state, rows)?;
+    }
+    Ok(())
+}
+
+/// Where each row's first drop is, as a fraction of the track in `[0, 1)`,
+/// or null: no drop, not analysed, or a file the library does not hold. What
+/// a sort by the Preview column read when one has; otherwise the rows of
+/// this page only, through the outcomes kept from earlier runs.
+pub(crate) fn enrich_drop_at(state: &AppState, rows: &mut [RowDto]) -> AppResult<()> {
+    let library = state.library()?;
+    let tracks: Vec<_> = rows.iter().map(|row| library.row_of(&row.id)).collect();
+    for (row, outcome) in rows.iter_mut().zip(state.buildup_of(&library, &tracks)) {
+        row.extra.get_or_insert_with(Default::default).insert("dropAt".to_owned(), serde_json::json!(outcome.drop_at()));
     }
     Ok(())
 }
@@ -562,7 +597,7 @@ pub(crate) fn waveform_bytes(
 
 /// Which file beside the `.DAT` holds a kind of waveform, under which tag,
 /// and how many bytes a column takes.
-fn waveform_layout(kind: &str) -> (Option<&'static str>, [u8; 4], usize) {
+pub(crate) fn waveform_layout(kind: &str) -> (Option<&'static str>, [u8; 4], usize) {
     // The stored path names the .DAT; the colour waveforms live in the
     // .EXT sibling and the three-band ones in .2EX.
     // rekordbox 7 draws the three-band waveforms, and every one of the

@@ -106,7 +106,8 @@ describe("the catalogue", () => {
     // column does not show. Summary, the whole artwork's, is sortable by
     // `isSortableColumn` but `ListViewSorter::setCompFunc` binds it no
     // comparator, as for Artwork (rekordbox 7.2.19), so it has no order.
-    const unsortable = ["attr", "preview", "artwork", "summary", "hotCue", "myTag", "cloud"];
+    // Preview is sortable here all the same: RBXport orders it by build-up.
+    const unsortable = ["attr", "artwork", "summary", "hotCue", "myTag", "cloud"];
     for (const column of CATALOGUE) {
       expect(column.sortable, column.key).toBe(!unsortable.includes(column.key));
     }
@@ -122,6 +123,22 @@ describe("the File Created column (#308)", () => {
     expect(AVAILABLE_COLUMNS).toContain("fileCreated");
     expect(EXTRA_COLUMNS).toContain("fileCreated");
     expect(toggleColumn(defaultLayout(), "fileCreated").order.at(-1)).toBe("fileCreated");
+  });
+});
+
+describe("the Preview column's build-up sort", () => {
+  it("is sorted, asks for the drop when shown, and explains build-up and drop on hover", () => {
+    const column = specOf("preview");
+    expect(column?.label).toBe("Preview");
+    expect(column?.sortable).toBe(true);
+    expect(column?.tooltip).toMatch(/sort by build-up/);
+    expect(column?.tooltip).toMatch(/the drop: the point where the bass reaches full strength/);
+    expect(column?.tooltip).toMatch(/longest build-up, and tracks without a drop, come first/);
+    expect(DEFAULT_VISIBLE).toContain("preview");
+    expect(EXTRA_COLUMNS).toContain("preview");
+    expect(resolve(defaultLayout()).find((spec) => spec.key === "preview")?.tooltip).toBe(column?.tooltip);
+    // Its place in the header menu is rekordbox's, unchanged.
+    expect(MENU_COLUMNS[2]?.key).toBe("preview");
   });
 });
 

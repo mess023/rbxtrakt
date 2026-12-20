@@ -89,6 +89,13 @@ pub enum SortColumn {
     /// Set after load ([`Library::set_last_played`]), so it is not in
     /// [`SortColumn::ALL`]. Never played sorts first, as blanks do elsewhere.
     LastPlayed,
+    /// How long the track builds up before its first drop, for the Preview
+    /// column, which rekordbox does not sort by (an RBXport-only exception).
+    /// The app reads it from the analysis files on the first sort by it
+    /// ([`Library::buildup_or_read`]), so it is not in [`SortColumn::ALL`].
+    /// Not analysed sorts first, then the shortest build-up to the longest,
+    /// then the tracks with no drop at all.
+    Buildup,
 }
 
 impl SortColumn {
@@ -144,9 +151,10 @@ impl SortColumn {
             SortColumn::PublishTrackInfo => 33,
             SortColumn::Message => 34,
             // Past the end of `ranks`: their orders live in
-            // `Library::file_created_rank`, built on first use, and
-            // `Library::last_played_rank`, built when the column is set.
-            SortColumn::FileCreated | SortColumn::LastPlayed => SortColumn::ALL.len(),
+            // `Library::file_created_rank` and `Library::buildup_rank`,
+            // built on first use, and `Library::last_played_rank`, built
+            // when the column is set.
+            SortColumn::FileCreated | SortColumn::LastPlayed | SortColumn::Buildup => SortColumn::ALL.len(),
         }
     }
 
@@ -416,10 +424,15 @@ impl Library {
     }
 
     /// A column's ranks: precomputed at load, or for the file creation
-    /// column, read from the files the first time it is asked for.
+    /// column, read from the files the first time it is asked for. `None`
+    /// for a column the app has not handed in yet (Last played, the
+    /// build-up), which leaves a sort by it in the view's own order.
     fn rank_of(&self, column: SortColumn) -> Option<&[u32]> {
         if column == SortColumn::FileCreated {
             return Some(self.file_created_rank());
+        }
+        if column == SortColumn::Buildup {
+            return self.buildup_rank();
         }
         if column == SortColumn::LastPlayed {
             return (!self.last_played_rank.is_empty()).then_some(self.last_played_rank.as_slice());
@@ -530,6 +543,7 @@ impl Library {
                 let created = self.file_created_all();
                 order.sort_by_key(|&r| created.get(r as usize).copied().flatten());
             }
+            SortColumn::Buildup => order.sort_by_key(|&r| self.buildup_key(r)),
         }
         let mut rank = vec![0_u32; n];
         for (position, &row) in order.iter().enumerate() {
