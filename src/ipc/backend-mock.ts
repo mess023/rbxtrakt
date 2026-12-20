@@ -716,6 +716,9 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     : { kind: "malformed", message: drop.reason === "noLength"
       ? "This track has no length, so a drop time cannot be set."
       : "Drops can only be corrected for tracks in the collection." };
+  // Same shape as `failed`: an `Error` carrying the `AppErrorDto` kind.
+  const rejectDrop = (e: AppErrorDto) =>
+    Promise.reject(Object.assign(new Error(e.message), { kind: e.kind }));
 
   /**
    * Every edit bumps the generation and tells anyone listening, exactly as a
@@ -4114,11 +4117,11 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     setTrackDrop: (trackId, hasDrop, tenths) => {
       if (!ready) return notReady();
       const current = dropOf(trackId);
-      if (!current.supported) return Promise.reject(dropRefusal(current));
-      if (hasDrop && tenths === null) return Promise.reject({ kind: "malformed", message: "A drop time is needed when the track has a drop." });
-      if (!hasDrop && tenths !== null) return Promise.reject({ kind: "malformed", message: "No time is stored when the track has no drop." });
+      if (!current.supported) return rejectDrop(dropRefusal(current));
+      if (hasDrop && tenths === null) return rejectDrop({ kind: "malformed", message: "A drop time is needed when the track has a drop." });
+      if (!hasDrop && tenths !== null) return rejectDrop({ kind: "malformed", message: "No time is stored when the track has no drop." });
       if (tenths !== null && (!Number.isInteger(tenths) || tenths < 0 || tenths > current.lengthTenths)) {
-        return Promise.reject({ kind: "malformed", message: "The drop time is beyond the end of the track." });
+        return rejectDrop({ kind: "malformed", message: "The drop time is beyond the end of the track." });
       }
       dropOverrides.set(trackId, hasDrop && tenths !== null ? { hasDrop: true, tenths } : { hasDrop: false });
       return bump(false).then(() => dropOf(trackId));
@@ -4126,7 +4129,7 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     resetTrackDrop: (trackId) => {
       if (!ready) return notReady();
       const current = dropOf(trackId);
-      if (!current.supported) return Promise.reject(dropRefusal(current));
+      if (!current.supported) return rejectDrop(dropRefusal(current));
       if (!dropOverrides.delete(trackId)) return wait(current);
       return bump(false).then(() => dropOf(trackId));
     },

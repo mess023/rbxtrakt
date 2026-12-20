@@ -103,8 +103,6 @@ export function DropOverride({ trackId, device, libraryGeneration }: {
     return () => {
       live = false;
     };
-    // `apply` and `report` only use setters and the backend.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackId, device, libraryGeneration]);
 
   const run = (call: (b: Backend) => Promise<TrackDrop>) => {
