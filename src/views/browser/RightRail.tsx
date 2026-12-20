@@ -10,14 +10,20 @@
  * rekordbox's does: opening either closes the other [OBS rekordbox 7.2.14,
  * Winrig chris-win11 2026-10-17]. The boxes are vertically centered as a
  * group. The wording is german.lang's.
+ *
+ * Not rekordbox's: the Queue box above My Tag, offered when the shell has a
+ * queue. Its panel takes the same place as My Tag and Information.
  */
-import { InfoIcon, MyTagIcon, PaletteIcon, SubBrowseBelowIcon, SubBrowseIcon } from "@/components/icons";
+import { InfoIcon, MyTagIcon, PaletteIcon, QueueIcon, SubBrowseBelowIcon, SubBrowseIcon } from "@/components/icons";
 import styles from "./RightRail.module.css";
 import { useTooltip } from "@/store/usePreferences";
 
 export interface RightRailProps {
   /** Where the shell puts it, since the shell's grid decides that. */
   className?: string | undefined;
+  /** The Queue panel: the tracks lined up to play next on deck 1. */
+  queueOpen?: boolean;
+  onToggleQueue?: () => void;
   myTagOpen: boolean;
   onToggleMyTag: () => void;
   infoOpen: boolean;
@@ -33,13 +39,25 @@ export interface RightRailProps {
 }
 
 export function RightRail({
-  className, myTagOpen, onToggleMyTag, infoOpen, onToggleInfo, subOpen, onToggleSub, subBelow = false, onToggleSubBelow,
-  paletteOpen = false, onTogglePalette,
+  className, queueOpen = false, onToggleQueue, myTagOpen, onToggleMyTag, infoOpen, onToggleInfo, subOpen, onToggleSub,
+  subBelow = false, onToggleSubBelow, paletteOpen = false, onTogglePalette,
 }: RightRailProps) {
   const tip = useTooltip();
   return (
     <div className={className ? `${styles.rail} ${className}` : styles.rail} role="toolbar" aria-label="Browser panels" aria-orientation="vertical">
       <div className={styles.group}>
+        {onToggleQueue ? (
+          <button
+            type="button"
+            className={styles.button}
+            title={tip("Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.")}
+            aria-label="Queue"
+            aria-pressed={queueOpen}
+            onClick={onToggleQueue}
+          >
+            <QueueIcon className={styles.icon} />
+          </button>
+        ) : null}
         <button
           type="button"
           className={styles.button}

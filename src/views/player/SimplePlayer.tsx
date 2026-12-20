@@ -68,13 +68,15 @@ export interface SimplePlayerProps {
   onLoadSelected?: (() => void) | undefined;
   /** Whether the track has a waveform to draw, finished or being drawn. */
   drawn: boolean;
+  /** Deck 1's Play queue button, drawn after the title in the readout row. */
+  queueToggle?: React.ReactNode;
 }
 
 export const SimplePlayer = memo(function SimplePlayer({
   track, loadIntent, deck, shell, armed, droppable, onDragOver, onDrop,
   playing, idle, onToggle, positionSource, total, bpmX100, baseBpmX100, onBpmChange, cues, grid, cuePoint,
   overviewRef, overview, overviewHead, scrubFill, scrubPress,
-  onEject, onLoadSelected, drawn,
+  onEject, onLoadSelected, drawn, queueToggle,
 }: SimplePlayerProps) {
 
   const tip = useTooltip();
@@ -132,6 +134,8 @@ export const SimplePlayer = memo(function SimplePlayer({
           <span className={styles.title} data-testid="simple-player-title">
             {track ? track.title : ""}
           </span>
+          {/* Before the measured cells, so the BPM still ends at the rating box. */}
+          {queueToggle ? <span className={styles.queue}>{queueToggle}</span> : null}
           {track ? (
             <>
               <span className={styles.artist} data-testid="simple-player-artist">{track.artist}</span>

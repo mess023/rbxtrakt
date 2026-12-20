@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+
+import type { RowDto } from "@/ipc/types";
+import {
+  clearPlayed, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, type QueueEntry,
+} from "./playQueue";
+
+const row = (id: string) => ({ id, title: `Title ${id}`, artist: `Artist ${id}` }) as RowDto;
+const entry = (id: string, played = false): QueueEntry => ({ id, row: row(`t${id}`), played });
+const ids = (entries: readonly QueueEntry[]) => entries.map((e) => e.id);
+
+describe("nextUnplayed", () => {
+  it("picks the first entry, top to bottom, that has not been played", () => {
+    expect(nextUnplayed([entry("a", true), entry("b"), entry("c")])?.id).toBe("b");
+  });
+
+  it("has nothing to pick once every entry is played, or in an empty queue", () => {
+    expect(nextUnplayed([entry("a", true), entry("b", true)])).toBeNull();
+    expect(nextUnplayed([])).toBeNull();
+  });
+});
+
+describe("queueRows", () => {
+  it("inserts unplayed entries at the drop point, each with its own id, even for the same track", () => {
+    const next = queueRows([entry("a"), entry("b")], [row("7"), row("7")], 1);
+    expect(next.map((e) => e.row.id)).toEqual(["ta", "7", "7", "tb"]);
+    expect(new Set(ids(next)).size).toBe(4);
+    expect(next[1]?.played).toBe(false);
+  });
+
+  it("adds no more than fit under the limit", () => {
+    const nearly = Array.from({ length: QUEUE_LIMIT - 1 }, (_, i) => entry(String(i)));
+    expect(queueRows(nearly, [row("7"), row("8")], 0)).toHaveLength(QUEUE_LIMIT);
+    expect(queueRows(nearly, [row("7"), row("8")], 0)[0]?.row.id).toBe("7");
+  });
+
+  it("clamps a drop point past either end", () => {
+    expect(queueRows([entry("a")], [row("7")], 9).map((e) => e.row.id)).toEqual(["ta", "7"]);
+    expect(queueRows([entry("a")], [row("7")], -1).map((e) => e.row.id)).toEqual(["7", "ta"]);
+  });
+});
+
+describe("played marks", () => {
+  it("marks and unmarks only the entries named", () => {
+    const marked = markPlayed([entry("a"), entry("b")], ["b"]);
+    expect(marked.map((e) => e.played)).toEqual([false, true]);
+    expect(markPlayed(marked, ["b"], false).map((e) => e.played)).toEqual([false, false]);
+  });
+
+  it("clears every mark at once", () => {
+    expect(clearPlayed([entry("a", true), entry("b", true)]).every((e) => !e.played)).toBe(true);
+  });
+});
+
+describe("moveEntries", () => {
+  const list = [entry("a"), entry("b"), entry("c"), entry("d")];
+
+  it("moves entries down into the gap they were dropped on", () => {
+    expect(ids(moveEntries(list, new Set(["a"]), 3))).toEqual(["b", "c", "a", "d"]);
+    expect(ids(moveEntries(list, new Set(["a"]), 4))).toEqual(["b", "c", "d", "a"]);
+  });
+
+  it("moves entries up, keeping their own order", () => {
+    expect(ids(moveEntries(list, new Set(["d", "b"]), 0))).toEqual(["b", "d", "a", "c"]);
+  });
+
+  it("leaves the order alone for a drop onto the entry's own place", () => {
+    expect(ids(moveEntries(list, new Set(["b"]), 1))).toEqual(["a", "b", "c", "d"]);
+    expect(ids(moveEntries(list, new Set(["b"]), 2))).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("removeEntries", () => {
+  it("takes out only the entries named, not other copies of the same track", () => {
+    const list = [entry("a"), { ...entry("b"), row: row("ta") }, entry("c")];
+    expect(ids(removeEntries(list, new Set(["a"])))).toEqual(["b", "c"]);
+  });
+});
+
+describe("sanitiseQueue", () => {
+  it("keeps what it wrote itself", () => {
+    const list = [entry("a", true), entry("b")];
+    const written = JSON.stringify(list);
+    expect(sanitiseQueue(JSON.parse(written))).toEqual(list);
+  });
+
+  it("drops entries that could not be listed or loaded, and repeated entry ids", () => {
+    const restored = sanitiseQueue([
+      entry("a"), entry("a"), null, "x", { id: "b" }, { id: "c", row: { id: 5, title: "", artist: "" } },
+      { id: "d", row: { id: "1", title: {}, artist: "" } }, { id: "e", row: { id: "1", title: "T", artist: "A" }, played: "yes" },
+    ]);
+    expect(ids(restored)).toEqual(["a", "e"]);
+    expect(restored[1]?.played).toBe(false);
+    expect(sanitiseQueue("nope")).toEqual([]);
+  });
+
+  it("drops the date labels of an earlier locale and stops at the limit", () => {
+    const labelled = { id: "a", row: { ...row("1"), dateLabels: { dateAdded: "old" } }, played: false };
+    expect(sanitiseQueue([labelled])[0]?.row.dateLabels).toBeUndefined();
+    const many = Array.from({ length: QUEUE_LIMIT + 5 }, (_, i) => entry(String(i)));
+    expect(sanitiseQueue(many)).toHaveLength(QUEUE_LIMIT);
+  });
+});

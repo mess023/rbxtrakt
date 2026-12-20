@@ -1,4 +1,4 @@
-import { useLoadedTracks } from "@/store/useLoadedTracks";
+import { confirmedLoads, useLoadedTracks } from "@/store/useLoadedTracks";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { LoadedTrack } from "@/ipc/types";
 import { ImportSkipsDialog } from "@/components/ImportSkipsDialog";
@@ -86,6 +86,9 @@ import { PlaylistPalette } from "@/views/palette/PlaylistPalette";
 import { RightRail } from "@/views/browser/RightRail";
 import { InfoSlot } from "@/views/info/InfoSlot";
 import { MyTagPanel } from "@/views/browser/MyTagPanel";
+import { QueuePanel } from "@/views/browser/QueuePanel";
+import { markPlayed, nextUnplayed, QUEUE_LIMIT, queueRows, type QueueEntry } from "@/lib/playQueue";
+import { PAGE_SIZE } from "@/lib/rowCache";
 import { columnContextFor, useColumns, type ColumnContext } from "@/store/useColumns";
 import { useExplorer } from "@/store/useExplorer";
 import { explorerPath, hasLooseId, importLoose, isLooseId } from "@/lib/explorer";
@@ -99,7 +102,7 @@ import { DualZoom } from "@/views/player/DualDeck";
 import type { PreferencesTarget } from "@/views/settings/Preferences";
 import { PreferencesProvider, usePreferencesStore } from "@/store/usePreferences";
 import type { PreferencePane } from "@/lib/preferences";
-import { answer, deckNumber, setPlaying, whenLoaded, withSetting, type ScriptHandler } from "@/lib/scripting";
+import { answer, deckControls, deckNumber, setPlaying, whenLoaded, withSetting, type ScriptHandler } from "@/lib/scripting";
 import { continuesFrom, playedToEnd, skipRowIndex, type ListPosition } from "@/lib/continuousPlay";
 import { useAnalysis } from "@/store/useAnalysis";
 import type { AnalysisChoice } from "@/views/analysis/AnalysisDialog";
@@ -161,6 +164,53 @@ const SHOW_MAIN_SUPPORT = true;
  * in and the longest a Stop waits.
  */
 const ADD_SLICE = 100;
+
+/**
+ * The rows a track drag carries, in list order, for the queue: the one row it
+ * holds, or the rows read back from the list the drag left, a page of
+ * adjacent rows per read. Only the first `room` tracks are read; `cut` says
+ * how many did not fit.
+ */
+async function draggedRows(drag: TrackDrag, room: number): Promise<{ rows: RowDto[]; cut: number }> {
+  const all = drag.orderedIds ? await drag.orderedIds : drag.ids;
+  const ids = all.slice(0, Math.max(0, room));
+  const cut = all.length - ids.length;
+  if (ids.length === 0) return { rows: [], cut };
+  if (ids.length === 1 && ids[0] === drag.row.id) return { rows: [drag.row], cut };
+  const backend = await getBackend();
+  const handle = await backend.openView(drag.position.spec);
+  if (handle.len === 0) return { rows: [], cut };
+  const listed = await backend.viewIdsInRange(handle.viewId, 0, handle.len - 1);
+  const firstAt = new Map<string, number>();
+  listed.forEach((id, index) => { if (!firstAt.has(id)) firstAt.set(id, index); });
+  const wanted = [...new Set(ids.flatMap((id) => firstAt.get(id) ?? []))].sort((a, b) => a - b);
+  const rows = new Map<string, RowDto>();
+  for (let start = 0; start < wanted.length;) {
+    let end = start + 1;
+    while (end < wanted.length && end - start < PAGE_SIZE && wanted[end] === (wanted[end - 1] ?? -2) + 1) end += 1;
+    const page = await backend.fetchRows(handle.viewId, wanted[start] ?? 0, end - start);
+    for (const row of page) rows.set(row.id, row);
+    start = end;
+  }
+  return { rows: ids.flatMap((id) => rows.get(id) ?? []), cut };
+}
+
+/**
+ * Waits, for at most 15 s, until deck 1 confirms a load of `trackId` newer
+ * than `prior`, or holds that track with an error. `whenLoaded` then says how
+ * it went. Needed when the deck already held the same track, which
+ * `whenLoaded` alone would take for loaded at once.
+ */
+async function freshLoadA(prior: LoadedTrack | null, trackId: string): Promise<void> {
+  const started = Date.now();
+  while (Date.now() - started < 15_000) {
+    const now = confirmedLoads.get("a") ?? null;
+    if (now !== null && now[0] === trackId && now[1] !== prior?.[1]) return;
+    const deck = deckControls("a");
+    if (deck?.track() === trackId && deck.error() !== null) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
 
 function ConnectedPreferences(props: Omit<React.ComponentProps<typeof Preferences>, "reduction" | "vu" | "peakLeft" | "peakRight">) {
   const master = useMasterDisplay();
@@ -247,6 +297,15 @@ function AppBody() {
   // The My Tag window takes the information window's place: opening one
   // closes the other, as rekordbox's icon column does [OBS 7.2.14, #539].
   const [myTagOpen, setMyTagOpen] = useState(restored.myTagOpen);
+  // The Queue panel takes the same place: opening any of the three closes
+  // the other two. The queue itself and deck 1's Play queue switch outlive
+  // the panel, and the session keeps all three.
+  const [queueOpen, setQueueOpen] = useState(restored.queueOpen);
+  const [queue, setQueue] = useState<QueueEntry[]>(restored.queue);
+  const [playQueue, setPlayQueue] = useState(restored.playQueue);
+  const togglePlayQueue = useCallback(() => setPlayQueue((on) => !on), []);
+  // The queue row being dragged, which PLAYER 1 takes as a drop.
+  const [queueDrag, setQueueDrag] = useState<string | null>(null);
   // Closed unless it was open at exit; browseSetting.xml records
   // `SubBrowse open="0"` for a first run.
   const [subOpen, setSubOpen] = useState(restored.subOpen);
@@ -1748,6 +1807,92 @@ function AppBody() {
   });
 
   /**
+   * Loads a queue entry on deck 1 and plays it: a double-click, a drop on
+   * PLAYER 1, or Play queue at the end of a track. The entry is marked played
+   * as it starts, so Play queue never picks the playing one again; one that
+   * will not load is marked too, and the deck says why. True once it plays.
+   */
+  const playFromQueue = useEventCallback(async (entry: QueueEntry): Promise<boolean> => {
+    // FULL BROWSER draws no deck to load into; nothing is marked.
+    if (deckCount(layout) === 0) {
+      refuse(t("Choose a layout with PLAYER 1 to play from the queue."));
+      return false;
+    }
+    setQueue((list) => markPlayed(list, [entry.id]));
+    // The same track again (a repeat, or a copy right after itself) already
+    // counts as loaded by its id: wait for the deck to confirm the new load,
+    // or PLAY would go to the old, ended one.
+    const prior = confirmedLoads.get("a") ?? null;
+    const again = prior?.[0] === entry.row.id;
+    if (!await openInDeckA(entry.row)) return false;
+    try {
+      if (again) await freshLoadA(prior, entry.row.id);
+      await whenLoaded("a", entry.row.id);
+      setPlaying("a", true);
+      return true;
+    } catch {
+      // The deck shows why the file would not open.
+      return false;
+    }
+  });
+
+  /**
+   * Play queue at the end of deck 1's track: the first unplayed entry, and
+   * past any that will not load, unless something else was loaded meanwhile.
+   * An empty or played-out queue lets the deck stop.
+   */
+  const playNextInQueue = useEventCallback(async () => {
+    let pending = queue;
+    for (let next = nextUnplayed(pending); next; next = nextUnplayed(pending)) {
+      pending = markPlayed(pending, [next.id]);
+      const before = loadRequest.current.a;
+      if (await playFromQueue(next)) return;
+      // `openInDeckA` counts one load; more means another load took over.
+      if (loadRequest.current.a !== before + 1) return;
+    }
+  });
+
+  // With Play queue on, the queue replaces the list's own continuation. FULL
+  // BROWSER has no deck on screen, so the queue waits there.
+  const trackEndedA = useEventCallback(async () => {
+    if (playQueue) {
+      if (deckCount(layout) > 0) await playNextInQueue();
+    } else await continuePlaylist();
+  });
+
+  // A queue row dropped on PLAYER 1 plays from the queue; a track from a
+  // list loads as it always has.
+  const dropOnDeckA = useMemo(() => {
+    if (queueDrag === null) return loadDroppedInto.a;
+    return () => {
+      const entry = queue.find((item) => item.id === queueDrag);
+      setQueueDrag(null);
+      if (entry) void playFromQueue(entry);
+    };
+  }, [queueDrag, queue, loadDroppedInto.a, playFromQueue]);
+
+  // Tracks dragged from a list into the queue, before row `at`. Nothing is
+  // written: the queue is not part of the library.
+  const addDraggedToQueue = useCallback((at: number) => {
+    const drag = draggedTracks;
+    setDraggedTracks(null);
+    if (!drag) return;
+    // Bounded, so the queue always fits in the stored session.
+    void draggedRows(drag, QUEUE_LIMIT - queue.length).then(
+      ({ rows, cut }) => {
+        setQueue((list) => queueRows(list, rows, at));
+        if (cut > 0) {
+          refuse(t(cut === 1
+            ? "{count} track was not added: the queue holds at most {limit}."
+            : "{count} tracks were not added: the queue holds at most {limit}.", { count: cut, limit: QUEUE_LIMIT }));
+        }
+      },
+      (error: unknown) => refuse(error instanceof Error ? error.message : t("Those tracks could not be added to the queue.")),
+    );
+  }, [draggedTracks, queue.length, refuse, t]);
+  const playQueueEntry = useCallback((entry: QueueEntry) => { void playFromQueue(entry); }, [playFromQueue]);
+
+  /**
    * The track skip buttons on deck 1. rekordbox loads the row with the deck's
    * play state carried over: `ListViewer::loadTrack` @0x100412500 takes it
    * from `DjEngineIF::isPlaying` for a button, where the end of a track
@@ -1765,7 +1910,7 @@ function AppBody() {
       const off = backend.onDeckTick((tick) => {
         const ended = playedToEnd(before, tick.a);
         before = tick.a;
-        if (ended) void continuePlaylist();
+        if (ended) void trackEndedA();
       });
       if (live) stop = off;
       else off();
@@ -1774,7 +1919,7 @@ function AppBody() {
       live = false;
       stop?.();
     };
-  }, [continuePlaylist]);
+  }, [trackEndedA]);
 
   /**
    * The tree's context menu, and the track's.
@@ -1885,6 +2030,48 @@ function AppBody() {
       });
     },
     [writeNow, tree, playlistTree],
+  );
+
+  /**
+   * The Queue panel's Save as playlist: an ordinary playlist, last at the top
+   * of the Playlists heading, holding every queued track in queue order,
+   * played ones and repeats included. Only the collection's own tracks can go
+   * into a playlist; a stick's track or an Explorer file is left out, and the
+   * note says how many.
+   */
+  const saveQueueAsPlaylist = useCallback(
+    (name: string) => {
+      if (readOnly) { explainEditLock(); return; }
+      const { context, epoch } = playlistTree;
+      const changed = t("The library changed. Try this edit again.");
+      if (context === null || epoch !== libraryReadyEpoch.current) { refuse(changed); return; }
+      const ids = queue.map((entry) => entry.row.id).filter((id) => /^\d+$/.test(id));
+      if (ids.length === 0) { refuse(t("None of the tracks in the queue are in the collection.")); return; }
+      const leftOut = queue.length - ids.length;
+      void writeNow(async (backend) => {
+        if (epoch !== libraryReadyEpoch.current) throw new Error(changed);
+        const made = await backend.edits.createPlaylistWithResult(name, TREE_ROOT, undefined, context);
+        // One step of Edit › Undo for the whole add, as a drop is (#499).
+        const transaction = crypto.randomUUID();
+        let added = false;
+        try {
+          for (const slice of slices(ids, ADD_SLICE)) {
+            const result = await backend.edits.addTracksToPlaylist(made.id, slice, true, transaction);
+            observeLibraryGeneration(result.generation);
+          }
+          added = true;
+        } finally {
+          // A failed add still made the playlist: the tree shows it as it is.
+          // A finished one is refreshed by `writeNow`.
+          if (!added) await refreshPlaylistTree(backend);
+        }
+        if (leftOut === 0) return t("Saved the queue as {name}.", { name });
+        return t(leftOut === 1
+          ? "Saved the queue as {name}. {count} track not in the collection was left out."
+          : "Saved the queue as {name}. {count} tracks not in the collection were left out.", { name, count: leftOut });
+      });
+    },
+    [readOnly, explainEditLock, playlistTree, queue, writeNow, refuse, t, observeLibraryGeneration, refreshPlaylistTree],
   );
 
   // The intelligent playlist editor: over a new rule under a node, or over
@@ -2794,6 +2981,7 @@ function AppBody() {
     if (outcome.action === "info") {
       setInfoOpen((open) => !open);
       setMyTagOpen(false);
+      setQueueOpen(false);
       return;
     }
     if (outcome.action === "locate-loaded") {
@@ -3585,8 +3773,11 @@ function AppBody() {
       waveformZoom,
       jumpSize,
       dualControl: dual,
+      queueOpen,
+      queue,
+      playQueue,
     });
-  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual]);
+  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queue, playQueue]);
 
   // The last screen, handed to the table until the backend answers. Dropped as
   // soon as the library is up, so a stale row cannot outlive its replacement —
@@ -3617,7 +3808,7 @@ function AppBody() {
   const masterA = useCallback(() => setSyncMaster("a"), [setSyncMaster]);
   const masterB = useCallback(() => setSyncMaster("b"), [setSyncMaster]);
   const exportDeckTrack = useCallback((device: string, id: string) => exportTrackTo(device, [id]), [exportTrackTo]);
-  const showInformation = useCallback((row: RowDto) => { loadRequest.current.a++; setPlayerTrack(row); setInfoOpen(true); setMyTagOpen(false); }, []);
+  const showInformation = useCallback((row: RowDto) => { loadRequest.current.a++; setPlayerTrack(row); setInfoOpen(true); setMyTagOpen(false); setQueueOpen(false); }, []);
   const toggleFilter = useCallback(() => setFilterOpen(was => !was), []);
   const filterBar = useMemo(() => <TrackFilter state={filterState} onChange={setFilterState}
     values={filterValues} masterBpmX100={masterBpmX100} owner={spec.source.kind === "device" ? spec.source : undefined} />, [filterState, filterValues, masterBpmX100, spec.source]);
@@ -3750,10 +3941,12 @@ function AppBody() {
             devices={menuDevices}
             onExportLoop={exportLoop}
             simple={!isFullDeck(layout)}
-            dragging={draggedTracks !== null}
-            onDropTrack={loadDroppedInto.a}
+            dragging={draggedTracks !== null || queueDrag !== null}
+            onDropTrack={dropOnDeckA}
             onLoadSelected={loadSelectedInto.a}
             onSkipTrack={skipTrackA}
+            playQueue={playQueue}
+            onPlayQueue={togglePlayQueue}
             selectedTrackId={selectedRow?.id ?? null}
             transportSlot={deckCount(layout) > 1 ? transportA : null}
             dual={deckCount(layout) > 1}
@@ -3842,8 +4035,9 @@ function AppBody() {
           ...(infoShown === null ? {} : { ["--info-w" as string]: `${infoShown}px` }),
         }}
         data-tree-collapsed={treeCollapsed ? "" : undefined}
-        data-info={infoOpen || myTagOpen ? "" : undefined}
+        data-info={infoOpen || myTagOpen || queueOpen ? "" : undefined}
         data-mytag={myTagOpen ? "" : undefined}
+        data-queue={queueOpen ? "" : undefined}
         data-sub={subOpen ? "" : undefined}
         data-sub-below={subOpen && subBelow ? "" : undefined}
         data-palette={paletteOpen ? "" : undefined}
@@ -4080,12 +4274,27 @@ function AppBody() {
             onEdit={runEdit}
           />
         ) : null}
+        {queueOpen ? (
+          <QueuePanel
+            className={spanRows ? styles.belowSpan : undefined}
+            entries={queue}
+            onChange={setQueue}
+            dragging={draggedTracks !== null}
+            onDropTracks={addDraggedToQueue}
+            onPlay={playQueueEntry}
+            onDragEntry={setQueueDrag}
+            onSave={saveQueueAsPlaylist}
+            readOnly={readOnly}
+          />
+        ) : null}
         <RightRail
           className={styles.rightRail}
+          queueOpen={queueOpen}
+          onToggleQueue={() => { setQueueOpen((open) => !open); setInfoOpen(false); setMyTagOpen(false); }}
           myTagOpen={myTagOpen}
-          onToggleMyTag={() => { setMyTagOpen((open) => !open); setInfoOpen(false); }}
+          onToggleMyTag={() => { setMyTagOpen((open) => !open); setInfoOpen(false); setQueueOpen(false); }}
           infoOpen={infoOpen}
-          onToggleInfo={() => { setInfoOpen((open) => !open); setMyTagOpen(false); }}
+          onToggleInfo={() => { setInfoOpen((open) => !open); setMyTagOpen(false); setQueueOpen(false); }}
           subOpen={subOpen}
           onToggleSub={() => setSubOpen((open) => !open)}
           subBelow={subBelow}

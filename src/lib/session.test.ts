@@ -52,6 +52,9 @@ describe("sanitiseSession", () => {
       waveformZoom: { a: 4, b: 32 },
       jumpSize: { a: "8bars", b: "fine" },
       dualControl: true,
+      queueOpen: false,
+      queue: [{ id: "q-1", row: { id: "100", title: "One", artist: "A" }, played: true }],
+      playQueue: true,
     };
     expect(sanitiseSession(session)).toEqual(session);
   });
@@ -235,6 +238,36 @@ it("drops cached OS date labels from a previous process but preserves the stored
   const restored = sanitiseSession({ rows: [{ id: "one", dateAdded: "2025-03-04", dateLabels: { dateAdded: "old OS pattern" } }] });
   expect(restored.rows[0]?.dateAdded).toBe("2025-03-04");
   expect(restored.rows[0]?.dateLabels).toBeUndefined();
+});
+
+describe("queue restoration", () => {
+  it("brings back the queue, its played marks, Play queue and the open panel through storage", () => {
+    const stored = {
+      ...DEFAULT_SESSION,
+      queueOpen: true,
+      playQueue: true,
+      queue: [
+        { id: "q-1", row: { id: "7", title: "One", artist: "A" }, played: true },
+        { id: "q-2", row: { id: "7", title: "One", artist: "A" }, played: false },
+      ],
+    };
+    // Through text, as localStorage keeps it.
+    const written = JSON.stringify(stored);
+    const restored = sanitiseSession(JSON.parse(written));
+    expect(restored.queueOpen).toBe(true);
+    expect(restored.playQueue).toBe(true);
+    expect(restored.queue).toEqual(stored.queue);
+  });
+
+  it("starts with an empty queue, Play queue off and the panel closed", () => {
+    expect(sanitiseSession({})).toMatchObject({ queueOpen: false, queue: [], playQueue: false });
+    expect(sanitiseSession({ queueOpen: "yes", queue: "x", playQueue: 1 })).toMatchObject({ queueOpen: false, queue: [], playQueue: false });
+  });
+
+  it("keeps the Queue panel closed when the information window or My Tag had the place", () => {
+    expect(sanitiseSession({ queueOpen: true, infoOpen: true }).queueOpen).toBe(false);
+    expect(sanitiseSession({ queueOpen: true, myTagOpen: true }).queueOpen).toBe(false);
+  });
 });
 
 describe("Summary header restoration", () => {

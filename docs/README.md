@@ -27,6 +27,7 @@ Commands in these guides run from the repository root unless stated otherwise.
 - [Backups](user/backups.md): backup contents, storage, and restoration.
 - [Waveform scrubbing](user/waveform-scrubbing.md): drag behavior and its audio filter.
 - [Sort by build-up](user/build-up-sort.md): sorting by the Preview column, what counts as a drop, and why a track can land somewhere unexpected.
+- [Queue](user/queue.md): lining up tracks for PLAYER 1, PLAY QUEUE, played marks, and saving the queue as a playlist.
 - [AppleScript](user/applescript.md): macOS automation, objects, commands, and examples.
 - [Linux](user/linux.md): starting a library from scratch without rekordbox, importing, and exporting to a USB stick.
 - [Homebrew](user/homebrew.md): installing and removing RBXport on macOS with a cask.

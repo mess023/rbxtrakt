@@ -178,7 +178,8 @@
     var(--tree-w, var(--s-tree-w)) var(--s-tree-gutter-w) 1fr
     var(--info-w, min(var(--s-info-w), 33%));
 }
-.body[data-sub][data-sub-below][data-mytag] {
+.body[data-sub][data-sub-below][data-mytag],
+.body[data-sub][data-sub-below][data-queue] {
   grid-template-columns:
     var(--tree-w, var(--s-tree-w)) var(--s-tree-gutter-w) 1fr
     var(--s-mytag-w);
@@ -217,14 +218,17 @@
 }
 
 /* The My Tag window in the information window's place, at its own fixed
-   width: rekordbox does not let it be dragged wider [OBS 7.2.14, #539]. */
-.body[data-mytag] {
+   width: rekordbox does not let it be dragged wider [OBS 7.2.14, #539]. The Queue
+   panel takes the same place at the same width. */
+.body[data-mytag],
+.body[data-queue] {
   grid-template-columns:
     var(--tree-w, var(--s-tree-w)) var(--s-tree-gutter-w) 1fr
     var(--s-mytag-w);
 }
 
-.body[data-sub][data-mytag] {
+.body[data-sub][data-mytag],
+.body[data-sub][data-queue] {
   grid-template-columns:
     var(--tree-w, var(--s-tree-w)) var(--s-tree-gutter-w) 1fr
     auto

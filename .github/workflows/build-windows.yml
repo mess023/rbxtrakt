@@ -223,6 +223,21 @@ jobs:
           pnpm exec vitest run src/lib/viewSpec.test.ts src/views/browser/WaveformPreview.test.tsx src/views/browser/WaveformPreview.palette.test.tsx src/views/browser/TrackTable.buildup.test.tsx || failed=1
           exit "$failed"
 
+      # The files of the play queue that no step above lints or runs. Every
+      # command always runs, so one run reports on all of them.
+      #
+      # ESLint and vitest gate the whole of each file, the code and tests from
+      # before this work included: RightRail.tsx, icons.tsx and DualDeck.tsx
+      # were not linted in CI until now.
+      - name: Lint and test the play queue (frontend)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          failed=0
+          pnpm exec eslint src/lib/playQueue.ts src/lib/playQueue.test.ts src/views/browser/QueuePanel.tsx src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.tsx src/views/browser/RightRail.test.tsx src/components/icons.tsx src/views/player/DualDeck.tsx e2e/browser-chrome.spec.ts --max-warnings 0 || failed=1
+          pnpm exec vitest run src/lib/playQueue.test.ts src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.test.tsx || failed=1
+          exit "$failed"
+
       # No -D warnings: pedantic warnings elsewhere in these crates, or ones a
       # newer toolchain adds, must not block the installer. The step fails on
       # any diagnostic in a file the Last played, Delete File or build-up sort

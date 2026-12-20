@@ -1094,6 +1094,16 @@
 .chip[data-on] { border-color: var(--c-pad-active); background: var(--c-pad-active); color: var(--c-icon-on); }
 .chip:hover:not(:disabled) { background: #243062; border-color: #999EB5; color: #fff; }
 .chip[data-on]:hover:not(:disabled) { background: #4a82ed; border-color: #4a82ed; }
+/* PLAY QUEUE is longer than AU, MA or Q. A longer translation is cut short;
+   the tooltip has the whole of it. */
+.queueChip {
+  width: auto;
+  max-width: 96px;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* The beat count is the auto loop's button: a press loops that many beats
    from the head, and lit it is the loop that is playing. IN and RELOOP light

@@ -1,0 +1,104 @@
+/* The Queue panel, in the place My Tag and Information share, at My Tag's
+   width. Its rows use My Tag's row height and colours. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding-left: 1px;
+  background: var(--c-black);
+  font-family: var(--f-ui);
+  font-size: var(--f-size-info);
+  user-select: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--s-mytag-row-h);
+  padding: 0 4px 0 var(--s-mytag-heading-x);
+  background: var(--c-mytag-heading);
+  color: var(--c-mytag-heading-text);
+  white-space: nowrap;
+}
+.heading { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.save {
+  flex: none;
+  padding: 0 8px;
+  border: 1px solid var(--c-outline);
+  border-radius: 2px;
+  background: var(--c-panel);
+  color: var(--c-text);
+  font: inherit;
+  cursor: default;
+}
+.save:hover:not(:disabled) { border-color: var(--c-accent); }
+.save:disabled { color: var(--c-mytag-text-off); }
+.save:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.options:focus-visible { outline: 1px solid var(--c-accent); outline-offset: -1px; }
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--s-mytag-row-h);
+  padding: 0 6px 0 var(--s-mytag-name-x);
+  color: var(--c-mytag-text);
+  white-space: nowrap;
+}
+/* Played from the queue: white turns grey, as asked for. */
+.row[data-played] { color: var(--c-text-dim); }
+.row[data-selected] { background: var(--c-select); }
+
+.title,
+.artist { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.title { flex: 3; }
+.artist { flex: 2; opacity: 0.8; }
+
+/* Where a drop would land: a line on the row's edge, as the track list draws it. */
+.row[data-drop]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--c-accent);
+  pointer-events: none;
+}
+.row[data-drop="above"]::after { top: 0; }
+.row[data-drop="below"]::after { bottom: 0; }
+
+.empty {
+  margin: 12px var(--s-mytag-name-x);
+  color: var(--c-mytag-text-off);
+  white-space: normal;
+}
+
+/* The name field in the save dialog. */
+.nameLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 18px;
+}
+.nameInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--s-pref-button-h);
+  padding: 0 6px;
+  border: 1px solid var(--c-outline);
+  border-radius: 2px;
+  background: var(--c-panel);
+  color: var(--c-text);
+  font: inherit;
+}
+.nameInput:focus { outline: 1px solid var(--c-accent); outline-offset: 0; }

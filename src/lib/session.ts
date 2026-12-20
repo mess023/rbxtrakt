@@ -17,6 +17,7 @@
  * value can be anything at all; none of those may produce a broken window.
  */
 import { DEFAULT_PALETTE, sanitisePalette, type PaletteState } from "@/lib/palette";
+import { sanitiseQueue, type QueueEntry } from "./playQueue";
 import { asLayout, type PlayerLayout } from "./layout";
 import { DETAIL_BARS, JUMP_SIZE_ID, JUMP_SIZES, ZOOM_STEPS } from "./player";
 import type { RowDto, SortColumn, TreeNode } from "@/ipc/types";
@@ -95,6 +96,12 @@ export interface Session {
   jumpSize: { a: string; b: string };
   /** Whether DUAL CONTROL, which links both decks' zoom and beat jump, was on. */
   dualControl: boolean;
+  /** The Queue panel, which shares the information window's place. */
+  queueOpen: boolean;
+  /** The queue's entries, in order, with their played marks. */
+  queue: QueueEntry[];
+  /** Deck 1's Play queue switch. */
+  playQueue: boolean;
 }
 
 /**
@@ -157,6 +164,9 @@ export const DEFAULT_SESSION: Session = {
   waveformZoom: { a: DETAIL_BARS, b: DETAIL_BARS },
   jumpSize: { a: JUMP_SIZE_ID, b: JUMP_SIZE_ID },
   dualControl: false,
+  queueOpen: false,
+  queue: [],
+  playQueue: false,
 };
 
 /** Every sort column, so a new one cannot be left out of what is restored. */
@@ -283,6 +293,10 @@ export function sanitiseSession(value: unknown): Session {
           }
         : { a: JUMP_SIZE_ID, b: JUMP_SIZE_ID },
     dualControl: raw.dualControl === true,
+    // One of the three at most: they share a place.
+    queueOpen: raw.queueOpen === true && raw.infoOpen !== true && raw.myTagOpen !== true,
+    queue: sanitiseQueue(raw.queue),
+    playQueue: raw.playQueue === true,
   };
 }
 

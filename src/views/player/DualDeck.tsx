@@ -45,6 +45,8 @@ export interface DualHeadProps {
   synced: boolean;
   isMaster: boolean;
   onMaster: (() => void) | undefined;
+  /** Deck 1's Play queue button, in the free cell above the readouts. */
+  queueToggle?: ReactNode;
 }
 
 /**
@@ -56,7 +58,7 @@ export interface DualHeadProps {
  * it there, and the row itself is the same either way up.
  */
 export const DualHead = memo(function DualHead({
-  track, positionSource, total, sleeve, keyControl, bpmX100, baseBpmX100, onBpmChange, onBeatSync, synced, isMaster, onMaster,
+  track, positionSource, total, sleeve, keyControl, bpmX100, baseBpmX100, onBpmChange, onBeatSync, synced, isMaster, onMaster, queueToggle,
 }: DualHeadProps) {
   const tip = useTooltip();
   return (
@@ -71,6 +73,7 @@ export const DualHead = memo(function DualHead({
         </span>
       </div>
       <div className={styles.right}>
+        {queueToggle ? <span className={styles.queue}>{queueToggle}</span> : null}
         {/* Rekordbox's readouts, hairline-separated: the remaining and
             elapsed times share a cell, then the key, then the BPM. Drawn
             only with a track, as the one-deck title row does. */}

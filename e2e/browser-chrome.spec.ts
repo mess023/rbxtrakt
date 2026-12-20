@@ -47,17 +47,18 @@ const rail = (page: Page) => page.getByRole("toolbar", { name: "Browser panels" 
 
 test("the browser panel buttons are centred in the measured column width", async ({ page }) => {
   const buttons = rail(page).getByRole("button");
-  await expect(buttons).toHaveCount(5);
-  await expect(buttons.nth(0)).toHaveAccessibleName("My Tag");
-  await expect(buttons.nth(1)).toHaveAccessibleName("Information");
-  await expect(buttons.nth(2)).toHaveAccessibleName("Sub-Browser Window");
+  await expect(buttons).toHaveCount(6);
+  await expect(buttons.nth(0)).toHaveAccessibleName("Queue");
+  await expect(buttons.nth(1)).toHaveAccessibleName("My Tag");
+  await expect(buttons.nth(2)).toHaveAccessibleName("Information");
+  await expect(buttons.nth(3)).toHaveAccessibleName("Sub-Browser Window");
 
-  await expect(buttons.nth(3)).toHaveAccessibleName("Horizontal Sub-Browser");
-  await expect(buttons.nth(4)).toHaveAccessibleName("Playlist Palette");
+  await expect(buttons.nth(4)).toHaveAccessibleName("Horizontal Sub-Browser");
+  await expect(buttons.nth(5)).toHaveAccessibleName("Playlist Palette");
 
   const column = await rail(page).boundingBox();
-  const info = await buttons.nth(1).boundingBox();
-  const sub = await buttons.nth(2).boundingBox();
+  const info = await buttons.nth(2).boundingBox();
+  const sub = await buttons.nth(3).boundingBox();
   const width = await token(page, "--s-right-rail-w");
   const box = await token(page, "--s-right-rail-button");
   const inset = await token(page, "--s-right-rail-inset");

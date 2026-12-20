@@ -1,0 +1,97 @@
+/**
+ * The queue: tracks lined up to play next on deck 1.
+ *
+ * Tracks are dragged into the Queue panel from any track list. With Play
+ * queue switched on in deck 1, the end of a track loads the first entry that
+ * has not been played yet and plays it. An entry started on deck 1 from the
+ * queue stays in the list, marked played (drawn grey), so it can be played
+ * again by hand but is never picked as the next one.
+ *
+ * Each entry keeps a snapshot of its row, so the panel can list it and deck 1
+ * can load it after a restart, before any track list has been read. The same
+ * track can be queued more than once; each entry has its own id.
+ *
+ * Pure transitions only, so the ordering rules are testable without a deck.
+ */
+import type { RowDto } from "@/ipc/types";
+
+export interface QueueEntry {
+  /** The entry's own id, not the track's: one track can be queued twice. */
+  id: string;
+  /** The track as it was when it was queued. `row.id` is the track id. */
+  row: RowDto;
+  /** Started on deck 1 from the queue. */
+  played: boolean;
+}
+
+/**
+ * The most entries the queue holds. Each keeps a full row, and the queue is
+ * stored with the session under one localStorage quota: a session that does
+ * not fit is not saved at all. Adding stops here, and a restore is cut here.
+ */
+export const QUEUE_LIMIT = 1000;
+
+/** The entry Play queue plays next: the first, top to bottom, not yet played. */
+export function nextUnplayed(entries: readonly QueueEntry[]): QueueEntry | null {
+  return entries.find((entry) => !entry.played) ?? null;
+}
+
+/**
+ * `rows` as new, unplayed entries, inserted before index `at`: as many as fit
+ * under `QUEUE_LIMIT`.
+ */
+export function queueRows(entries: readonly QueueEntry[], rows: readonly RowDto[], at: number): QueueEntry[] {
+  const index = Math.max(0, Math.min(at, entries.length));
+  const added = rows.slice(0, Math.max(0, QUEUE_LIMIT - entries.length)).map((row) => ({ id: crypto.randomUUID(), row, played: false }));
+  return [...entries.slice(0, index), ...added, ...entries.slice(index)];
+}
+
+/** The entries in `ids` marked played, or unplayed with `played` false. */
+export function markPlayed(entries: readonly QueueEntry[], ids: Iterable<string>, played = true): QueueEntry[] {
+  const marked = new Set(ids);
+  return entries.map((entry) => (marked.has(entry.id) && entry.played !== played ? { ...entry, played } : entry));
+}
+
+/** Every played mark taken off. */
+export function clearPlayed(entries: readonly QueueEntry[]): QueueEntry[] {
+  return markPlayed(entries, entries.map((entry) => entry.id), false);
+}
+
+/**
+ * The entries in `ids` moved, in their own order, into the gap before index
+ * `at` of the list as it was before the move (`entries.length` for the end).
+ */
+export function moveEntries(entries: readonly QueueEntry[], ids: ReadonlySet<string>, at: number): QueueEntry[] {
+  const moving = entries.filter((entry) => ids.has(entry.id));
+  if (moving.length === 0) return [...entries];
+  const stays = (entry: QueueEntry) => !ids.has(entry.id);
+  return [...entries.slice(0, at).filter(stays), ...moving, ...entries.slice(at).filter(stays)];
+}
+
+export function removeEntries(entries: readonly QueueEntry[], ids: ReadonlySet<string>): QueueEntry[] {
+  return entries.filter((entry) => !ids.has(entry.id));
+}
+
+/**
+ * A stored queue made safe to show: entries that are not objects with an id
+ * and a row carrying a string id, title and artist are dropped, as are repeated
+ * entry ids, and the list stops at `QUEUE_LIMIT`.
+ */
+export function sanitiseQueue(value: unknown): QueueEntry[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const entries: QueueEntry[] = [];
+  for (const item of value) {
+    if (entries.length >= QUEUE_LIMIT) break;
+    if (typeof item !== "object" || item === null) continue;
+    const { id, row, played } = item as { id?: unknown; row?: unknown; played?: unknown };
+    if (typeof id !== "string" || seen.has(id) || typeof row !== "object" || row === null) continue;
+    const fields = row as { id?: unknown; title?: unknown; artist?: unknown };
+    if (typeof fields.id !== "string" || typeof fields.title !== "string" || typeof fields.artist !== "string") continue;
+    // Date labels are formatted for the locale of the day; the list reads them again.
+    const { dateLabels: _oldLocale, ...kept } = row as RowDto;
+    seen.add(id);
+    entries.push({ id, row: kept, played: played === true });
+  }
+  return entries;
+}

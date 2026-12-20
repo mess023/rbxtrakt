@@ -308,6 +308,13 @@ export const MyTagIcon = (props: IconProps) => (
   </svg>
 );
 
+/** The Queue panel's box in the icon column: a list with a play mark beside it. */
+export const QueueIcon = (props: IconProps) => (
+  <svg viewBox="0 0 18 18" aria-hidden focusable="false" {...props}>
+    <rect x="3" y="4.2" width="9" height="1.6" fill="currentColor"/> <rect x="3" y="8.2" width="9" height="1.6" fill="currentColor"/> <rect x="3" y="12.2" width="6" height="1.6" fill="currentColor"/> <path d="M11 10.6v4.8l4-2.4z" fill="currentColor"/>
+  </svg>
+);
+
 export const NoteIcon = (props: IconProps) => (
   <svg viewBox="0 0 14 12" aria-hidden focusable="false" {...props}>
     <path d="M9 0v8.2a2.3 2.3 0 1 1-1.4-2.1V2.2L4 3.2v6.2a2.3 2.3 0 1 1-1.4-2.1V1.6z" fill="currentColor"/>

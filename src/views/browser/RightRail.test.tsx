@@ -43,6 +43,28 @@ describe("RightRail Horizontal Sub-Browser button", () => {
   });
 });
 
+describe("RightRail Queue button", () => {
+  it("is the top box, above My Tag, and toggles the queue", () => {
+    const onToggleQueue = vi.fn();
+    act(() => {
+      root.render(
+        <RightRail queueOpen onToggleQueue={onToggleQueue} myTagOpen={false} onToggleMyTag={vi.fn()} infoOpen={false}
+          onToggleInfo={vi.fn()} subOpen={false} onToggleSub={vi.fn()} />,
+      );
+    });
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")];
+    expect(buttons.map((b) => b.getAttribute("aria-label")).slice(0, 2)).toEqual(["Queue", "My Tag"]);
+    expect(buttons[0]?.getAttribute("aria-pressed")).toBe("true");
+    act(() => buttons[0]!.click());
+    expect(onToggleQueue).toHaveBeenCalledOnce();
+  });
+
+  it("is absent unless the shell offers it", () => {
+    render();
+    expect(host.querySelector('[aria-label="Queue"]')).toBeNull();
+  });
+});
+
 describe("RightRail Playlist Palette button", () => {
   it("toggles the palette independently of the sub-browser", () => {
     const onTogglePalette = vi.fn();

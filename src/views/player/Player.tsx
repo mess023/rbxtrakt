@@ -296,6 +296,13 @@ export interface PlayerProps {
    */
   onSkipTrack?: ((direction: "previous" | "next", playing: boolean) => void) | undefined;
   /**
+   * Deck 1's Play queue switch: on, the end of a track loads and plays the
+   * next unplayed track of the Queue panel. The button is drawn only with
+   * `onPlayQueue`.
+   */
+  playQueue?: boolean;
+  onPlayQueue?: (() => void) | undefined;
+  /**
    * The id of the highlighted browser row, so Enter can load it onto Player 1
    * and — when this deck is already playing — carry the sound straight into it.
    */
@@ -911,7 +918,7 @@ export const Player = memo(function Player({
   bars: linkedBars, onBars, jumpSize: linkedJump, onJumpSize,
   publishSync, peerSync, isMaster = false, onMaster, synced = false, syncOn = synced, onSyncToggle, onStartPlaying, onMasterPlayback, onLoadedTrack,
   leaderBpmX100 = null, onPlayingBpm, onKeyShift, onGridNudge, publishGridFollow, readOnly = false,
-  drawing = false,
+  drawing = false, playQueue = false, onPlayQueue,
 }: PlayerProps) {
   const playback = usePlayback(track?.id ?? null, deck, false, loadIntent);
   useEffect(() => { onLoadedTrack?.(playback.loadedTrack); }, [onLoadedTrack, playback.loadedTrack]);
@@ -2375,6 +2382,22 @@ export const Player = memo(function Player({
     onDropTrack?.();
   };
 
+  // Play queue: deck 1 only, in every layout that shows it. Memoized so the
+  // memoized simple player and two-deck head keep their props stable.
+  const queueToggle = useMemo(() => onPlayQueue ? (
+    <button
+      type="button"
+      className={`${styles.chip} ${styles.queueChip}`}
+      aria-label="Play queue"
+      aria-pressed={playQueue}
+      data-on={playQueue ? "" : undefined}
+      title={tip("Play queue: when a track ends, load and play the next unplayed track from the Queue panel.")}
+      onClick={onPlayQueue}
+    >
+      PLAY QUEUE
+    </button>
+  ) : null, [onPlayQueue, playQueue, tip]);
+
   // The simple player is this deck drawn as one strip. Everything above —
   // the engine, the cues, the frame loop, the keys — is still this
   // component's, which is what keeps the track playing across the switch.
@@ -2408,6 +2431,7 @@ export const Player = memo(function Player({
         onEject={onEject}
         onLoadSelected={onLoadSelected}
         drawn={hasWaveform}
+        queueToggle={queueToggle}
       />
     );
   }
@@ -2663,6 +2687,7 @@ export const Player = memo(function Player({
             synced={syncOn}
             isMaster={isMaster}
             onMaster={onMaster}
+            queueToggle={queueToggle}
           />
         ) : (
         <div className={styles.head}>
@@ -2680,6 +2705,7 @@ export const Player = memo(function Player({
               <TempoToggle className={styles.readout} bpmX100={Math.round(bpmX100 * playback.tempo)} baseBpmX100={bpmX100} onBpmChange={setDisplayedBpm} />
             </>
           ) : null}
+          {queueToggle}
           {/* Sync belongs to the two-deck layouts and to nothing else: one
               deck has nothing to sync to and nothing to be master of. */}
           {peerSync ? (
