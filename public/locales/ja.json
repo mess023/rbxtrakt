@@ -2031,7 +2031,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "このアプリで途切れずに90秒再生された最後の日時、またはrekordboxの演奏履歴にある時刻付きの最新の再生",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "クリックするとビルドアップの長さで並べ替えます。ビルドアップはドロップ（波形が太く赤くなる位置）より前の部分です。ドロップのないトラックが最も静かなものから先頭に並び、その後にビルドアップの長いトラックが続きます。",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "クリックするとビルドアップの長さで並べ替えます。ビルドアップはドロップ（連続したビートが始まる位置）より前の部分です。ビートのないトラックが最も静かなものから先頭に並び、その後にビルドアップの長いトラックが続きます。",
   "Queue": "キュー",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "キュー：次に再生するトラックの一覧です。トラックをここにドラッグします。PLAYER 1 でキュー再生がオンのとき、トラックが終わるたびにここにある次のトラックが続きます。",
   "Save as playlist": "プレイリストとして保存",

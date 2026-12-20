@@ -2021,7 +2021,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Wann der Track zuletzt 90 Sekunden ohne Unterbrechung in dieser App lief, oder seine letzte Wiedergabe mit Uhrzeit in einem rekordbox-Verlauf",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Klicken Sie, um nach dem Build-up zu sortieren. Das ist der Teil vor dem Drop, der Stelle, an der die Wellenform dick und rot wird. Tracks ohne Drop stehen ganz oben, die ruhigsten zuerst, danach die längsten Build-ups.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Klicken Sie, um nach dem Build-up zu sortieren. Das ist der Teil vor dem Drop, der Stelle, an der der durchgehende Beat einsetzt. Tracks ohne Beat stehen ganz oben, die ruhigsten zuerst, danach die längsten Build-ups.",
   "Queue": "Warteschlange",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Warteschlange: die Titel, die als Nächstes gespielt werden. Ziehen Sie Titel hierher; ist „Warteschlange abspielen“ in PLAYER 1 aktiv, folgt auf jeden beendeten Titel der nächste von hier.",
   "Save as playlist": "Als Wiedergabeliste speichern",

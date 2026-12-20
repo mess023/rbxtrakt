@@ -62,7 +62,7 @@ export const CATALOGUE: readonly ColumnSpec[] = [
   // descending (`nextSort`).
   {
     key: "preview", label: "Preview", width: 128, sortable: true,
-    tooltip: "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.",
+    tooltip: "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.",
   },
   // rekordbox's upper-part Artwork column is header id 60, added at 80 with
   // a minimum and maximum of 80 and flags 13 (visible, draggable, on the

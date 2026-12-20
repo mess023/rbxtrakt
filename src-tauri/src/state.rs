@@ -889,8 +889,8 @@ impl AppState {
         Some((fresh.clone(), inner.location.as_ref()?.share_root.clone()))
     }
 
-    /// One row's build-up outcome, through the store. This looks at a file,
-    /// so the caller holds no state lock.
+    /// One row's build-up outcome, through the store, for the track's length
+    /// and tempo. This looks at a file, so the caller holds no state lock.
     fn read_buildup(
         &self, library: &Library, row: rbl_index::Row, fresh: &HashMap<String, String>, share: &std::path::Path,
     ) -> rbl_index::Buildup {
@@ -898,7 +898,9 @@ impl AppState {
         let file = Self::link_analysis_path(library, index, fresh)
             .and_then(|relative| crate::buildup::overview_file(share, relative));
         file.map_or(rbl_index::Buildup::NotAnalysed, |file| {
-            self.buildup.outcome(&file, library.length_sec.get(index).copied().unwrap_or(0))
+            let duration = library.length_sec.get(index).copied().unwrap_or(0);
+            let bpm_x100 = library.bpm_x100.get(index).copied().unwrap_or(0);
+            self.buildup.outcome(&file, duration, bpm_x100)
         })
     }
 

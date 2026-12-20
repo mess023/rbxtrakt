@@ -2,9 +2,9 @@
 //! read from the analysis files and kept on disk between runs.
 //!
 //! The rule is [`rbl_index::buildup`]. This module gives it what it reads, a
-//! track's colour overview ([`read_overview`]), and keeps what it found in a
-//! file of the app's own ([`Store`]), so only the first sort ever reads every
-//! analysis file.
+//! track's colour overview and colour detail ([`read_overview`]) and its
+//! tempo, and keeps what it found in a file of the app's own ([`Store`]), so
+//! only the first sort ever reads every analysis file.
 //!
 //! The file is a cache and nothing else: every outcome in it can be read
 //! again from the analysis files, so a file that is missing, damaged or
@@ -24,19 +24,26 @@ use serde::{Deserialize, Serialize};
 pub const FILE: &str = "buildup.json";
 
 /// What the file holds outcomes of: this format, read by this rule. A file
-/// with another number is ignored, so raise it whenever [`Buildup::of`] or
-/// one of its constants changes, or the outcomes kept from before would
-/// outlive the change. Version 1 was the bass of the three-band overview,
-/// version 2 the build-up in seconds.
-const VERSION: u32 = 3;
+/// with another number is ignored, so raise it whenever
+/// [`Buildup::with_beat`] or one of its constants changes, or the outcomes
+/// kept from before would outlive the change. Version 1 was the bass of the
+/// three-band overview, version 2 the build-up in seconds, version 3 the
+/// overview-only share.
+const VERSION: u32 = 4;
 
-/// The waveform the rule reads: the 1,200-column colour overview (`PWV4` in
-/// the `.EXT`), six bytes a column: height, two unused, red, green, blue.
+/// The waveforms the rule reads, both in the `.EXT`: the 1,200-column colour
+/// overview (`PWV4`), six bytes a column: height, two unused, red, green,
+/// blue;
 const OVERVIEW: &str = "colour";
+/// and the colour detail (`PWV5`), two bytes an entry, 150 entries a second.
+const DETAIL: &str = "colourDetail";
 
 /// The longest overview that is read. A real one is 7,200 bytes; a section
 /// that claims more than this is not one.
 const MAX_OVERVIEW_BYTES: u64 = 1 << 20;
+/// The longest detail that is read: 300 bytes a second, so this is over
+/// seven hours; a section that claims more is not one.
+const MAX_DETAIL_BYTES: u64 = 8 << 20;
 
 /// Where the installed app keeps the store: its own data folder, beside the
 /// Last played log and by the same rule ([`crate::last_played::default_path`]),
@@ -72,51 +79,79 @@ fn word(frame: &[u8], at: usize) -> u64 {
     bytes.map_or(0, |bytes| u64::from(u32::from_be_bytes(bytes)))
 }
 
-/// The overview's bytes in the analysis file at `path`.
+/// The waveforms the rule reads from one analysis file, each empty when the
+/// file does not hold a whole one.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Waveforms {
+    /// The colour overview (`PWV4`).
+    pub(crate) overview: Vec<u8>,
+    /// The colour detail (`PWV5`).
+    pub(crate) detail: Vec<u8>,
+}
+
+/// The `len` bytes at `from` in `file`; empty when that is more than `cap`
+/// or the file ends first. A section that claims more than any real one, or
+/// is cut short, is absent, as it is for the reader of whole files.
+fn payload(file: &mut std::fs::File, from: u64, len: u64, cap: u64) -> std::io::Result<Vec<u8>> {
+    if len > cap {
+        return Ok(Vec::new());
+    }
+    file.seek(SeekFrom::Start(from))?;
+    let mut bytes = Vec::new();
+    file.by_ref().take(len).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 != len {
+        bytes.clear();
+    }
+    Ok(bytes)
+}
+
+/// The overview's and the detail's bytes in the analysis file at `path`.
 ///
-/// Reads the section frames and the overview alone, seeking past the rest:
-/// the full-resolution waveforms in the same file are a hundred kilobytes
-/// and more. Empty when the file holds no overview, or is not an analysis
+/// Reads the section frames and those two sections alone, in one walk,
+/// seeking past the rest: the other full-resolution waveforms in the same
+/// file are a hundred kilobytes and more. The walk ends once both are read,
+/// at the end of the file, or at a frame that names lengths it cannot have,
+/// keeping what it read before. Both empty when the file is not an analysis
 /// file; an error only when the file cannot be read.
-pub(crate) fn read_overview(path: &Path) -> std::io::Result<Vec<u8>> {
+pub(crate) fn read_overview(path: &Path) -> std::io::Result<Waveforms> {
     const FRAME: u64 = rbl_anlz::SECTION_FRAME as u64;
-    let (_, tag, _) = crate::commands::waveform_layout(OVERVIEW);
+    let (_, overview_tag, _) = crate::commands::waveform_layout(OVERVIEW);
+    let (_, detail_tag, _) = crate::commands::waveform_layout(DETAIL);
+    let mut found = Waveforms::default();
     let mut file = std::fs::File::open(path)?;
     let Some(head) = frame(&mut file)? else {
-        return Ok(Vec::new());
+        return Ok(found);
     };
     let mut at = word(&head, 4);
     if !head.starts_with(b"PMAI") || at < FRAME {
-        return Ok(Vec::new());
+        return Ok(found);
     }
+    let (mut overview_seen, mut detail_seen) = (false, false);
     loop {
         file.seek(SeekFrom::Start(at))?;
         let Some(section) = frame(&mut file)? else {
-            return Ok(Vec::new());
+            break;
         };
         let (header, len) = (word(&section, 4), word(&section, 8));
         // What `rbl_anlz::parse` refuses the whole file for. It also keeps
         // every section at least a frame long, so the walk always ends.
         if header < FRAME || header > len {
-            return Ok(Vec::new());
+            break;
         }
-        if section.starts_with(&tag) {
-            let payload = len - header;
-            if payload > MAX_OVERVIEW_BYTES {
-                return Ok(Vec::new());
-            }
-            file.seek(SeekFrom::Start(at + header))?;
-            let mut bytes = Vec::new();
-            file.by_ref().take(payload).read_to_end(&mut bytes)?;
-            // A section cut short is no overview, as it is for the reader
-            // of whole files.
-            if bytes.len() as u64 != payload {
-                return Ok(Vec::new());
-            }
-            return Ok(bytes);
+        // The first section of each tag counts.
+        if !overview_seen && section.starts_with(&overview_tag) {
+            overview_seen = true;
+            found.overview = payload(&mut file, at + header, len - header, MAX_OVERVIEW_BYTES)?;
+        } else if !detail_seen && section.starts_with(&detail_tag) {
+            detail_seen = true;
+            found.detail = payload(&mut file, at + header, len - header, MAX_DETAIL_BYTES)?;
+        }
+        if overview_seen && detail_seen {
+            break;
         }
         at += len;
     }
+    Ok(found)
 }
 
 /// What tells one writing of a file from the next: when it was last
@@ -132,7 +167,7 @@ fn stamp(file: &Path) -> Option<(u64, u64)> {
     Some((modified, metadata.len()))
 }
 
-/// One overview's outcome, and what it was read from.
+/// One analysis file's outcome, and what it was read from.
 // ponytail: serde_json parses a float to within one ulp unless its
 // `float_roundtrip` feature is on, so a kept outcome can differ from a fresh
 // read in the last bit; that only reorders tracks whose outcomes tie.
@@ -145,6 +180,9 @@ struct Entry {
     /// The track's length in seconds when it was read: the rule measures
     /// its windows in it, so another length is another outcome.
     duration: u32,
+    /// The track's tempo in hundredths of a BPM when it was read: the rule
+    /// looks for the beat at it, so another tempo is another outcome.
+    bpm: u32,
     outcome: Buildup,
 }
 
@@ -166,7 +204,7 @@ impl Entry {
 #[derive(Deserialize)]
 struct Stored {
     version: u32,
-    /// By the path of each overview file.
+    /// By the path of each analysis file.
     entries: HashMap<String, Entry>,
 }
 
@@ -202,12 +240,12 @@ struct Cache {
     unsaved: bool,
 }
 
-/// The build-up outcomes kept between runs, by overview file.
+/// The build-up outcomes kept between runs, by analysis file.
 ///
-/// An entry is one overview file's outcome: it is identified by that file's
+/// An entry is one analysis file's outcome: it is identified by that file's
 /// path, and holds only while the file's modification time and size and the
-/// track's length are the ones it was read with. Anything else is read from
-/// the analysis file again, which replaces the entry.
+/// track's length and tempo are the ones it was read with. Anything else is
+/// read from the analysis file again, which replaces the entry.
 // ponytail: an entry whose file is gone is never dropped, so the file grows
 // by about 200 bytes for every analysis file that is ever replaced by one at
 // another path. If that shows, keep only the entries a whole-library read
@@ -230,30 +268,35 @@ impl Store {
         work(entries.get_or_insert_with(|| read(&self.path)), unsaved)
     }
 
-    /// What the rule makes of the overview in `file`, for a track
-    /// `duration` seconds long: the kept outcome while it holds, at the cost
-    /// of one look at the file's metadata, and otherwise read from the file
-    /// and kept. A file that is not there, or cannot be read, is not
-    /// analysed and is not kept.
-    pub fn outcome(&self, file: &Path, duration: u32) -> Buildup {
+    /// What the rule makes of the waveforms in `file`, for a track
+    /// `duration` seconds long at `bpm_x100` hundredths of a BPM: the kept
+    /// outcome while it holds, at the cost of one look at the file's
+    /// metadata, and otherwise read from the file and kept. A file that is
+    /// not there, or cannot be read, is not analysed and is not kept.
+    pub fn outcome(&self, file: &Path, duration: u32, bpm_x100: u32) -> Buildup {
         let Some((modified, size)) = stamp(file) else {
             return Buildup::NotAnalysed;
         };
         let key = file.to_string_lossy();
         let kept = self.with_entries(|entries, _| entries.get(&*key).copied());
         let holds = |entry: &Entry| {
-            entry.modified == modified && entry.size == size && entry.duration == duration && entry.is_sound()
+            entry.modified == modified
+                && entry.size == size
+                && entry.duration == duration
+                && entry.bpm == bpm_x100
+                && entry.is_sound()
         };
         if let Some(entry) = kept.filter(holds) {
             return entry.outcome;
         }
         // The file is read with the store unlocked: other rows go on.
-        let Ok(overview) = read_overview(file) else {
+        let Ok(waveforms) = read_overview(file) else {
             return Buildup::NotAnalysed;
         };
-        let outcome = Buildup::of(&overview, duration);
+        let bpm = f64::from(bpm_x100) / 100.0;
+        let outcome = Buildup::with_beat(&waveforms.overview, &waveforms.detail, duration, bpm);
         self.with_entries(|entries, unsaved| {
-            entries.insert(key.into_owned(), Entry { modified, size, duration, outcome });
+            entries.insert(key.into_owned(), Entry { modified, size, duration, bpm: bpm_x100, outcome });
             *unsaved = true;
         });
         outcome
@@ -326,6 +369,12 @@ mod tests {
 
     const NO_DROP: Buildup = Buildup::NoDrop { calm: 0.0 };
 
+    /// The tests' tracks' tempo, in hundredths of a BPM. With [`ext`] (no
+    /// colour detail) the overview alone decides; with [`ext_with`] the
+    /// tempo selects the beat rule. It also decides which kept outcomes
+    /// hold.
+    const TEMPO: u32 = 12_800;
+
     fn colour(segments: Segments) -> Vec<u8> {
         segments
             .iter()
@@ -336,15 +385,36 @@ mod tests {
             .collect()
     }
 
-    /// An `.EXT` with the scrolling waveforms first and the overview last,
-    /// so a file cut short loses the overview.
+    /// An `.EXT` with a scrolling waveform first and the overview last, so
+    /// a file cut short loses the overview. It has no colour detail, so the
+    /// outcomes are the overview-only rule's.
     fn ext(overview: &[u8]) -> Vec<u8> {
+        let mut file = rbl_anlz::AnlzBuilder::new();
+        file.path("/music/a.mp3").waveform_scroll(b"PWV3", 1, &vec![9; 300_000]).waveform_scroll(b"PWV4", 6, overview);
+        file.finish()
+    }
+
+    /// An `.EXT` with a scrolling waveform, the overview, and the colour
+    /// detail last, so a file cut short loses the detail first.
+    fn ext_with(overview: &[u8], detail: &[u8]) -> Vec<u8> {
         let mut file = rbl_anlz::AnlzBuilder::new();
         file.path("/music/a.mp3")
             .waveform_scroll(b"PWV3", 1, &vec![9; 300_000])
-            .waveform_scroll(b"PWV5", 2, &vec![9; 300_000])
-            .waveform_scroll(b"PWV4", 6, overview);
+            .waveform_scroll(b"PWV4", 6, overview)
+            .waveform_scroll(b"PWV5", 2, detail);
         file.finish()
+    }
+
+    /// A colour detail of `entries` entries that counts up, so a misplaced
+    /// byte shows.
+    fn counting(entries: usize) -> Vec<u8> {
+        (0..entries).flat_map(|entry| (entry as u16).to_be_bytes()).collect()
+    }
+
+    /// A colour detail of four minutes without any red: no beat at any
+    /// tempo.
+    fn beatless() -> Vec<u8> {
+        vec![0; 240 * 150 * 2]
     }
 
     fn modified(file: &Path) -> std::time::SystemTime {
@@ -362,10 +432,57 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("ANLZ0000.EXT");
         std::fs::write(&file, ext(&colour(LONG))).unwrap();
-        let overview = read_overview(&file).unwrap();
-        assert_eq!(overview, colour(LONG));
+        let read = read_overview(&file).unwrap();
+        assert_eq!(read.overview, colour(LONG));
+        assert_eq!(read.detail, Vec::<u8>::new(), "no colour detail");
         let whole = rbl_anlz::Anlz::read(&file).unwrap();
-        assert_eq!(whole.waveform(b"PWV4").unwrap(), (6, overview.as_slice()));
+        assert_eq!(whole.waveform(b"PWV4").unwrap(), (6, read.overview.as_slice()));
+    }
+
+    #[test]
+    fn the_overview_and_the_colour_detail_are_read_in_the_same_walk() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("ANLZ0000.EXT");
+        let detail = counting(36_000);
+        std::fs::write(&file, ext_with(&colour(LONG), &detail)).unwrap();
+        let read = read_overview(&file).unwrap();
+        assert_eq!(read, Waveforms { overview: colour(LONG), detail: detail.clone() });
+        let whole = rbl_anlz::Anlz::read(&file).unwrap();
+        assert_eq!(whole.waveform(b"PWV5").unwrap(), (2, read.detail.as_slice()));
+
+        // The detail before the overview, as rekordbox writes them, reads
+        // the same.
+        let mut first = rbl_anlz::AnlzBuilder::new();
+        first
+            .path("/music/a.mp3")
+            .waveform_scroll(b"PWV3", 1, &[9; 300])
+            .waveform_scroll(b"PWV5", 2, &detail)
+            .waveform_scroll(b"PWV4", 6, &colour(LONG));
+        std::fs::write(&file, first.finish()).unwrap();
+        assert_eq!(read_overview(&file).unwrap(), Waveforms { overview: colour(LONG), detail });
+    }
+
+    #[test]
+    fn a_cut_short_or_oversized_colour_detail_is_absent_and_the_overview_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("ANLZ0000.EXT");
+        let detail = counting(36_000);
+        let whole = ext_with(&colour(LONG), &detail);
+        // The detail's section: a 12-byte frame, 12 more header bytes, then
+        // the entries.
+        let section = whole.len() - detail.len() - 24;
+        let kept = Waveforms { overview: colour(LONG), detail: Vec::new() };
+        // Cut short inside the entries, inside the header, inside the frame.
+        for keep in [whole.len() - 1, section + 24 + 1, section + 18, section + 5] {
+            std::fs::write(&file, &whole[..keep]).unwrap();
+            assert_eq!(read_overview(&file).unwrap(), kept, "{keep} bytes");
+        }
+        // A section that claims more than the longest detail read.
+        let mut oversized = whole.clone();
+        let claimed = u32::try_from(MAX_DETAIL_BYTES + 24 + 1).unwrap();
+        oversized[section + 8..section + 12].copy_from_slice(&claimed.to_be_bytes());
+        std::fs::write(&file, oversized).unwrap();
+        assert_eq!(read_overview(&file).unwrap(), kept);
     }
 
     #[test]
@@ -378,22 +495,22 @@ mod tests {
         let mut bare = rbl_anlz::AnlzBuilder::new();
         bare.path("/music/a.mp3").waveform_scroll(b"PWV3", 1, &[9; 300]);
         std::fs::write(&file, bare.finish()).unwrap();
-        assert_eq!(read_overview(&file).unwrap(), Vec::<u8>::new());
+        assert_eq!(read_overview(&file).unwrap(), Waveforms::default());
 
         // Cut short inside the overview, and before its frame.
         for keep in [whole.len() - 1, whole.len() - 3_000, 200, 12, 5, 0] {
             std::fs::write(&file, &whole[..keep]).unwrap();
-            assert_eq!(read_overview(&file).unwrap(), Vec::<u8>::new(), "{keep} bytes");
+            assert_eq!(read_overview(&file).unwrap().overview, Vec::<u8>::new(), "{keep} bytes");
         }
 
         // Not an analysis file, and a frame that names lengths it cannot have.
         std::fs::write(&file, b"this is not an analysis file at all").unwrap();
-        assert_eq!(read_overview(&file).unwrap(), Vec::<u8>::new());
+        assert_eq!(read_overview(&file).unwrap(), Waveforms::default());
         let mut bad = whole.clone();
         let header_len = u32::from_be_bytes(bad[4..8].try_into().unwrap()) as usize;
         bad[header_len + 4..header_len + 8].copy_from_slice(&3_u32.to_be_bytes());
         std::fs::write(&file, bad).unwrap();
-        assert_eq!(read_overview(&file).unwrap(), Vec::<u8>::new());
+        assert_eq!(read_overview(&file).unwrap(), Waveforms::default());
 
         assert!(read_overview(&dir.path().join("gone.EXT")).is_err(), "a file that cannot be read is not an empty one");
     }
@@ -407,21 +524,21 @@ mod tests {
         let written = modified(&file);
 
         let store = Store::new(path.clone());
-        assert_eq!(store.outcome(&file, 300), column(605));
+        assert_eq!(store.outcome(&file, 300, TEMPO), column(605));
         store.save();
 
         // Another overview under the same date and size: only the kept
         // outcome can still say column 605, so the file was not read again.
         write_dated(&file, &ext(&colour(FULL)), written);
-        assert_eq!(store.outcome(&file, 300), column(605));
+        assert_eq!(store.outcome(&file, 300, TEMPO), column(605));
         let again = Store::new(path.clone());
-        assert_eq!(again.outcome(&file, 300), column(605), "kept across a restart");
+        assert_eq!(again.outcome(&file, 300, TEMPO), column(605), "kept across a restart");
 
         // The track's length changed: read again, for that length.
-        assert_eq!(again.outcome(&file, 30), column(49));
+        assert_eq!(again.outcome(&file, 30, TEMPO), column(49));
         let rewritten = written + Duration::from_secs(5);
         write_dated(&file, &ext(&colour(LONG)), rewritten);
-        assert_eq!(again.outcome(&file, 30), column(647), "an analysis written again is read again");
+        assert_eq!(again.outcome(&file, 30, TEMPO), column(647), "an analysis written again is read again");
         again.save();
 
         // Analysed again with waveforms of another size.
@@ -429,7 +546,46 @@ mod tests {
         longer.path("/music/a.mp3").waveform_scroll(b"PWV3", 1, &[9; 600]).waveform_scroll(b"PWV4", 6, &colour(SILENT));
         write_dated(&file, &longer.finish(), rewritten);
         let last = Store::new(path);
-        assert_eq!(last.outcome(&file, 30), NO_DROP);
+        assert_eq!(last.outcome(&file, 30, TEMPO), NO_DROP);
+    }
+
+    #[test]
+    fn an_outcome_holds_only_for_the_tempo_it_was_read_at() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("ANLZ0000.EXT");
+        std::fs::write(&file, ext_with(&colour(LONG), &beatless())).unwrap();
+        let written = modified(&file);
+
+        // At a tempo, a detail without a beat is all build-up; without a
+        // tempo the overview alone decides, read again.
+        let store = Store::new(dir.path().join(FILE));
+        let beat_rule = store.outcome(&file, 300, TEMPO);
+        assert!(matches!(beat_rule, Buildup::NoDrop { calm } if calm > 0.0), "{beat_rule:?}");
+        assert_eq!(store.outcome(&file, 300, 0), column(605));
+
+        // Another overview under the same date and size: only the kept
+        // outcome can still say column 605. It holds at the tempo it was
+        // read at, and another tempo reads the file again.
+        write_dated(&file, &ext_with(&colour(FULL), &beatless()), written);
+        assert_eq!(store.outcome(&file, 300, 0), column(605));
+        let again = store.outcome(&file, 300, TEMPO);
+        assert!(matches!(again, Buildup::NoDrop { .. }), "{again:?}");
+        assert_eq!(store.outcome(&file, 300, 0), column(5), "read again for the tempo before");
+    }
+
+    #[test]
+    fn the_store_is_written_as_version_four_with_each_entrys_tempo() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("ANLZ0000.EXT");
+        let path = dir.path().join(FILE);
+        std::fs::write(&file, ext_with(&colour(LONG), &beatless())).unwrap();
+        let store = Store::new(path.clone());
+        let outcome = store.outcome(&file, 300, TEMPO);
+        store.save();
+        let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(kept["version"], 4);
+        assert_eq!(kept["entries"][&*file.to_string_lossy()]["bpm"], TEMPO);
+        assert_eq!(Store::new(path).outcome(&file, 300, TEMPO), outcome, "kept across a restart");
     }
 
     #[test]
@@ -437,7 +593,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE);
         let store = Store::new(path.clone());
-        assert_eq!(store.outcome(&dir.path().join("gone.EXT"), 300), Buildup::NotAnalysed);
+        assert_eq!(store.outcome(&dir.path().join("gone.EXT"), 300, TEMPO), Buildup::NotAnalysed);
         store.save();
         assert!(!path.exists(), "a file that is not there is not kept");
 
@@ -447,7 +603,7 @@ mod tests {
         let mut bare = rbl_anlz::AnlzBuilder::new();
         bare.path("/music/a.mp3");
         std::fs::write(&file, bare.finish()).unwrap();
-        assert_eq!(store.outcome(&file, 300), Buildup::NotAnalysed);
+        assert_eq!(store.outcome(&file, 300, TEMPO), Buildup::NotAnalysed);
         store.save();
         let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!(kept["entries"][&*file.to_string_lossy()]["outcome"], "notAnalysed");
@@ -462,7 +618,7 @@ mod tests {
         let (stamped, size) = stamp(&file).unwrap();
         let key = file.to_string_lossy().into_owned();
         let entry = |outcome: serde_json::Value| {
-            serde_json::json!({ key.clone(): { "modified": stamped, "size": size, "duration": 300, "outcome": outcome } })
+            serde_json::json!({ key.clone(): { "modified": stamped, "size": size, "duration": 300, "bpm": TEMPO, "outcome": outcome } })
         };
         let wrong = serde_json::json!({ "drop": { "percent": 7.0, "before": 1.0 } });
         let unsound = serde_json::json!({ "drop": { "percent": -7.0, "before": 1.0 } });
@@ -473,7 +629,7 @@ mod tests {
         // the cases after it mean something.
         let believed = serde_json::json!({ "version": VERSION, "entries": entry(wrong.clone()) });
         std::fs::write(&path, serde_json::to_vec(&believed).unwrap()).unwrap();
-        assert_eq!(Store::new(path.clone()).outcome(&file, 300), at(7.0));
+        assert_eq!(Store::new(path.clone()).outcome(&file, 300, TEMPO), at(7.0));
 
         let contents: [Vec<u8>; 7] = [
             b"{\"version\":2,\"entries\":{\"cut sho".to_vec(),
@@ -487,7 +643,7 @@ mod tests {
         for content in contents {
             std::fs::write(&path, &content).unwrap();
             let store = Store::new(path.clone());
-            assert_eq!(store.outcome(&file, 300), column(605), "{}", String::from_utf8_lossy(&content));
+            assert_eq!(store.outcome(&file, 300, TEMPO), column(605), "{}", String::from_utf8_lossy(&content));
             store.save();
             assert_eq!(Store::new(path.clone()).with_entries(|entries, _| entries.len()), 1, "replaced by a file that reads");
         }
@@ -496,9 +652,9 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir_all(&path).unwrap();
         let store = Store::new(path);
-        assert_eq!(store.outcome(&file, 300), column(605));
+        assert_eq!(store.outcome(&file, 300, TEMPO), column(605));
         store.save();
-        assert_eq!(store.outcome(&file, 300), column(605));
+        assert_eq!(store.outcome(&file, 300, TEMPO), column(605));
     }
 
     /// A fixture library whose first tracks are analysed, each 300 seconds
@@ -609,6 +765,25 @@ mod tests {
         // track 0 is read again and ties with it, in row order.
         assert_eq!(sorted(&state, false), vec![3, 5, 0, 1, 4, 2]);
         assert_eq!(outcomes(&state, 0..2), [column(5), column(5)]);
+    }
+
+    #[test]
+    fn a_sort_reads_each_track_at_its_own_tempo() {
+        let fixture = Fixture::new();
+        // Track 0, 128 BPM in the fixture library, now has a colour detail
+        // without a beat: the beat rule makes it all build-up, at the loud
+        // level the reference definition gives (`reference3.py`, 300
+        // seconds, 128 BPM). Without the tempo it would fall back to the
+        // overview alone, column 605.
+        let zero = Fixture::overview(&fixture.location, "/PIONEER/USBANLZ/000/ANLZ0000.DAT");
+        std::fs::write(&zero, ext_with(&colour(LONG), &beatless())).unwrap();
+        let state = fixture.launch();
+        let library = state.library().unwrap();
+        let row = library.row_of(&rbl_db::fixture::track_id(0)).unwrap() as usize;
+        assert_eq!(library.bpm_x100[row], 12_800, "the tempo the expected outcome is for");
+        // Both beatless tracks first, the calmer, silence, before it.
+        assert_eq!(sorted(&state, true), vec![2, 0, 4, 1, 5, 3]);
+        assert_eq!(outcomes(&state, 0..1), [Buildup::NoDrop { calm: 0.9523809523809632 }]);
     }
 
     #[test]

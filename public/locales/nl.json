@@ -2021,7 +2021,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Wanneer de track voor het laatst 90 seconden aan één stuk in deze app speelde, of de laatste keer afspelen met tijdstip in een rekordbox-geschiedenis",
   "Remove from Collection and Delete File": "Verwijderen uit verzameling en bestand wissen",
   "Removing {count} from the collection and deleting the files": "Verwijderen van {count} uit de verzameling en bestanden wissen",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Klik om te sorteren op opbouw, het deel vóór de drop: waar de waveform dik en rood wordt. Tracks zonder drop staan bovenaan, de rustigste eerst, daarna de langste opbouw.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Klik om te sorteren op opbouw, het deel vóór de drop: waar de doorlopende beat begint. Tracks zonder beat staan bovenaan, de rustigste eerst, daarna de langste opbouw.",
   "Queue": "Wachtrij",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Wachtrij: de nummers die hierna worden afgespeeld. Sleep nummers hierheen; staat Wachtrij afspelen aan in PLAYER 1, dan volgt op elk nummer dat eindigt het volgende nummer van hier.",
   "Save as playlist": "Opslaan als afspeellijst",

@@ -2018,7 +2018,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Hvornår nummeret sidst blev afspillet i 90 sekunder uden afbrydelse i denne app, eller dets seneste afspilning med tidspunkt i en rekordbox-historik",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Klik for at sortere efter opbygning, delen før droppet: hvor bølgeformen bliver tyk og rød. Numre uden drop kommer først, de roligste først, derefter de længste opbygninger.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Klik for at sortere efter opbygning, delen før droppet: hvor det gennemgående beat begynder. Numre uden beat kommer først, de roligste først, derefter de længste opbygninger.",
   "Queue": "Kø",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Kø: numrene, der står klar til at blive afspillet. Træk numre herind; når Afspil kø er slået til i PLAYER 1, følges hvert nummer, der slutter, af det næste herfra.",
   "Save as playlist": "Gem som afspilningsliste",

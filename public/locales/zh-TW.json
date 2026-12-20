@@ -2027,7 +2027,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "音軌最後一次在本應用程式中不間斷播放 90 秒的時間，或 rekordbox 記錄中帶時間的最近一次播放",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "點擊依鋪陳（build-up）長度排序。鋪陳是 drop 之前的部分，drop 即波形變粗變紅的位置。沒有 drop 的音軌排在最前（最平靜的在先），然後是鋪陳最長的音軌。",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "點擊依鋪陳（build-up）長度排序。鋪陳是 drop 之前的部分，drop 即持續節拍（beat）開始的位置。沒有節拍的音軌排在最前（最平靜的在先），然後是鋪陳最長的音軌。",
   "Queue": "佇列",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "佇列：接下來要播放的曲目。將曲目拖曳到這裡；在 PLAYER 1 開啟「播放佇列」後，每首曲目結束時都會接著播放這裡的下一首。",
   "Save as playlist": "另存為播放清單",

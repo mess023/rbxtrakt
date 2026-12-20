@@ -2022,7 +2022,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Mikor szólt a felvétel utoljára 90 másodpercig megszakítás nélkül ebben az alkalmazásban, vagy a legutóbbi időponttal rögzített lejátszása egy rekordbox-előzményben",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Kattintson a felépítés szerinti rendezéshez. A felépítés a drop előtti rész; a drop ott van, ahol a hullámforma vastag és piros lesz. A drop nélküli felvételek kerülnek előre, a legnyugodtabbak elsőként, utánuk a leghosszabb felépítésűek.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Kattintson a felépítés szerinti rendezéshez. A felépítés a drop előtti rész; a drop ott van, ahol a folyamatos beat elindul. A beat nélküli felvételek kerülnek előre, a legnyugodtabbak elsőként, utánuk a leghosszabb felépítésűek.",
   "Queue": "Várólista",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Várólista: a következőként lejátszandó számok. Húzzon ide számokat; ha a PLAYER 1-ben be van kapcsolva a Várólista lejátszása, minden véget érő számot innen a következő követ.",
   "Save as playlist": "Mentés lejátszási sorrendként",

@@ -3,90 +3,110 @@
 [Documentation](../README.md) · [How it works](../reference/build-up-sort.md)
 
 Click the **Preview** column header in the browser to order a list by how
-long each track builds up before its first drop. RBXport finds the drop in
-the RGB overview waveform: the place where the waveform turns thick and red.
+much of each track is build-up: the part before the beat starts. RBXport
+finds the start of the beat in the track's RGB waveforms and its BPM.
 rekordbox does not sort its Preview column; this order is RBXport's own.
 
 ## Click the Preview header
 
 | Click | Order |
 | --- | --- |
-| First | Tracks without a drop at the top, the calmest first. Then the longest build-up down to the shortest; of two build-ups with the same length in whole seconds, the thinner one comes first. Tracks that are not analysed are at the bottom. |
+| First | Tracks without a beat at the top, the calmest first. Then the longest build-up down to the shortest; of two build-ups that are the same whole percent of their track, the thinner one comes first. Tracks that are not analysed are at the bottom. |
 | Second | The same order reversed. |
 | Third | The list's own order again, as for every other column. |
 
-The order is by the build-up's length in seconds, not by its share of the
-track. On the first click, a 9-minute track with its drop at 90 seconds
-comes before a 2-minute track with its drop at 60 seconds, although the
-first one's drop sits further left on its waveform.
+The order is by the build-up's share of the track, not by its length in
+seconds: it follows where the beat starts on the track's Preview waveform.
+On the first click, a 2-minute track whose beat starts at 60 seconds (half
+the track) comes before a 9-minute track whose beat starts at 90 seconds (a
+sixth of the track).
 
 Hover the header for the rule in short: the build-up is the part before the
-drop, the drop is where the waveform turns thick and red, and tracks without
-a drop come first, the calmest first, then the longest build-ups.
+beat starts, and tracks without a beat come first.
 
-## What build-up and drop mean here
+## What build-up and beat mean here
 
 | Term | Meaning in this sort |
 | --- | --- |
-| Drop | The first place where the RGB waveform is thick and red and stays so for about four seconds. |
-| Build-up | Everything before the drop. A thin or mostly green or blue intro counts as build-up, even with a kick in it. |
-| No drop | The track has an RGB waveform, but it never becomes thick and red enough to count. Of these, the calmest track is the one whose loudest stretches are the thinnest and least red. |
+| Beat | A kick or another low, punchy sound that repeats on the track's tempo, keeps going for about eight seconds, and is at least half as loud as the loud part of the track. |
+| Build-up | Everything before the beat starts. An intro of pads, vocals, effects or a quiet beat counts as build-up, however long it is. |
+| No beat | The track has an RGB waveform, but no stretch of it has a beat that holds. The whole track counts as build-up, so it comes first on the first click. Of these, the calmest track is the one whose loudest stretches are the thinnest and least red. |
 | Not analysed | The track has no RGB overview to read: it has no analysis, or its `.EXT` analysis file holds no RGB overview. |
 
 In the RGB waveform, red is the low band (bass and kick), green the mids and
-blue the highs. RBXport weighs each column by its height times its share of
-red: a full-height, pure red column counts fully, a thin or green one hardly
-at all. It averages that over four seconds and measures it against the
-track itself:
+blue the highs. RBXport reads two of the track's RGB waveforms:
 
-- **Full strength** is the level the loudest tenth of the track reaches.
-- If full strength stays below one fifth of the scale, the track has **no
-  drop**.
-- Otherwise the **drop** is the first place where the average holds at four
-  fifths of full strength for four seconds.
+- **The detail waveform**, the full-resolution one rekordbox scrolls through
+  a track, with 150 points a second. RBXport takes its height times its red
+  and checks, in four-second stretches starting every half second, whether
+  that pattern repeats on the beat grid of the track's BPM: one, two or four
+  beats apart.
+- **The overview**, the 1,200 columns the Preview column draws in **RGB**.
+  It tells how loud each moment is against the track itself: the level the
+  loudest tenth of the track reaches is full strength, and a moment counts
+  as loud at half of that or more.
 
-A track that is thick and red from its first second has a build-up of about
-one second, not zero: the four-second average needs a moment to rise.
+The beat starts at the first moment that repeats on the beat and is loud,
+if it keeps doing both for most of the eight seconds after it. A track with
+a beat from its first second has a build-up of zero or close to it.
 
-The order always comes from the RGB overview, whichever **Waveform color**
+The order always comes from the RGB waveforms, whichever **Waveform color**
 the list is drawn in. With 3Band or BLUE a track can show a waveform and
 still count as not analysed here, because those colors are drawn from other
 analysis data.
 
+### Tracks without a detail waveform
+
+Some analyses hold an RGB overview but no RGB detail waveform, and some
+tracks have no BPM. For those, RBXport falls back to the earlier,
+overview-only rule:
+
+- The **drop** is the first place where the overview, weighed by height
+  times its share of red and averaged over four seconds, holds at four
+  fifths of full strength for four seconds.
+- If full strength stays below one fifth of the scale, the track has **no
+  drop** and sorts with the tracks without a beat.
+- A thin or mostly green or blue intro counts as build-up under this rule,
+  even with a kick in it.
+
 ## Why a track can land somewhere unexpected
 
 The position is a heuristic. RBXport does not listen to the track: it reads
-the RGB overview waveform, the same 1,200 columns the Preview column draws
-in **RGB** for a track of any length. Switch the column to RGB and compare
-when an order surprises you.
+the RGB waveforms and the BPM from the analysis. Switch the Preview column to
+RGB and compare when an order surprises you.
 
 | What it cannot know | What that does to the order |
 | --- | --- |
-| Whether the red is a kick | A sub-bass, a bass line or a low rumble is as red as a kick. A thick, red intro without a kick can count as the drop. |
-| Song structure | It knows no beats, phrases, breakdowns or vocals. It finds the first thick, red stretch, not the moment that sounds like the drop. A bigger drop after a later breakdown is not looked for. |
-| How thick "full" is for you | Full strength is relative to the track's own loudest tenth. An intro at four fifths of the main part or more is not a build-up; it is the drop. |
-| Short moments | The level has to hold for about four seconds. If no stretch holds that long, the first moment that reaches it counts as the drop. |
-| Calm, thick tracks | A waveform that stays green or blue never turns red enough, so a track with a steady, mid-heavy groove can come out as having no drop. |
-| The exact second | The level is averaged over four seconds and one column of a long track covers more time than one of a short track, so the drop can sit a second or two from the point you hear. |
+| Whether the red is a kick | Anything low that repeats on the beat counts: a bass line that pulses with the beat can count as the start of the beat. |
+| A beat without low end | The rule follows the red, low band. A groove of hi-hats, claps or mid-range sounds with no kick or bass is not seen, and the track can come out as having no beat. |
+| A sparse kick at a slow tempo | A kick on only one beat in four is looked for only at 120 BPM and faster. Slower than that it may not be found, so the beat starts later or not at all. |
+| A wrong BPM | RBXport uses the BPM rekordbox analysed. If rekordbox has a track at half its real tempo, RBXport looks for repeats two and four beats apart instead of one, two and four (eight beats apart only at 240 real BPM or faster), and a steady kick can go unseen: the track then counts as having no beat. |
+| Song structure | It knows no phrases, breakdowns or vocals. It finds the first stretch with a beat that holds, not the moment that sounds like the drop. A beat that stops again within a few seconds does not count; a bigger drop after a later breakdown is not looked for. |
+| How loud "loud" is for you | Loud is relative to the track's own loudest tenth. A beat at less than half that level is build-up; a beat at half of it or more is where the build-up ends. |
+| The exact second | The beat is checked in four-second stretches, and a stretch that holds only the first half second of the beat can already count, so the start can sit up to about four seconds before the point you hear. One overview column of a long track also covers more time than one of a short track. |
 
-A track with no drop is listed with the longest build-ups on purpose: both
-are tracks that keep you waiting for the bass.
+A track without a beat is listed before the longest build-ups on purpose:
+the whole track is build-up.
 
 ## The first sort, and later ones
 
-1. The first time you sort by Preview, RBXport reads the RGB overview of
-   every track in the library from its `.EXT` analysis file, once. The list
-   appears when that reading is done; there is no progress display for it.
+1. The first time you sort by Preview, RBXport reads the RGB overview and
+   the RGB detail waveform of every track in the library from its `.EXT`
+   analysis file, once. The list appears when that reading is done; there
+   is no progress display for it.
 2. RBXport keeps what it found in a file of its own, `buildup.json`, in its
    data folder.
 3. Later sorts in the same session use what it found without reading
    anything.
 4. After a restart, or after RBXport reads the library again, the first
-   sort checks each analysis file's date and size and the track's length,
-   and reads only the tracks where one of them changed.
+   sort checks each analysis file's date and size and the track's length
+   and BPM, and reads only the tracks where one of them changed.
 
-After an update from a version with the earlier, bass-only rule, the first
-sort reads every track again: outcomes kept under that rule are discarded.
+After an update from a version with an earlier rule, the first sort reads
+every track again: outcomes kept under an earlier rule are discarded. You
+do not need to analyse any track again for the new order. That first sort
+reads the larger detail waveform of every track, so it takes longer than
+before on a large library or a network share.
 
 `buildup.json` holds nothing that cannot be read again. If it is missing or
 damaged, RBXport starts a new one on the next sort.
@@ -109,15 +129,16 @@ kept for it no longer counts and the track is read again.
 - **Analysed in rekordbox:** RBXport picks the new analysis up the next time
   it reads the library, for example when it starts.
 
-A change in the track's length has the same effect, because the heuristic
-measures its four seconds against that length.
+A change in the track's length or BPM has the same effect, because the rule
+measures the overview's four seconds against that length and the beat grid
+against that BPM.
 
 ## Explorer folders and devices
 
 - **Explorer folder:** tracks that are in the collection sort by their
   build-up. Files that are not in the collection sort with the tracks that
   are not analysed. The first sort from a folder reads the whole library's
-  overviews, not only the folder's.
+  waveforms, not only the folder's.
 - **Device:** RBXport does not know the build-up of a track on a device, so
   the header does not sort. The first click shows the list in reverse order,
   the second in its own order.

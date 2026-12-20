@@ -2027,7 +2027,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Quando a faixa foi reproduzida pela última vez durante 90 segundos sem interrupção nesta app, ou a sua última reprodução com hora num histórico do rekordbox",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Clique para ordenar pelo build-up, a parte antes do drop: o ponto em que a forma de onda fica espessa e vermelha. As faixas sem drop aparecem primeiro, as mais calmas primeiro, e depois os build-ups mais longos.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Clique para ordenar pelo build-up, a parte antes do drop: o ponto em que começa o beat contínuo. As faixas sem beat aparecem primeiro, as mais calmas primeiro, e depois os build-ups mais longos.",
   "Queue": "Fila",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Fila: as faixas que tocarão em seguida. Arraste faixas para cá; com Tocar fila ativado no PLAYER 1, cada faixa que termina é seguida pela próxima daqui.",
   "Save as playlist": "Salvar como lista de reprodução",

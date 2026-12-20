@@ -2023,7 +2023,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Parçanın bu uygulamada kesintisiz 90 saniye en son çalındığı zaman veya bir rekordbox geçmişindeki saati kayıtlı son çalınması",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Yükselişe (build-up) göre sıralamak için tıklayın. Yükseliş, drop'tan, yani dalga biçiminin kalınlaşıp kırmızılaştığı noktadan önceki bölümdür. Önce drop'u olmayan parçalar gelir, en sakin olanlar en başta; ardından en uzun yükselişe sahip parçalar gelir.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Yükselişe (build-up) göre sıralamak için tıklayın. Yükseliş, drop'tan, yani kesintisiz beat'in başladığı noktadan önceki bölümdür. Önce beat'i olmayan parçalar gelir, en sakin olanlar en başta; ardından en uzun yükselişe sahip parçalar gelir.",
   "Queue": "Sıra",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Sıra: sırada çalınacak parçalar. Parçaları buraya sürükleyin; PLAYER 1'de Sırayı çal açıkken biten her parçanın ardından buradaki sonraki parça gelir.",
   "Save as playlist": "Çalma listesi olarak kaydet",

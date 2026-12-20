@@ -2027,7 +2027,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Когда дорожка в последний раз звучала 90 секунд без перерыва в этом приложении, или её последнее воспроизведение со временем в истории rekordbox",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Нажмите, чтобы отсортировать по длине нарастания (build-up) — части перед дропом, то есть местом, где форма волны становится толстой и красной. Первыми идут дорожки без дропа, начиная с самых спокойных, затем дорожки с самым длинным нарастанием.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Нажмите, чтобы отсортировать по длине нарастания (build-up) — части перед дропом, то есть местом, где начинается непрерывный бит. Первыми идут дорожки без бита, начиная с самых спокойных, затем дорожки с самым длинным нарастанием.",
   "Queue": "Очередь",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Очередь: треки, которые будут воспроизведены следующими. Перетащите сюда треки; если в PLAYER 1 включено «Воспроизводить очередь», после каждого завершившегося трека запускается следующий отсюда.",
   "Save as playlist": "Сохранить как список воспроизведения",

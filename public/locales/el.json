@@ -2024,7 +2024,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Πότε παίχτηκε τελευταία φορά το κομμάτι για 90 δευτερόλεπτα χωρίς διακοπή σε αυτή την εφαρμογή, ή η πιο πρόσφατη αναπαραγωγή του με ώρα σε ένα ιστορικό του rekordbox",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Κάντε κλικ για ταξινόμηση κατά build-up, το μέρος πριν από το drop: εκεί όπου η κυματομορφή γίνεται παχιά και κόκκινη. Τα κομμάτια χωρίς drop εμφανίζονται πρώτα, τα πιο ήρεμα πρώτα, και μετά τα μεγαλύτερα build-up.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Κάντε κλικ για ταξινόμηση κατά build-up, το μέρος πριν από το drop: εκεί όπου ξεκινά το συνεχές beat. Τα κομμάτια χωρίς beat εμφανίζονται πρώτα, τα πιο ήρεμα πρώτα, και μετά τα μεγαλύτερα build-up.",
   "Queue": "Ουρά",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Ουρά: τα κομμάτια που θα παιχτούν στη συνέχεια. Σύρετε κομμάτια εδώ· με την Αναπαραγωγή ουράς ενεργή στο PLAYER 1, κάθε κομμάτι που τελειώνει ακολουθείται από το επόμενο από εδώ.",
   "Save as playlist": "Αποθήκευση ως λίστα αναπαραγωγής",

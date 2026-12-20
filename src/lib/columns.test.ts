@@ -132,8 +132,8 @@ describe("the Preview column's build-up sort", () => {
     expect(column?.label).toBe("Preview");
     expect(column?.sortable).toBe(true);
     expect(column?.tooltip).toMatch(/sort by build-up/);
-    expect(column?.tooltip).toMatch(/the drop: where the waveform turns thick and red/);
-    expect(column?.tooltip).toMatch(/without a drop come first, the calmest first, then the longest build-ups/);
+    expect(column?.tooltip).toMatch(/the drop: where the continuous beat starts/);
+    expect(column?.tooltip).toMatch(/without a beat come first, the calmest first, then the longest build-ups/);
     expect(DEFAULT_VISIBLE).toContain("preview");
     expect(EXTRA_COLUMNS).not.toContain("preview");
     expect(resolve(defaultLayout()).find((spec) => spec.key === "preview")?.tooltip).toBe(column?.tooltip);

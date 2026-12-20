@@ -2023,7 +2023,7 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Kdy stopa naposledy hrála 90 sekund bez přerušení v této aplikaci, nebo její poslední přehrání s časem v historii rekordboxu",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Kliknutím seřadíte podle nástupu (build-up), tedy části před dropem: místem, kde tvar vlny zesílí a zčervená. Stopy bez dropu jsou první, nejklidnější nejdříve, potom stopy s nejdelším nástupem.",
+  "Click to sort by build-up, the part before the drop: where the continuous beat starts. Tracks without a beat come first, the calmest first, then the longest build-ups.": "Kliknutím seřadíte podle nástupu (build-up), tedy části před dropem: místem, kde začíná souvislý beat. Stopy bez beatu jsou první, nejklidnější nejdříve, potom stopy s nejdelším nástupem.",
   "Queue": "Fronta",
   "Queue: the tracks lined up to play next. Drag tracks in; with Play queue on in PLAYER 1, each track that ends is followed by the next one here.": "Fronta: skladby připravené k přehrání jako další. Přetáhněte sem skladby; když je v PLAYER 1 zapnuto Přehrávat frontu, po každé skončené skladbě následuje další odsud.",
   "Save as playlist": "Uložit jako seznam skladeb",
