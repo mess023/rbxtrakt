@@ -2018,6 +2018,5 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Hvornår nummeret sidst blev afspillet i 90 sekunder uden afbrydelse i denne app, eller dets seneste afspilning med tidspunkt i en rekordbox-historik",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "Klik for at sortere efter opbygning, delen før droppet: det punkt, hvor bassen når fuld styrke. Numre med den længste opbygning og numre uden drop kommer først.",
-  "The drop: the bass reaches full strength here": "Droppet: her når bassen fuld styrke"
+  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Klik for at sortere efter opbygning, delen før droppet: hvor bølgeformen bliver tyk og rød. Numre uden drop kommer først, de roligste først, derefter de længste opbygninger."
 }

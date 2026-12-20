@@ -3,102 +3,102 @@
 [Documentation](../README.md) · [User guide](../user/build-up-sort.md)
 
 A click on the browser's Preview header sorts by how long each track builds
-up before its first drop; a line on each row's preview marks that drop.
-rekordbox does not sort its Preview column, so this order is RBXport's own.
-The drop is defined as the point where the bass reaches full strength; an
-intro with a lighter kick counts as build-up.
+up before its first drop. rekordbox does not sort its Preview column, so this
+order is RBXport's own. The drop is defined as the point where the RGB
+overview turns thick and red; a thin or green intro, even with a kick, counts
+as build-up. Nothing is drawn on the row's waveform.
 
 | Part | Where |
 | --- | --- |
 | Heuristic, `Buildup`, sort key | `crates/rbl-index/src/buildup.rs` |
 | `SortColumn::Buildup`, ranks | `crates/rbl-index/src/view.rs`; Explorer folders in `folder.rs` |
 | Overview reader, `buildup.json` store | `src-tauri/src/buildup.rs` |
-| When it is read | `ensure_buildup`, `buildup_of` in `src-tauri/src/state.rs`; `open_view`, `enrich_drop_at` in `src-tauri/src/commands.rs` |
+| When it is read | `ensure_buildup` in `src-tauri/src/state.rs`; `open_view` in `src-tauri/src/commands.rs` |
 | Wire name `"preview"` | `sort_from_wire` in `src-tauri/src/state.rs` |
 | First click descending | `nextSort` in `src/lib/viewSpec.ts` |
-| The line | `src/views/browser/WaveformPreview.tsx`, `.previewDrop` in `TrackTable.module.css` |
 
 ## Input
 
-- **Overview:** the low (bass) byte of each column of `PWV6` in the track's
-  `.2EX`, the three-band overview with three bytes a column (low, mid,
-  high; `waveform_layout("bands")`). rekordbox writes 1,200 columns; the
-  code uses whatever count the section holds.
+- **Overview:** `PWV4` in the track's `.EXT`, the colour overview with six
+  bytes a column (`waveform_layout("colour")`): byte 0 the height out of
+  127, bytes 3, 4 and 5 red, green and blue, which track the low, mid and
+  high bands. Bytes 1 and 2 are not used. rekordbox writes 1,200 columns;
+  the code uses whatever count the section holds.
 - **Length:** the library's `length_sec` for the track, whole seconds.
 - **File:** the track's analysis `.DAT` (from the index, or registered since
-  it was read), resolved against the share root, then its `.2EX` sibling. A
+  it was read), resolved against the share root, then its `.EXT` sibling. A
   path that leaves the share root is not analysed.
 
-`read_bass` reads only the `PMAI` header, the 12-byte section frames and the
-`PWV6` payload, seeking past the rest; the full-resolution `PWV7` in the same
-file is 100 kB and more. A frame with `header < 12` or `header > len`, a
-payload over 1 MiB, a payload cut short, or a file that is not an analysis
-file gives an empty overview. Only a file that cannot be opened or read is
-an error.
+The reader reads only the `PMAI` header, the 12-byte section frames and the
+`PWV4` payload, seeking past the rest; the `PWV5` detail in the same file is
+far larger. A frame with `header < 12` or `header > len`, a payload over
+1 MiB, a payload cut short, or a file that is not an analysis file gives an
+empty overview. Only a file that cannot be opened or read is an error.
 
 ## The heuristic
 
-`first_drop(low, duration) -> Option<usize>` returns the drop's column, or
-`None` for no drop. It is a port of the reference definition the user chose
-the heuristic with, in `f64` with the same operations in the same order, so
-results are bit-identical. That definition is not in the repository; its 12
-synthetic cases are the unit test `buildup::tests::the_twelve_reference_cases_hold`.
+It is a port of a reference definition the user chose the heuristic with;
+that definition is not in the repository. Its seven synthetic cases are unit
+tests in `crates/rbl-index/src/buildup.rs`.
 
 | Constant | Value | Meaning |
 | --- | ---: | --- |
-| `SMOOTH_S` | 2.0 | Seconds the bass level is averaged over. |
-| `HOLD_S` | 8.0 | Seconds a level must be held to count. |
-| `KEEP` | 0.8 | Share of the columns in that stretch that must hold it. |
-| `FLOOR` | 14.0 | A reference level below this means no drop. |
-| `START` | 0.5 | Share of the reference level where the bass begins. |
-| `FULL` | 0.75 | Share of the reference level that is full strength. |
-| `STEP` | 0.85 | The stretch before full strength must be below this share of the stretch after it, or there was no build-up. |
+| `SMOOTH_S` | 4.0 | Seconds the energy is averaged over. |
+| `HOLD_S` | 4.0 | Seconds the drop level must be held. |
+| `PCT` | 90 | Percentile of the envelope that is the reference level. |
+| `DROP_SHARE` | 0.80 | Share of the reference level that is the drop level. |
+| `NO_DROP` | 0.20 | A reference level below this means no drop. |
 
-With `n` columns:
+With `cols` columns and `cps = cols / length_sec`:
 
-1. `n == 0` or `duration <= 0`: `None`.
-2. `columns_for(s) = max(1, floor(s * n / duration + 0.5))`.
-3. Envelope: with `w = columns_for(SMOOTH_S)`, `env[i]` is the mean of `low`
-   over `[i - w/2, i - w/2 + w)` (integer division), clipped to the track.
-4. `hold = columns_for(HOLD_S)`.
-5. Reference level: the nearest-rank 90th percentile,
-   `sorted(env)[ceil(0.9 * n) - 1]`. Below `FLOOR`: `None`.
-6. `first_hold(level)`: the first `i` with `env[i] >= level` where at least
-   `ceil(KEEP * hold - 1e-9)` of `env[i .. min(n, i + hold)]` are `>= level`.
-   Columns past the end do not count.
-7. `begin = first_hold(START * ref)`; none: `None`.
-8. `top = first_hold(FULL * ref)`; none, or `top <= begin`: `begin`.
-9. `before` = upper median of `env[begin..top]`, `after` = upper median of
-   `env[top .. min(n, top + hold)]` (upper median: `sorted[len / 2]`).
-   `top` if `before < STEP * after`, else `begin`.
+1. `cols == 0` or `length_sec <= 0`: not analysed.
+2. Energy: `e[i] = height[i] / 127 * r / (r + g + b)`, with the red share 0
+   when `r + g + b == 0`.
+3. Envelope: with `n = max(1, floor(SMOOTH_S * cps))`, `env[i]` is the sum
+   of `e` over `[i - n/2, i - n/2 + n)` (integer division), clipped to the
+   track, divided by `n`. Columns past either end count as zero, so the
+   envelope is lower in the first and last two seconds.
+4. Reference level `ref`: the 90th percentile of `env`, interpolated
+   linearly between the two nearest ranks. `ref < NO_DROP`: no drop, with
+   `calm = ref`.
+5. `hold = max(1, floor(HOLD_S * cps))`, `level = DROP_SHARE * ref`. The drop
+   column is the first column of the first run of `hold` consecutive columns
+   with `env >= level`; with no run that long, the first column with
+   `env >= level`.
+6. `drop seconds = column / cps`. `before` = mean `height / 127` of the
+   columns before the drop, 0 for a drop at column 0.
 
-A few of the cases, 1,200 columns each:
+The seven cases, 1,200 columns over 300 s, so one column is 0.25 s:
 
-| Case | Length | Bass runs (columns × level) | Column | Build-up |
-| --- | ---: | --- | ---: | ---: |
-| Full strength from the first column | 360 s | 1200 × 40 | 0 | 0 s |
-| Lighter intro kick, then full strength | 360 s | 200 × 24, 1000 × 40 | 199 | 59.7 s |
-| Intro almost at full strength | 360 s | 200 × 36, 1000 × 40 | 0 | 0 s |
-| Three minutes of build-up | 360 s | 600 × 5, 600 × 40 | 601 | 180.3 s |
-| Bass only in the last five seconds | 360 s | 1183 × 0, 17 × 40 | none | no drop |
+| Case | Columns × height × colour | Drop |
+| --- | --- | ---: |
+| Hard kick from the start | 1200 × 120 × red | 1.25 s |
+| Thin green | 1200 × 40 × green | none |
+| Thick green | 1200 × 120 × green | none |
+| Silence | 1200 × 0 × black | none |
+| Step near 60 s | 240 × 30 × blue, 960 × 120 × red | 61.25 s |
+| Step near 100 s | 400 × 40 × green, 800 × 120 × red | 101.25 s |
+| Step near 150 s | 600 × 60 × orange, 600 × 125 × red | 151.0 s |
+
+The tests allow the steps 3 s either way and the hard kick anything below
+2 s, and check the order: silence, thin green, thick green, then the steps
+at 150, 100 and 60 s, then the hard kick.
 
 ## Outcome and sort key
 
-`Buildup::of(low, duration_sec)` gives one of:
-
 | Outcome | When |
 | --- | --- |
-| `NotAnalysed` (default) | No usable overview: no analysis path, no `.2EX`, no `PWV6`, or an empty one. |
-| `Drop { column, columns }` | `first_drop` found a column; `column < columns`. |
-| `NoDrop` | A usable overview without a drop, including a track with length 0. |
+| Not analysed (default) | No usable overview: no analysis path, no `.EXT`, no `PWV4`, or an empty one, or a length of 0. |
+| Drop | The heuristic found a column; kept with its seconds and `before`. |
+| No drop | `ref < NO_DROP`; kept with `calm`. |
 
 `Library::buildup_key(row)` orders them ascending:
 
-| Key | Rows |
+| Rows | Key |
 | --- | --- |
-| `(0, 0)` | Not analysed |
-| `(1, seconds.to_bits())` | Drop, `seconds = column * length_sec / columns` as `f64`; never negative, so the bits order as the numbers do |
-| `(2, 0)` | No drop |
+| Not analysed | lowest group |
+| Drop | middle group, by drop seconds rounded to whole seconds, then by `before`, highest first |
+| No drop | highest group, by `calm`, highest first |
 
 `column_rank` sorts the library's rows by that key with a stable sort, so
 ties keep row order, and gives every row a unique rank. Descending sorts by
@@ -107,12 +107,14 @@ the reversed rank: the exact reverse, ties included. `Buildup` is not in
 as for `FileCreated`. Until the outcomes are read, `rank_of` returns `None`
 and a sort by it leaves the view's own order.
 
-The frontend sends `"preview"`. Its first click is descending (no drop,
-longest build-up first, not analysed last), the second ascending, the third
-no sort; every other column starts ascending.
+The frontend sends `"preview"`. Its first click is descending, which shows:
+no drop with the calmest first, then the longest build-up first, equal whole
+seconds with the thinnest build-up (lowest `before`) first, not analysed
+last. The second click is ascending, the third no sort; every other column
+starts ascending. The header's tooltip states the rule in short.
 
 - **Explorer folder:** library tracks use `buildup_key`; loose files sort
-  as `(0, 0)`, not analysed.
+  as not analysed.
 - **Device:** `DeviceView` has no key for the column, so ascending keeps the
   list order and descending reverses it.
 
@@ -122,7 +124,8 @@ no sort; every other column starts ascending.
 | --- | --- |
 | `open_view` sorted by `"preview"` | `open_view_scoped` calls `ensure_buildup` before the index sorts. For a folder, `commands::open_view` calls it on a blocking thread before `explorer::open_folder`. |
 | `ensure_buildup(snapshot)` | Once per library snapshot: `Library::buildup_or_read` asks the store for every row, through `file_time::read_rows` (one thread below 2,048 rows, else up to 8 workers). Then `Store::save`. Nothing for a retired snapshot. |
-| `fetch_rows` with `"preview"` in `extraColumns` | `enrich_drop_at` → `buildup_of`: the snapshot's outcomes when a sort has read them, else each row of the page through the store. A page never reads the whole library. |
+
+Fetching rows reads nothing for this column: rows carry no build-up data.
 
 The outcomes live in a `OnceLock` on `Library`. `Library::clone` carries
 them; a reload (`rbl_index::load`) starts without them. A track analysed in
@@ -139,65 +142,44 @@ touched, keeping the lock-order rules in `state.rs`.
 
 `buildup::default_path()` puts it beside `last-played.jsonl`: the
 `RBXPORT_STATE_DIR` folder when that is set (test runs), else
-`dirs::data_dir()/rbxport/`.
+`dirs::data_dir()/rbxport/`. It holds `{"version":n,"entries":{...}}`.
 
-```json
-{"version":1,"entries":{"/path/to/share/PIONEER/USBANLZ/P016/0000A1B2/ANLZ0000.2EX":
-  {"modified":1766000000000000000,"size":182345,"duration":360,
-   "outcome":{"drop":{"column":601,"columns":1200}}}}}
-```
-
-`outcome` is `"notAnalysed"`, `"noDrop"` or `{"drop":{"column":n,"columns":n}}`.
-
-- **Key:** the absolute path of the `.2EX` (`to_string_lossy`).
+- **Key:** the absolute path of the `.EXT` (`to_string_lossy`).
 - **An entry holds** while the file's mtime (nanoseconds since the Unix
-  epoch), its size and the track's `length_sec` equal what it was read with,
-  and `column < columns`. Otherwise the file is read again and the entry
-  replaced.
-- **Not kept:** a `.2EX` that does not exist or cannot be read gives
-  `NotAnalysed` and no entry. A readable `.2EX` without an overview is kept
-  as `notAnalysed`, so it is not opened on every sort.
+  epoch), its size and the track's `length_sec` equal what it was read with.
+  Otherwise the file is read again and the entry replaced.
+- **Not kept:** an `.EXT` that does not exist or cannot be read gives not
+  analysed and no entry. A readable `.EXT` without an overview is kept as
+  not analysed, so it is not opened on every sort.
 - **Loading:** on first use. Missing, unreadable, damaged or another
   `version`: read as empty, logged (except missing), never an error.
 - **Saving:** `Store::save`, after a whole-library pass, only when something
   changed. `crate::durable::write` replaces the file whole. A failed write
   is logged and retried on the next save.
-- **`VERSION`:** a constant in `src-tauri/src/buildup.rs`, now 1. Raise it
-  by hand whenever `first_drop`, one of its constants or the file format
-  changes, or outcomes kept from before outlive the change.
+- **`VERSION`:** a constant in `src-tauri/src/buildup.rs`. It was raised for
+  this rule, so a store written by the earlier bass-only rule (`PWV6` in the
+  `.2EX`) is read as empty and every track is read again on the first sort.
+  Raise it by hand whenever the heuristic, one of its constants or the file
+  format changes, or outcomes kept from before outlive the change.
 
 Files are read with the store's mutex released.
 
-## On the wire
-
-`row.extra.dropAt` is set whenever `fetch_rows` is asked for `"preview"`:
-
-| Value | Rows |
-| --- | --- |
-| `column / columns`, a number in `[0, 1)` | A library track with a drop |
-| `null` | No drop, not analysed, a loose Explorer file, a device row |
-
-It comes from the same outcome as the sort. The page draws the line only
-when `dropAt` is a number and the row is analysed, at
-`min(round(dropAt * width), width - 1)` px, as a DOM element over the canvas
-(so a new value does not repaint the bitmap). A new value reaches the page
-only when rows are fetched again.
-
 ## Known limits
 
-- **Bass byte only:** a sub-bass, bass line or rumble counts as a kick. No
-  beats, phrases or breakdowns; the first full-strength stretch is the drop,
-  not the biggest one.
-- **End of track:** at least 80% of a hold must fit before the end, so a
-  drop in the last 6.4 seconds or so is not found.
+- **Red is the low band, not a kick:** a sub-bass, bass line or rumble
+  counts as much. No beats, phrases or breakdowns; the first stretch at the
+  drop level is the drop, not the biggest one.
+- **Fallback:** a track whose reference level reaches `NO_DROP` always gets
+  a drop. Without a 4 s run at the drop level, the first column at that
+  level counts, however short the moment.
+- **Colour only:** a thick track that stays green or blue has no drop.
+- **Edges:** zero padding halves the envelope at the start, so a track at
+  full strength from the first column has its drop at about 1 s, not 0.
 - **Resolution:** one column is `length / 1200` (0.3 s for a 6-minute track,
-  3 s for an hour-long mix) and the envelope is smoothed over 2 s.
-- **Absolute floor:** `FLOOR` is in raw `PWV6` byte units.
+  3 s for an hour-long mix) and the envelope is smoothed over 4 s.
 - **Accuracy:** the tests use synthetic overviews; the repository holds no
   measurement on real tracks.
-- **Page reads are not saved** until the next whole-library pass; a session
-  closed before one reads those files again.
-- **No pruning:** entries for `.2EX` paths that no longer exist stay in the
-  file (about 200 bytes each).
+- **No pruning:** entries for `.EXT` paths that no longer exist stay in the
+  file.
 - **Explorer:** the first folder sort by Preview reads the whole library.
 - **No progress feedback** for the first sort.

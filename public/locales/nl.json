@@ -2021,6 +2021,5 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Wanneer de track voor het laatst 90 seconden aan één stuk in deze app speelde, of de laatste keer afspelen met tijdstip in een rekordbox-geschiedenis",
   "Remove from Collection and Delete File": "Verwijderen uit verzameling en bestand wissen",
   "Removing {count} from the collection and deleting the files": "Verwijderen van {count} uit de verzameling en bestanden wissen",
-  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "Klik om te sorteren op opbouw, het deel vóór de drop: het punt waar de bas op volle sterkte komt. Tracks met de langste opbouw en tracks zonder drop staan bovenaan.",
-  "The drop: the bass reaches full strength here": "De drop: hier komt de bas op volle sterkte"
+  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Klik om te sorteren op opbouw, het deel vóór de drop: waar de waveform dik en rood wordt. Tracks zonder drop staan bovenaan, de rustigste eerst, daarna de langste opbouw."
 }

@@ -1,10 +1,10 @@
 //! The length of each track's build-up, for the browser's Preview column:
 //! read from the analysis files and kept on disk between runs.
 //!
-//! The heuristic is [`rbl_index::buildup`]. This module gives it what it
-//! reads, the bass byte of each column of a track's three-band overview
-//! ([`read_bass`]), and keeps what it found in a file of the app's own
-//! ([`Store`]), so only the first sort ever reads every analysis file.
+//! The rule is [`rbl_index::buildup`]. This module gives it what it reads, a
+//! track's colour overview ([`read_overview`]), and keeps what it found in a
+//! file of the app's own ([`Store`]), so only the first sort ever reads every
+//! analysis file.
 //!
 //! The file is a cache and nothing else: every outcome in it can be read
 //! again from the analysis files, so a file that is missing, damaged or
@@ -23,17 +23,17 @@ use serde::{Deserialize, Serialize};
 /// The store's file name.
 pub const FILE: &str = "buildup.json";
 
-/// What the file holds outcomes of: this format, read by this heuristic. A
-/// file with another number is ignored, so raise it whenever
-/// [`rbl_index::buildup::first_drop`] or one of its constants changes, or
-/// the outcomes kept from before would outlive the change.
-const VERSION: u32 = 1;
+/// What the file holds outcomes of: this format, read by this rule. A file
+/// with another number is ignored, so raise it whenever [`Buildup::of`] or
+/// one of its constants changes, or the outcomes kept from before would
+/// outlive the change. Version 1 was the bass of the three-band overview.
+const VERSION: u32 = 2;
 
-/// The waveform the heuristic reads: the three-band overview the browser's
-/// preview is drawn from, so a drop's column is a column of that drawing.
-const OVERVIEW: &str = "bands";
+/// The waveform the rule reads: the 1,200-column colour overview (`PWV4` in
+/// the `.EXT`), six bytes a column: height, two unused, red, green, blue.
+const OVERVIEW: &str = "colour";
 
-/// The longest overview that is read. A real one is 3,600 bytes; a section
+/// The longest overview that is read. A real one is 7,200 bytes; a section
 /// that claims more than this is not one.
 const MAX_OVERVIEW_BYTES: u64 = 1 << 20;
 
@@ -71,16 +71,15 @@ fn word(frame: &[u8], at: usize) -> u64 {
     bytes.map_or(0, |bytes| u64::from(u32::from_be_bytes(bytes)))
 }
 
-/// The bass byte of each column of the overview in the analysis file at
-/// `path`.
+/// The overview's bytes in the analysis file at `path`.
 ///
 /// Reads the section frames and the overview alone, seeking past the rest:
-/// the full-resolution waveform in the same file is a hundred kilobytes and
-/// more. Empty when the file holds no overview, or is not an analysis file;
-/// an error only when the file cannot be read.
-pub(crate) fn read_bass(path: &Path) -> std::io::Result<Vec<u8>> {
+/// the full-resolution waveforms in the same file are a hundred kilobytes
+/// and more. Empty when the file holds no overview, or is not an analysis
+/// file; an error only when the file cannot be read.
+pub(crate) fn read_overview(path: &Path) -> std::io::Result<Vec<u8>> {
     const FRAME: u64 = rbl_anlz::SECTION_FRAME as u64;
-    let (_, tag, stride) = crate::commands::waveform_layout(OVERVIEW);
+    let (_, tag, _) = crate::commands::waveform_layout(OVERVIEW);
     let mut file = std::fs::File::open(path)?;
     let Some(head) = frame(&mut file)? else {
         return Ok(Vec::new());
@@ -113,7 +112,7 @@ pub(crate) fn read_bass(path: &Path) -> std::io::Result<Vec<u8>> {
             if bytes.len() as u64 != payload {
                 return Ok(Vec::new());
             }
-            return Ok(bytes.chunks_exact(stride).filter_map(|column| column.first().copied()).collect());
+            return Ok(bytes);
         }
         at += len;
     }
@@ -133,23 +132,32 @@ fn stamp(file: &Path) -> Option<(u64, u64)> {
 }
 
 /// One overview's outcome, and what it was read from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+// ponytail: serde_json parses a float to within one ulp unless its
+// `float_roundtrip` feature is on, so a kept outcome can differ from a fresh
+// read in the last bit; that only reorders tracks whose outcomes tie.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 struct Entry {
     /// The overview file's [`stamp`] when it was read: an analysis written
     /// again, by this app or by rekordbox, changes it.
     modified: u64,
     size: u64,
-    /// The track's length in seconds when it was read: the heuristic
-    /// measures its windows in it, so another length is another outcome.
+    /// The track's length in seconds when it was read: the rule measures
+    /// its windows in it, so another length is another outcome.
     duration: u32,
     outcome: Buildup,
 }
 
 impl Entry {
-    /// Whether the outcome keeps its own rule. One from a damaged file that
-    /// still parses may not, and is read again.
+    /// Whether the outcome keeps its own rule: no number in it is negative
+    /// or not finite, which the sort relies on. One from a damaged file
+    /// that still parses may not, and is read again.
     fn is_sound(&self) -> bool {
-        !matches!(self.outcome, Buildup::Drop { column, columns } if column >= columns)
+        let sound = |value: f64| value.is_finite() && value.is_sign_positive();
+        match self.outcome {
+            Buildup::NotAnalysed => true,
+            Buildup::Drop { seconds, before } => sound(seconds) && sound(before),
+            Buildup::NoDrop { calm } => sound(calm),
+        }
     }
 }
 
@@ -221,7 +229,7 @@ impl Store {
         work(entries.get_or_insert_with(|| read(&self.path)), unsaved)
     }
 
-    /// What the heuristic makes of the overview in `file`, for a track
+    /// What the rule makes of the overview in `file`, for a track
     /// `duration` seconds long: the kept outcome while it holds, at the cost
     /// of one look at the file's metadata, and otherwise read from the file
     /// and kept. A file that is not there, or cannot be read, is not
@@ -239,10 +247,10 @@ impl Store {
             return entry.outcome;
         }
         // The file is read with the store unlocked: other rows go on.
-        let Ok(low) = read_bass(file) else {
+        let Ok(overview) = read_overview(file) else {
             return Buildup::NotAnalysed;
         };
-        let outcome = Buildup::of(&low, duration);
+        let outcome = Buildup::of(&overview, duration);
         self.with_entries(|entries, unsaved| {
             entries.insert(key.into_owned(), Entry { modified, size, duration, outcome });
             *unsaved = true;
@@ -295,28 +303,41 @@ mod tests {
     use super::*;
     use crate::state::AppState;
 
-    /// A long build-up, a short one, none, and no bass at all: `(columns,
-    /// bass level)` runs of a 1,200-column overview. The columns below are
-    /// the reference definition's for a track of 300 seconds.
-    const LONG: &[(usize, u8)] = &[(600, 5), (600, 40)];
-    const SHORT: &[(usize, u8)] = &[(200, 24), (1000, 40)];
-    const FULL: &[(usize, u8)] = &[(1200, 40)];
-    const SILENT: &[(usize, u8)] = &[(1200, 0)];
+    type Segments = &'static [(usize, (u8, u8, u8))];
 
-    fn at(column: u32) -> Buildup {
-        Buildup::Drop { column, columns: 1200 }
+    /// A long build-up, a short one, none, and silence: `(columns, colour)`
+    /// runs of a 1,200-column overview, every column at full height, so the
+    /// mean height before any drop is exactly 1. The outcomes below are the
+    /// reference definition's for a track of 300 seconds.
+    const LONG: Segments = &[(600, (10, 200, 10)), (600, (200, 10, 0))];
+    const SHORT: Segments = &[(240, (10, 10, 200)), (960, (200, 10, 0))];
+    const FULL: Segments = &[(1200, (200, 10, 0))];
+    const SILENT: Segments = &[(1200, (0, 0, 0))];
+
+    fn at(seconds: f64) -> Buildup {
+        Buildup::Drop { seconds, before: 1.0 }
     }
 
-    fn low(segments: &[(usize, u8)]) -> Vec<u8> {
-        segments.iter().flat_map(|&(count, level)| std::iter::repeat_n(level, count)).collect()
+    const NO_DROP: Buildup = Buildup::NoDrop { calm: 0.0 };
+
+    fn colour(segments: Segments) -> Vec<u8> {
+        segments
+            .iter()
+            .flat_map(|&(count, (red, green, blue))| {
+                let height = if (red, green, blue) == (0, 0, 0) { 0 } else { 127 };
+                [height, 0, 0, red, green, blue].repeat(count)
+            })
+            .collect()
     }
 
-    /// A `.2EX` in the order rekordbox writes one: the path, the
-    /// full-resolution waveform, then the overview, three bytes a column.
-    fn two_ex(low: &[u8]) -> Vec<u8> {
-        let overview: Vec<u8> = low.iter().flat_map(|&level| [level, 1, 2]).collect();
+    /// An `.EXT` with the scrolling waveforms first and the overview last,
+    /// so a file cut short loses the overview.
+    fn ext(overview: &[u8]) -> Vec<u8> {
         let mut file = rbl_anlz::AnlzBuilder::new();
-        file.path("/music/a.mp3").waveform_scroll(b"PWV7", 3, &vec![9; 150_000]).waveform_scroll(b"PWV6", 3, &overview);
+        file.path("/music/a.mp3")
+            .waveform_scroll(b"PWV3", 1, &vec![9; 300_000])
+            .waveform_scroll(b"PWV5", 2, &vec![9; 300_000])
+            .waveform_scroll(b"PWV4", 6, overview);
         file.finish()
     }
 
@@ -331,80 +352,78 @@ mod tests {
     }
 
     #[test]
-    fn the_bass_bytes_are_read_from_a_2ex_as_the_whole_file_reader_reads_them() {
+    fn the_overview_is_read_from_an_ext_as_the_whole_file_reader_reads_it() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("ANLZ0000.2EX");
-        std::fs::write(&file, two_ex(&low(LONG))).unwrap();
-        let bass = read_bass(&file).unwrap();
-        assert_eq!(bass, low(LONG));
+        let file = dir.path().join("ANLZ0000.EXT");
+        std::fs::write(&file, ext(&colour(LONG))).unwrap();
+        let overview = read_overview(&file).unwrap();
+        assert_eq!(overview, colour(LONG));
         let whole = rbl_anlz::Anlz::read(&file).unwrap();
-        let (_, overview) = whole.waveform(b"PWV6").unwrap();
-        assert_eq!(bass, overview.iter().step_by(3).copied().collect::<Vec<_>>());
+        assert_eq!(whole.waveform(b"PWV4").unwrap(), (6, overview.as_slice()));
     }
 
     #[test]
-    fn a_file_without_a_whole_overview_has_no_bass_bytes() {
+    fn a_file_without_a_whole_overview_reads_as_empty() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("ANLZ0000.2EX");
-        let whole = two_ex(&low(LONG));
+        let file = dir.path().join("ANLZ0000.EXT");
+        let whole = ext(&colour(LONG));
 
         // No overview section at all.
         let mut bare = rbl_anlz::AnlzBuilder::new();
-        bare.path("/music/a.mp3").waveform_scroll(b"PWV7", 3, &[9; 300]);
+        bare.path("/music/a.mp3").waveform_scroll(b"PWV3", 1, &[9; 300]);
         std::fs::write(&file, bare.finish()).unwrap();
-        assert_eq!(read_bass(&file).unwrap(), Vec::<u8>::new());
+        assert_eq!(read_overview(&file).unwrap(), Vec::<u8>::new());
 
         // Cut short inside the overview, and before its frame.
         for keep in [whole.len() - 1, whole.len() - 3_000, 200, 12, 5, 0] {
             std::fs::write(&file, &whole[..keep]).unwrap();
-            assert_eq!(read_bass(&file).unwrap(), Vec::<u8>::new(), "{keep} bytes");
+            assert_eq!(read_overview(&file).unwrap(), Vec::<u8>::new(), "{keep} bytes");
         }
 
         // Not an analysis file, and a frame that names lengths it cannot have.
         std::fs::write(&file, b"this is not an analysis file at all").unwrap();
-        assert_eq!(read_bass(&file).unwrap(), Vec::<u8>::new());
+        assert_eq!(read_overview(&file).unwrap(), Vec::<u8>::new());
         let mut bad = whole.clone();
         let header_len = u32::from_be_bytes(bad[4..8].try_into().unwrap()) as usize;
         bad[header_len + 4..header_len + 8].copy_from_slice(&3_u32.to_be_bytes());
         std::fs::write(&file, bad).unwrap();
-        assert_eq!(read_bass(&file).unwrap(), Vec::<u8>::new());
+        assert_eq!(read_overview(&file).unwrap(), Vec::<u8>::new());
 
-        assert!(read_bass(&dir.path().join("gone.2EX")).is_err(), "a file that cannot be read is not an empty one");
+        assert!(read_overview(&dir.path().join("gone.EXT")).is_err(), "a file that cannot be read is not an empty one");
     }
 
     #[test]
     fn an_outcome_is_kept_across_a_restart_and_read_again_when_its_file_or_length_changes() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("ANLZ0000.2EX");
+        let file = dir.path().join("ANLZ0000.EXT");
         let path = dir.path().join("state").join(FILE);
-        std::fs::write(&file, two_ex(&low(LONG))).unwrap();
+        std::fs::write(&file, ext(&colour(LONG))).unwrap();
         let written = modified(&file);
 
         let store = Store::new(path.clone());
-        assert_eq!(store.outcome(&file, 300), at(602));
+        assert_eq!(store.outcome(&file, 300), at(151.25));
         store.save();
 
         // Another overview under the same date and size: only the kept
-        // outcome can still say 602, so the file was not read again.
-        write_dated(&file, &two_ex(&low(FULL)), written);
-        assert_eq!(store.outcome(&file, 300), at(602));
+        // outcome can still say 151.25, so the file was not read again.
+        write_dated(&file, &ext(&colour(FULL)), written);
+        assert_eq!(store.outcome(&file, 300), at(151.25));
         let again = Store::new(path.clone());
-        assert_eq!(again.outcome(&file, 300), at(602), "kept across a restart");
+        assert_eq!(again.outcome(&file, 300), at(151.25), "kept across a restart");
 
         // The track's length changed: read again, for that length.
-        assert_eq!(again.outcome(&file, 30), at(0));
+        assert_eq!(again.outcome(&file, 30), at(1.225));
         let rewritten = written + Duration::from_secs(5);
-        write_dated(&file, &two_ex(&low(LONG)), rewritten);
-        assert_eq!(again.outcome(&file, 30), at(618), "an analysis written again is read again");
+        write_dated(&file, &ext(&colour(LONG)), rewritten);
+        assert_eq!(again.outcome(&file, 30), at(16.175), "an analysis written again is read again");
         again.save();
 
-        // Analysed again with a waveform of another size.
+        // Analysed again with waveforms of another size.
         let mut longer = rbl_anlz::AnlzBuilder::new();
-        let overview: Vec<u8> = low(SILENT).iter().flat_map(|&level| [level, 1, 2]).collect();
-        longer.path("/music/a.mp3").waveform_scroll(b"PWV7", 3, &[9; 600]).waveform_scroll(b"PWV6", 3, &overview);
+        longer.path("/music/a.mp3").waveform_scroll(b"PWV3", 1, &[9; 600]).waveform_scroll(b"PWV4", 6, &colour(SILENT));
         write_dated(&file, &longer.finish(), rewritten);
         let last = Store::new(path);
-        assert_eq!(last.outcome(&file, 30), Buildup::NoDrop);
+        assert_eq!(last.outcome(&file, 30), NO_DROP);
     }
 
     #[test]
@@ -412,13 +431,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(FILE);
         let store = Store::new(path.clone());
-        assert_eq!(store.outcome(&dir.path().join("gone.2EX"), 300), Buildup::NotAnalysed);
+        assert_eq!(store.outcome(&dir.path().join("gone.EXT"), 300), Buildup::NotAnalysed);
         store.save();
         assert!(!path.exists(), "a file that is not there is not kept");
 
-        // A `.2EX` with no overview is kept as not analysed, so it is not
+        // An `.EXT` with no overview is kept as not analysed, so it is not
         // opened on every sort.
-        let file = dir.path().join("ANLZ0000.2EX");
+        let file = dir.path().join("ANLZ0000.EXT");
         let mut bare = rbl_anlz::AnlzBuilder::new();
         bare.path("/music/a.mp3");
         std::fs::write(&file, bare.finish()).unwrap();
@@ -431,34 +450,38 @@ mod tests {
     #[test]
     fn a_damaged_or_foreign_store_is_ignored_and_replaced() {
         let dir = tempfile::tempdir().unwrap();
-        let file = dir.path().join("ANLZ0000.2EX");
-        std::fs::write(&file, two_ex(&low(LONG))).unwrap();
+        let file = dir.path().join("ANLZ0000.EXT");
+        std::fs::write(&file, ext(&colour(LONG))).unwrap();
         let path = dir.path().join(FILE);
         let (stamped, size) = stamp(&file).unwrap();
         let key = file.to_string_lossy().into_owned();
         let entry = |outcome: serde_json::Value| {
             serde_json::json!({ key.clone(): { "modified": stamped, "size": size, "duration": 300, "outcome": outcome } })
         };
-        let wrong = serde_json::json!({ "drop": { "column": 7, "columns": 1200 } });
-        let unsound = serde_json::json!({ "drop": { "column": 1200, "columns": 1200 } });
+        let wrong = serde_json::json!({ "drop": { "seconds": 7.0, "before": 1.0 } });
+        let unsound = serde_json::json!({ "drop": { "seconds": -7.0, "before": 1.0 } });
+        // An outcome of the first version, the bass of the three-band overview.
+        let first = serde_json::json!({ "drop": { "column": 7, "columns": 1200 } });
 
         // A sound entry of this version is believed, which is what makes
         // the cases after it mean something.
         let believed = serde_json::json!({ "version": VERSION, "entries": entry(wrong.clone()) });
         std::fs::write(&path, serde_json::to_vec(&believed).unwrap()).unwrap();
-        assert_eq!(Store::new(path.clone()).outcome(&file, 300), at(7));
+        assert_eq!(Store::new(path.clone()).outcome(&file, 300), at(7.0));
 
-        let contents: [Vec<u8>; 5] = [
-            b"{\"version\":1,\"entries\":{\"cut sho".to_vec(),
+        let contents: [Vec<u8>; 7] = [
+            b"{\"version\":2,\"entries\":{\"cut sho".to_vec(),
             Vec::new(),
             b"[1, 2, 3]".to_vec(),
-            serde_json::to_vec(&serde_json::json!({ "version": VERSION + 1, "entries": entry(wrong) })).unwrap(),
+            serde_json::to_vec(&serde_json::json!({ "version": VERSION + 1, "entries": entry(wrong.clone()) })).unwrap(),
+            serde_json::to_vec(&serde_json::json!({ "version": 1, "entries": entry(wrong) })).unwrap(),
+            serde_json::to_vec(&serde_json::json!({ "version": 1, "entries": entry(first) })).unwrap(),
             serde_json::to_vec(&serde_json::json!({ "version": VERSION, "entries": entry(unsound) })).unwrap(),
         ];
         for content in contents {
             std::fs::write(&path, &content).unwrap();
             let store = Store::new(path.clone());
-            assert_eq!(store.outcome(&file, 300), at(602), "{}", String::from_utf8_lossy(&content));
+            assert_eq!(store.outcome(&file, 300), at(151.25), "{}", String::from_utf8_lossy(&content));
             store.save();
             assert_eq!(Store::new(path.clone()).with_entries(|entries, _| entries.len()), 1, "replaced by a file that reads");
         }
@@ -467,13 +490,13 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir_all(&path).unwrap();
         let store = Store::new(path);
-        assert_eq!(store.outcome(&file, 300), at(602));
+        assert_eq!(store.outcome(&file, 300), at(151.25));
         store.save();
-        assert_eq!(store.outcome(&file, 300), at(602));
+        assert_eq!(store.outcome(&file, 300), at(151.25));
     }
 
     /// A fixture library whose first tracks are analysed, each 300 seconds
-    /// long: 0 a long build-up, 1 full strength from the start, 2 no bass,
+    /// long: 0 a long build-up, 1 full strength from the start, 2 silence,
     /// 3 a path with no file, 5 a path outside the share root with a file
     /// there. Track 4's analysis is registered after the index is read.
     struct Fixture {
@@ -499,7 +522,7 @@ mod tests {
             rbl_db::fixture::set_analysis_path(&location, 5, "/../outside/ANLZ0000.DAT").unwrap();
             let outside = dir.path().join("library").join("outside");
             std::fs::create_dir_all(&outside).unwrap();
-            std::fs::write(outside.join("ANLZ0000.2EX"), two_ex(&low(LONG))).unwrap();
+            std::fs::write(outside.join("ANLZ0000.EXT"), ext(&colour(LONG))).unwrap();
             Self { backups: dir.path().join("backups"), _dir: dir, location }
         }
 
@@ -507,10 +530,10 @@ mod tests {
             overview_file(&location.share_root, relative).unwrap()
         }
 
-        fn put(location: &rbl_db::LibraryLocation, relative: &str, segments: &[(usize, u8)]) {
+        fn put(location: &rbl_db::LibraryLocation, relative: &str, segments: Segments) {
             let file = Self::overview(location, relative);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            std::fs::write(file, two_ex(&low(segments))).unwrap();
+            std::fs::write(file, ext(&colour(segments))).unwrap();
         }
 
         /// The app as it starts: the library read, and track 4 analysed.
@@ -541,6 +564,13 @@ mod tests {
         view.rows.iter().filter_map(|&row| index(row)).collect()
     }
 
+    /// The outcomes a sort read for the fixture's tracks `indices`.
+    fn outcomes(state: &AppState, indices: std::ops::Range<usize>) -> Vec<Buildup> {
+        let library = state.library().unwrap();
+        let all = library.buildup().unwrap();
+        indices.map(|index| all[library.row_of(&rbl_db::fixture::track_id(index)).unwrap() as usize]).collect()
+    }
+
     #[test]
     fn a_sort_by_the_preview_column_reads_the_overviews_and_orders_by_build_up() {
         let fixture = Fixture::new();
@@ -550,35 +580,10 @@ mod tests {
         // share root. Ascending is the same order reversed.
         assert_eq!(sorted(&state, true), vec![2, 0, 4, 1, 5, 3]);
         assert_eq!(sorted(&state, false), vec![3, 5, 1, 4, 0, 2]);
-
-        let library = state.library().unwrap();
-        let row = |index: usize| library.row_of(&rbl_db::fixture::track_id(index));
-        let rows: Vec<_> = (0..6).map(row).chain([None]).collect();
         assert_eq!(
-            state.buildup_of(&library, &rows),
-            [at(602), at(0), Buildup::NoDrop, Buildup::NotAnalysed, at(199), Buildup::NotAnalysed, Buildup::NotAnalysed],
-            "a page reads what the sort read",
+            outcomes(&state, 0..6),
+            [at(151.25), at(1.25), NO_DROP, Buildup::NotAnalysed, at(61.25), Buildup::NotAnalysed],
         );
-    }
-
-    #[test]
-    fn a_row_carries_where_its_drop_is() {
-        let fixture = Fixture::new();
-        let state = fixture.launch();
-        let library = state.library().unwrap();
-        let tracks: Vec<u32> = (0..4).map(|index| library.row_of(&rbl_db::fixture::track_id(index)).unwrap()).collect();
-        let mut rows = crate::state::rows_to_dto(&library, &tracks, 0);
-        // A loose file from the Explorer, which the library does not hold.
-        rows[3].id = "file:/music/loose.mp3".to_owned();
-        crate::commands::enrich_drop_at(&state, &mut rows).unwrap();
-        let drop_at = |row: usize| rows[row].extra.as_ref().unwrap()["dropAt"].clone();
-        assert_eq!(drop_at(0), serde_json::json!(602.0 / 1200.0));
-        assert_eq!(drop_at(1), serde_json::json!(0.0));
-        assert_eq!(drop_at(2), serde_json::Value::Null, "no drop");
-        assert_eq!(drop_at(3), serde_json::Value::Null, "not a library track");
-        assert!(library.buildup().is_none(), "a page does not read the whole library");
-        state.buildup.save();
-        assert_eq!(Store::new(fixture.backups.join(FILE)).with_entries(|entries, _| entries.len()), 3);
     }
 
     #[test]
@@ -589,17 +594,15 @@ mod tests {
         // Track 1's file now holds a long build-up under its old date and
         // size, and track 0's is analysed again as full strength.
         let one = Fixture::overview(&fixture.location, "/PIONEER/USBANLZ/001/ANLZ0000.DAT");
-        write_dated(&one, &two_ex(&low(LONG)), modified(&one));
+        write_dated(&one, &ext(&colour(LONG)), modified(&one));
         let zero = Fixture::overview(&fixture.location, "/PIONEER/USBANLZ/000/ANLZ0000.DAT");
-        write_dated(&zero, &two_ex(&low(FULL)), modified(&zero) + Duration::from_secs(5));
+        write_dated(&zero, &ext(&colour(FULL)), modified(&zero) + Duration::from_secs(5));
 
         let state = fixture.launch();
         // Track 1 keeps its outcome, which only the store can still hold;
         // track 0 is read again and ties with it, in row order.
         assert_eq!(sorted(&state, false), vec![3, 5, 0, 1, 4, 2]);
-        let library = state.library().unwrap();
-        let row = |index: usize| library.row_of(&rbl_db::fixture::track_id(index));
-        assert_eq!(state.buildup_of(&library, &[row(0), row(1)]), [at(0), at(0)]);
+        assert_eq!(outcomes(&state, 0..2), [at(1.25), at(1.25)]);
     }
 
     #[test]
@@ -611,6 +614,5 @@ mod tests {
         state.set_library_from_db(rbl_index::load(&db).unwrap().0, false, 0, &db).unwrap();
         state.ensure_buildup(&old);
         assert!(old.buildup().is_none());
-        assert_eq!(state.buildup_of(&old, &[Some(0)]), [Buildup::NotAnalysed]);
     }
 }

@@ -336,12 +336,6 @@ pub async fn fetch_rows(
         return blocking("fetch_device_rows", move || {
             let mut rows = crate::device_library::fetch_rows(&device, offset, len)?;
             crate::system_dates::rows(&mut rows, &extra_columns);
-            // A stick's tracks are not the library's: no drop is known.
-            if extra_columns.iter().any(|column| column == "preview") {
-                for row in &mut rows {
-                    row.extra.get_or_insert_with(Default::default).insert("dropAt".to_owned(), serde_json::Value::Null);
-                }
-            }
             Ok(rows)
         }).await;
     }
@@ -392,22 +386,6 @@ fn enrich_rows(state: &AppState, rows: &mut [RowDto], columns: &[String]) -> App
     }
     if columns.iter().any(|column| column == "lastPlayed") {
         enrich_last_played(state, rows)?;
-    }
-    if columns.iter().any(|column| column == "preview") {
-        enrich_drop_at(state, rows)?;
-    }
-    Ok(())
-}
-
-/// Where each row's first drop is, as a fraction of the track in `[0, 1)`,
-/// or null: no drop, not analysed, or a file the library does not hold. What
-/// a sort by the Preview column read when one has; otherwise the rows of
-/// this page only, through the outcomes kept from earlier runs.
-pub(crate) fn enrich_drop_at(state: &AppState, rows: &mut [RowDto]) -> AppResult<()> {
-    let library = state.library()?;
-    let tracks: Vec<_> = rows.iter().map(|row| library.row_of(&row.id)).collect();
-    for (row, outcome) in rows.iter_mut().zip(state.buildup_of(&library, &tracks)) {
-        row.extra.get_or_insert_with(Default::default).insert("dropAt".to_owned(), serde_json::json!(outcome.drop_at()));
     }
     Ok(())
 }

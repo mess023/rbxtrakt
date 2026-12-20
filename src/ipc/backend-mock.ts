@@ -225,10 +225,10 @@ function makeRows(count: number): RowDto[] {
         fileCreated: i % 10 === 9 ? null : Date.UTC(2025, 0, 1) / 1000 + i * 86_400,
         // Milliseconds since the epoch, and null for a track never played.
         lastPlayed: i % 4 === 3 ? null : Date.UTC(2026, 0, 1, 21, 30) + i * 3_600_000,
-        // Where the drop is, as a fraction of the track: null for a track
-        // with no drop and for one that is not analysed. Sent as
-        // `extra.dropAt` when the Preview column is asked for.
-        dropAt: analysed && i % 5 !== 4 ? (i % 8) / 16 : null,
+        // How long the build-up lasts, in seconds: null for a track with no
+        // drop and for one that is not analysed. The mock's own, for the
+        // Preview sort; no column asks for it, so it is never sent.
+        buildupSec: analysed && i % 5 !== 4 ? (i % 8) / 16 * durationSec : null,
         publishTrackInfo: false,
         message: "",
         color: i % 9,
@@ -371,8 +371,8 @@ function extraText(row: RowDto, field: string): string {
  */
 function buildupRank(row: RowDto): number {
   if (!row.analysed) return -1;
-  const dropAt = row.extra?.dropAt;
-  return typeof dropAt === "number" ? dropAt * row.durationSec : Number.POSITIVE_INFINITY;
+  const seconds = row.extra?.buildupSec;
+  return typeof seconds === "number" ? seconds : Number.POSITIVE_INFINITY;
 }
 
 function compare(a: RowDto, b: RowDto, col: SortKey): number {
@@ -2451,8 +2451,7 @@ export function createMockBackend(options: MockOptions = {}): Backend {
         if (extraColumns.length === 0) return base;
         return {
           ...base,
-          // The Preview column asks, by its own name, for where the drop is.
-          extra: Object.fromEntries(extraColumns.map((key) => key === "preview" ? "dropAt" : key).flatMap((key) =>
+          extra: Object.fromEntries(extraColumns.flatMap((key) =>
             extra?.[key] === undefined ? [] : [[key, extra[key]]])),
         };
       };

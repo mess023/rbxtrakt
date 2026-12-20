@@ -2024,6 +2024,5 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Quando il brano è stato riprodotto l'ultima volta per 90 secondi senza interruzioni in questa app, o la sua ultima riproduzione con orario in una cronologia di rekordbox",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "Fare clic per ordinare in base al build-up, la parte che precede il drop: il punto in cui i bassi raggiungono la piena potenza. I brani con il build-up più lungo e i brani senza drop vengono per primi.",
-  "The drop: the bass reaches full strength here": "Il drop: qui i bassi raggiungono la piena potenza"
+  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Fare clic per ordinare in base al build-up, la parte che precede il drop: il punto in cui la forma d'onda diventa spessa e rossa. I brani senza drop vengono per primi, a partire dai più tranquilli, poi i build-up più lunghi."
 }

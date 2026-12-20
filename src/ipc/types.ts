@@ -112,9 +112,8 @@ export type SortColumn =
   // carries it (milliseconds since the Unix epoch, UTC; null for never).
   | "lastPlayed"
   // RBXport-only: the Preview column, ordered by how long the build-up lasts
-  // before the drop. Not analysed sorts lowest and no drop highest; where the
-  // drop is comes as `extra.dropAt` (a fraction of the track in [0, 1); null
-  // for no drop, not analysed, or a row that is not a library track).
+  // before the drop. Not analysed sorts lowest and no drop highest; the
+  // backend ranks the rows and sends no value for the column.
   | "preview";
 
 /**

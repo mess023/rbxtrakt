@@ -64,16 +64,13 @@ it("points the Preview heading's arrow the way another column's points for the s
   expect(arrow("BPM")).toBe(up);
 });
 
-it("asks for the drop with the Preview column and marks it on the rows that have one", async () => {
+it("asks for no field with the Preview column and prints nothing in its cells", async () => {
   render("trackNo", false); await settle(); await settle();
   expect(asked.length).toBeGreaterThan(0);
-  expect(asked.every(extra => extra?.includes("preview"))).toBe(true);
+  // The backend ranks the rows itself; the column carries no value.
+  expect(asked.some(extra => extra?.includes("preview"))).toBe(false);
   const cells = [...host.querySelectorAll<HTMLElement>('[role="gridcell"][data-col="preview"]')];
-  const lines = cells.map(cell => cell.querySelector<HTMLElement>("[data-preview-drop]")?.style.left ?? null);
-  // The mock's first rows drop at 0, 1/16, 2/16 and 3/16 of a 122px waveform;
-  // the fifth is analysed and has no drop.
-  expect(lines.slice(0, 5)).toEqual(["0px", "8px", "15px", "23px", null]);
-  expect(cells[4]?.querySelector("canvas")).not.toBeNull();
-  // Nothing in the cell reads as text: the drop is drawn, not printed.
-  expect(cells[1]?.textContent).toBe("");
+  expect(cells.length).toBeGreaterThan(0);
+  expect(cells[0]?.querySelector("canvas")).not.toBeNull();
+  expect(cells[0]?.textContent).toBe("");
 });

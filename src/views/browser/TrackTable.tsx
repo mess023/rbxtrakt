@@ -759,7 +759,6 @@ const TrackRow = memo(function TrackRow({
           }
         }
         if (col.key === "preview") {
-          const dropAt = row.extra?.dropAt;
           return (
             <div key={col.key} className={styles.preview} data-col={col.key} role="gridcell">
               {row.analysed ? (
@@ -772,7 +771,6 @@ const TrackRow = memo(function TrackRow({
                   memoryCues={previewCues ? row.memoryCues : undefined}
                   memoryCueColours={previewCues ? row.memoryCueColours : undefined}
                   durationSec={row.durationSec}
-                  dropAt={typeof dropAt === "number" ? dropAt : null}
                   startupCache={startupCache}
                 />
               ) : null}

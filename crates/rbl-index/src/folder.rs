@@ -325,7 +325,7 @@ impl Library {
                     FolderEntry::Track(row) => self.buildup_key(row),
                     // A loose file has no analysis; it goes with the not
                     // analysed, which is first.
-                    FolderEntry::File(_) => (0, 0),
+                    FolderEntry::File(_) => crate::Buildup::NotAnalysed.sort_key(),
                 };
                 view.entries.sort_by_key(key);
             }

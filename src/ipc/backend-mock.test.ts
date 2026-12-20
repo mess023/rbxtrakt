@@ -727,33 +727,23 @@ describe("mock Last played column", () => {
 });
 
 describe("mock Preview column", () => {
-  it("sends where the drop is only when asked, and sorts by the build-up's length", async () => {
+  it("sends no value for the column, and sorts by the build-up's length", async () => {
     const backend = createMockBackend({ trackCount: 20 });
     const open = (sort: "trackNo" | "preview", descending: boolean) =>
       backend.openView({ source: { kind: "collection" }, sort, descending, query: "" });
-    const [first] = await backend.fetchRows((await open("trackNo", false)).viewId, 0, 1);
-    expect(first?.extra?.dropAt).toBeUndefined();
-
     const rows = await backend.fetchRows((await open("preview", false)).viewId, 0, 20, ["preview"]);
-    // Asked for by the column's name, answered as `dropAt`.
-    expect(rows.every((row) => row.extra !== undefined && "dropAt" in row.extra && !("preview" in row.extra))).toBe(true);
-    // Not analysed first, then the shortest build-up, and no drop last.
+    // Asked for by the column's name, the rows carry nothing for it.
+    expect(rows.every((row) => row.extra !== undefined && Object.keys(row.extra).length === 0)).toBe(true);
+    // Not analysed first, then the shortest build-up, and no drop last: the
+    // mock gives every fifth track (ids 100004, 100009, ...) no drop.
     const unanalysed = rows.filter((row) => !row.analysed);
-    const noDrop = rows.filter((row) => row.analysed && row.extra?.dropAt === null);
+    const noDrop = rows.filter((row) => row.analysed && Number(row.id) % 5 === 4);
     expect(unanalysed).toHaveLength(3);
     expect(noDrop).toHaveLength(3);
-    expect(unanalysed.every((row) => row.extra?.dropAt === null)).toBe(true);
     expect(rows.slice(0, 3)).toEqual(unanalysed);
     expect(rows.slice(-3)).toEqual(noDrop);
+    // Equal build-ups keep the view's own order: both drop at the start.
     const timed = rows.slice(3, -3);
-    const fractions = timed.map((row) => row.extra?.dropAt as number);
-    expect(fractions.every((value) => typeof value === "number" && value >= 0 && value < 1)).toBe(true);
-    const seconds = timed.map((row, at) => (fractions[at] ?? 0) * row.durationSec);
-    expect([...seconds].sort((a, b) => a - b)).toEqual(seconds);
-    // By seconds, not by the fraction a row carries: a long track's early
-    // drop comes after a short track's later one.
-    expect([...fractions].sort((a, b) => a - b)).not.toEqual(fractions);
-    // Equal build-ups keep the view's own order.
     expect(timed.slice(0, 2).map((row) => row.id)).toEqual(["100000", "100008"]);
 
     const reversed = await backend.fetchRows((await open("preview", true)).viewId, 0, 20, ["preview"]);

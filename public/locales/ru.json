@@ -2027,6 +2027,5 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Когда дорожка в последний раз звучала 90 секунд без перерыва в этом приложении, или её последнее воспроизведение со временем в истории rekordbox",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "Нажмите, чтобы отсортировать по длине нарастания (build-up) — части перед дропом, то есть моментом, когда бас набирает полную силу. Дорожки с самым длинным нарастанием и дорожки без дропа идут первыми.",
-  "The drop: the bass reaches full strength here": "Дроп: здесь бас набирает полную силу"
+  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Нажмите, чтобы отсортировать по длине нарастания (build-up) — части перед дропом, то есть местом, где форма волны становится толстой и красной. Первыми идут дорожки без дропа, начиная с самых спокойных, затем дорожки с самым длинным нарастанием."
 }

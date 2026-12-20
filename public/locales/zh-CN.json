@@ -2027,6 +2027,5 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "曲目最后一次在本应用中不间断播放 90 秒的时间，或 rekordbox 历史中带时间的最近一次播放",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "点击按铺垫（build-up）长度排序。铺垫是 drop 之前的部分，drop 即低音达到最大强度的位置。铺垫最长的曲目和没有 drop 的曲目排在最前。",
-  "The drop: the bass reaches full strength here": "Drop：低音在此达到最大强度"
+  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "点击按铺垫（build-up）长度排序。铺垫是 drop 之前的部分，drop 即波形变粗变红的位置。没有 drop 的曲目排在最前（最平静的在先），然后是铺垫最长的曲目。"
 }

@@ -62,7 +62,7 @@ export const CATALOGUE: readonly ColumnSpec[] = [
   // descending (`nextSort`).
   {
     key: "preview", label: "Preview", width: 128, sortable: true,
-    tooltip: "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.",
+    tooltip: "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.",
   },
   // rekordbox's upper-part Artwork column is header id 60, added at 80 with
   // a minimum and maximum of 80 and flags 13 (visible, draggable, on the
@@ -173,17 +173,12 @@ export function requiredColumns(mode: ArtworkMode = "partial"): readonly ColumnK
 /** Columns whose edge cannot be dragged: rekordbox adds both Artworks without the resizable flag. */
 export const FIXED_WIDTH: readonly ColumnKey[] = ["artwork"];
 
-/**
- * Fields read from the database only when a table shows one of them.
- * `preview` is not a field: asking for it brings `extra.dropAt`, where the
- * row's waveform marks the drop.
- */
+/** Fields read from the database only when a table shows one of them. */
 export const EXTRA_COLUMNS: readonly ColumnKey[] = [
   "size", "discNo", "albumArtist", "composer", "lyricist", "fileType", "year",
   "mixName", "remixer", "originalArtist", "sampleRate", "bitrate", "bitDepth",
   "location", "dateCreated", "publishTrackInfo", "message", "color",
   "djPlayCount", "myTag", "trackNumber", "cloud", "fileCreated", "lastPlayed",
-  "preview",
 ];
 
 /** The header menu's order in the supplied rekordbox capture. */

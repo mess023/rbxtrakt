@@ -2031,6 +2031,5 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "このアプリで途切れずに90秒再生された最後の日時、またはrekordboxの演奏履歴にある時刻付きの最新の再生",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "クリックするとビルドアップの長さで並べ替えます。ビルドアップはドロップ（低音が最大の強さに達する位置）より前の部分です。ビルドアップが最も長いトラックとドロップのないトラックが先頭に並びます。",
-  "The drop: the bass reaches full strength here": "ドロップ：ここで低音が最大の強さに達します"
+  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "クリックするとビルドアップの長さで並べ替えます。ビルドアップはドロップ（波形が太く赤くなる位置）より前の部分です。ドロップのないトラックが最も静かなものから先頭に並び、その後にビルドアップの長いトラックが続きます。"
 }

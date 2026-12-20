@@ -127,15 +127,15 @@ describe("the File Created column (#308)", () => {
 });
 
 describe("the Preview column's build-up sort", () => {
-  it("is sorted, asks for the drop when shown, and explains build-up and drop on hover", () => {
+  it("is sorted, reads no field, and explains build-up and drop on hover", () => {
     const column = specOf("preview");
     expect(column?.label).toBe("Preview");
     expect(column?.sortable).toBe(true);
     expect(column?.tooltip).toMatch(/sort by build-up/);
-    expect(column?.tooltip).toMatch(/the drop: the point where the bass reaches full strength/);
-    expect(column?.tooltip).toMatch(/longest build-up, and tracks without a drop, come first/);
+    expect(column?.tooltip).toMatch(/the drop: where the waveform turns thick and red/);
+    expect(column?.tooltip).toMatch(/without a drop come first, the calmest first, then the longest build-ups/);
     expect(DEFAULT_VISIBLE).toContain("preview");
-    expect(EXTRA_COLUMNS).toContain("preview");
+    expect(EXTRA_COLUMNS).not.toContain("preview");
     expect(resolve(defaultLayout()).find((spec) => spec.key === "preview")?.tooltip).toBe(column?.tooltip);
     // Its place in the header menu is rekordbox's, unchanged.
     expect(MENU_COLUMNS[2]?.key).toBe("preview");

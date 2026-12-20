@@ -2022,6 +2022,5 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "Mikor szólt a felvétel utoljára 90 másodpercig megszakítás nélkül ebben az alkalmazásban, vagy a legutóbbi időponttal rögzített lejátszása egy rekordbox-előzményben",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "Kattintson a felépítés szerinti rendezéshez. A felépítés a drop előtti rész; a drop az a pont, ahol a basszus eléri a teljes erejét. A leghosszabb felépítésű és a drop nélküli felvételek kerülnek előre.",
-  "The drop: the bass reaches full strength here": "A drop: itt éri el a basszus a teljes erejét"
+  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "Kattintson a felépítés szerinti rendezéshez. A felépítés a drop előtti rész; a drop ott van, ahol a hullámforma vastag és piros lesz. A drop nélküli felvételek kerülnek előre, a legnyugodtabbak elsőként, utánuk a leghosszabb felépítésűek."
 }

@@ -917,25 +917,6 @@ impl AppState {
         self.buildup.save();
     }
 
-    /// The build-up outcomes of `rows`, where `None` is a row the library
-    /// does not hold: what a sort by the Preview column read for this
-    /// snapshot, or else each row's own through the store, which costs a
-    /// look at one file's metadata a row and never a read of the library.
-    // ponytail: what a page reads is written to the store's file by the next
-    // whole-library read, not here, so an app closed before one reads those
-    // rows' analysis files once more. Save from here if that shows.
-    pub(crate) fn buildup_of(&self, library: &Arc<Library>, rows: &[Option<rbl_index::Row>]) -> Vec<rbl_index::Buildup> {
-        if let Some(all) = library.buildup() {
-            return rows.iter().map(|row| row.and_then(|row| all.get(row as usize).copied()).unwrap_or_default()).collect();
-        }
-        let Some((fresh, share)) = self.overview_owner(library) else {
-            return vec![rbl_index::Buildup::NotAnalysed; rows.len()];
-        };
-        rows.iter()
-            .map(|row| row.map_or(rbl_index::Buildup::NotAnalysed, |row| self.read_buildup(library, row, &fresh, &share)))
-            .collect()
-    }
-
     /// A track's analysis `.DAT` when it was registered after the index was
     /// read, which the index does not show yet.
     pub(crate) fn registered_analysis(&self, track: &str) -> Option<String> {

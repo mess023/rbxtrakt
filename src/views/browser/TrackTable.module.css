@@ -477,25 +477,6 @@
   background: var(--c-text);
   pointer-events: none;
 }
-/* Where the build-up ends (RBXport-only). It starts under the row the cue
-   badges take, so it does not cover one and is shorter than the playhead and
-   the hover line; pink, with a dark edge either side, so it reads on every
-   waveform palette. On the smallest rows it keeps the band's lower half. */
-.previewDrop {
-  position: absolute;
-  top: min(var(--s-preview-cue-badge), 50%);
-  bottom: 0;
-  left: 0;
-  width: 1px;
-  background: var(--c-cue-pink);
-  box-shadow: -1px 0 var(--c-black), 1px 0 var(--c-black);
-}
-/* Three more pixels either side to hold the pointer for its explanation. */
-.previewDrop::after {
-  content: "";
-  position: absolute;
-  inset: 0 -3px;
-}
 /* rekordbox's preview stop: a grey ring round a small grey square, on the
    left of the waveform and centred on it ("Click the stop button on the left
    side of the waveform", rekordbox 7.2.18 manual p. 90; the ring and square

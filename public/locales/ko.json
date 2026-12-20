@@ -2022,6 +2022,5 @@
   "When the track last played for 90 seconds without a break in this app, or its latest timed play in a rekordbox history": "이 앱에서 트랙이 끊김 없이 90초 동안 마지막으로 재생된 시각, 또는 rekordbox 히스토리에 시각이 기록된 가장 최근 재생",
   "Remove from Collection and Delete File": "Remove from Collection and Delete File",
   "Removing {count} from the collection and deleting the files": "Removing {count} from the collection and deleting the files",
-  "Click to sort by build-up, the part before the drop: the point where the bass reaches full strength. Tracks with the longest build-up, and tracks without a drop, come first.": "클릭하면 빌드업 길이로 정렬합니다. 빌드업은 드롭(베이스가 최대 세기에 이르는 지점) 앞부분입니다. 빌드업이 가장 긴 트랙과 드롭이 없는 트랙이 먼저 나옵니다.",
-  "The drop: the bass reaches full strength here": "드롭: 여기서 베이스가 최대 세기에 이릅니다"
+  "Click to sort by build-up, the part before the drop: where the waveform turns thick and red. Tracks without a drop come first, the calmest first, then the longest build-ups.": "클릭하면 빌드업 길이로 정렬합니다. 빌드업은 드롭(파형이 두껍고 빨갛게 바뀌는 지점) 앞부분입니다. 드롭이 없는 트랙이 가장 잔잔한 트랙부터 먼저 나오고, 그다음 빌드업이 가장 긴 트랙이 나옵니다."
 }
