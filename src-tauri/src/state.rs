@@ -67,6 +67,9 @@ pub struct AppState {
     /// The build-up outcomes behind a sort by the Preview column, kept in
     /// the state folder between runs.
     pub(crate) buildup: crate::buildup::Store,
+    /// The drops the user corrected by hand, kept in the state folder and
+    /// applied to every library that is published.
+    pub(crate) drop_overrides: crate::drop_override::Store,
 }
 
 /// What rekordbox 7.2.19 colours green in its track list, held for the life
@@ -325,6 +328,7 @@ impl AppState {
         let mut state = Self::with_backups(default_backup_dir());
         state.last_played = crate::last_played::LastPlayed::new(crate::last_played::default_path());
         state.buildup = crate::buildup::Store::new(crate::buildup::default_path());
+        state.drop_overrides = crate::drop_override::Store::new(crate::drop_override::default_path());
         state
     }
 
@@ -337,6 +341,7 @@ impl AppState {
         let backup_destination = rbl_backup::default_destination(&backup_dir);
         let last_played = crate::last_played::LastPlayed::new(backup_dir.join(crate::last_played::FILE));
         let buildup = crate::buildup::Store::new(backup_dir.join(crate::buildup::FILE));
+        let drop_overrides = crate::drop_override::Store::new(backup_dir.join(crate::drop_override::FILE));
         Self {
             edit_gate: parking_lot::ReentrantMutex::new(()),
             edit_history: parking_lot::Mutex::new(EditHistory::default()),
@@ -357,6 +362,7 @@ impl AppState {
             played: PlayedMarks::default(),
             last_played,
             buildup,
+            drop_overrides,
         }
     }
 
@@ -805,6 +811,7 @@ impl AppState {
         // Under the lock, so a play logged while this library was read is
         // not lost to it.
         self.last_played.apply(&mut library, &location.master_db, None);
+        self.apply_drop_overrides(&mut library, &location.master_db);
         inner.library = Some(Arc::new(library));
         inner.library_problem = None;
         inner.location = Some(location);
@@ -917,6 +924,58 @@ impl AppState {
         };
         library.buildup_or_read(|row| self.read_buildup(library, row, &fresh, &share));
         self.buildup.save();
+    }
+
+    /// What the rule made of one track, for the information panel: the
+    /// outcome read for this snapshot when there is one, else one look at
+    /// the track's analysis file through the store (a stat when the store
+    /// holds it). Not analysed for a retired snapshot.
+    pub(crate) fn computed_buildup(&self, library: &Arc<Library>, row: rbl_index::Row) -> rbl_index::Buildup {
+        if let Some(outcome) = library.buildup().and_then(|all| all.get(row as usize)).copied() {
+            return outcome;
+        }
+        let Some((fresh, share)) = self.overview_owner(library) else {
+            return rbl_index::Buildup::NotAnalysed;
+        };
+        self.read_buildup(library, row, &fresh, &share)
+    }
+
+    /// Gives `library` the drops the user corrected by hand in the library
+    /// at `master`: at most one new rank, built on the next sort.
+    pub(crate) fn apply_drop_overrides(&self, library: &mut Library, master: &std::path::Path) {
+        let corrections = self.drop_overrides.corrections(master, self.last_played.db_id_of(master));
+        library.set_drop_overrides(&corrections);
+    }
+
+    /// Stores, or with `None` removes, the correction of one track's drop in
+    /// the open library, and publishes a copy of the index that sorts by it.
+    /// Whether the file was written, and the new generation; `None` for it
+    /// when nothing changed or the library changed under the call. A
+    /// correction that cannot be written holds until the app closes.
+    pub(crate) fn set_drop_override(
+        &self, track: u64, value: Option<crate::drop_override::Override>,
+    ) -> AppResult<(bool, Option<u32>)> {
+        let master = self.location()?.master_db;
+        let db_id = self.last_played.db_id_of(&master);
+        if self.drop_overrides.get(&master, db_id, track) == value {
+            // Nothing to publish; but an earlier write that failed is tried again.
+            return Ok((self.drop_overrides.save_pending(), None));
+        }
+        // Saved before waiting for the gate, which a backup or an import can
+        // hold for minutes: a library published meanwhile reads it from the
+        // store.
+        let saved = self.drop_overrides.set(&master, db_id, track, value);
+        // As an edit does: this copy must not replace a library published
+        // since it was taken.
+        let _gate = self.edit_gate.lock();
+        let mut inner = self.inner.write();
+        if inner.location.as_ref().is_none_or(|location| location.master_db != master) {
+            return Ok((saved, None));
+        }
+        let Some(current) = inner.library.as_ref() else { return Ok((saved, None)) };
+        let mut next = (**current).clone();
+        self.apply_drop_overrides(&mut next, &master);
+        Ok((saved, Some(replace_library(&mut inner, next))))
     }
 
     /// A track's analysis `.DAT` when it was registered after the index was

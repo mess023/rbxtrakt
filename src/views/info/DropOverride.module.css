@@ -1,0 +1,72 @@
+/* The manual drop correction under the Info form. Blue and purple tints only,
+   from the Info tab's own tokens. */
+.drop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--c-info-form-text);
+  font-size: var(--f-size-info-label);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.label { line-height: 14px; white-space: nowrap; }
+
+.check {
+  appearance: none;
+  margin: 0;
+  width: var(--s-info-check-size);
+  height: var(--s-info-check-size);
+  background: var(--c-info-check-off);
+  position: relative;
+}
+.check:checked { background: var(--c-info-tab-active); }
+.check:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 3px;
+  height: 7px;
+  border: solid var(--c-icon-on);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.check:focus-visible,
+.time:focus-visible,
+.reset:focus-visible { outline: 1px solid var(--c-info-tab-active); outline-offset: 1px; }
+.check:disabled { opacity: 0.5; }
+
+.time {
+  width: 90px;
+  height: var(--s-info-field-h);
+  box-sizing: border-box;
+  border: 0;
+  margin: 0;
+  padding: 0 5px;
+  background: var(--c-info-field);
+  color: var(--c-info-form-text);
+  font: inherit;
+  font-size: var(--f-size-info);
+  font-variant-numeric: tabular-nums;
+}
+.time:disabled { background: var(--c-info-field-disabled); color: var(--c-field-placeholder); }
+.time[data-invalid] { outline: 1px solid var(--c-error); outline-offset: -1px; }
+
+.reset {
+  height: var(--s-info-field-h);
+  padding: 0 10px;
+  border: 0;
+  background: var(--c-raised);
+  color: var(--c-info-form-text);
+  font: inherit;
+  font-size: var(--f-size-info);
+}
+.reset:disabled { color: var(--c-field-placeholder); }
+
+.note { margin: 0; color: var(--c-text-dim); }

@@ -2045,5 +2045,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Kies een lay-out met PLAYER 1 om vanuit de wachtrij af te spelen.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} nummer is niet toegevoegd: de wachtrij bevat maximaal {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} nummers zijn niet toegevoegd: de wachtrij bevat maximaal {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Wachtrij opgeslagen als {name}. {count} nummer dat niet in de verzameling staat, is weggelaten."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Wachtrij opgeslagen als {name}. {count} nummer dat niet in de verzameling staat, is weggelaten.",
+  "Track has drop": "Track heeft een drop",
+  "Drops at:": "Drop op:",
+  "Reset to auto": "Terug naar automatisch",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: waar de doorlopende beat begint, het einde van de opbouw. Vink aan als de track er een heeft; de Preview-sortering gebruikt dit vóór het automatische resultaat.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Tijd van de drop als mm:ss.x, waarbij x een tiende seconde is.",
+  "The drop time can only be changed when the track has a drop.": "De droptijd kan alleen worden aangepast als de track een drop heeft.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Geen geldige tijd. Gebruik mm:ss.x, van 00:00.0 tot de lengte van de track. De vorige waarde blijft staan.",
+  "Removes your correction; the automatic result shows again.": "Verwijdert je correctie; het automatische resultaat verschijnt weer.",
+  "The correction could not be written to disk and holds until the app closes.": "De correctie kon niet naar schijf worden geschreven en geldt tot de app sluit.",
+  "This file is not in the collection, so its drop cannot be stored.": "Dit bestand staat niet in de verzameling, dus de drop kan niet worden opgeslagen.",
+  "Drops can only be corrected for tracks in the collection.": "Drops kunnen alleen worden gecorrigeerd voor tracks in de verzameling.",
+  "The track has no length, so a drop time cannot be set.": "De track heeft geen lengte, dus er kan geen droptijd worden ingesteld.",
+  "The drop correction could not be read or saved. Details are in the status log.": "De drop-correctie kon niet worden gelezen of opgeslagen. Details staan in het statuslogboek.",
+  "The drop correction is not available for this track right now.": "De drop-correctie is op dit moment niet beschikbaar voor deze track."
 }

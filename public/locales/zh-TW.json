@@ -2051,5 +2051,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "請選擇含有 PLAYER 1 的配置，以從佇列播放。",
   "{count} track was not added: the queue holds at most {limit}.": "有 {count} 首曲目未加入：佇列最多容納 {limit} 首。",
   "{count} tracks were not added: the queue holds at most {limit}.": "有 {count} 首曲目未加入：佇列最多容納 {limit} 首。",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "已將佇列另存為 {name}。{count} 首不在集合中的曲目已略過。"
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "已將佇列另存為 {name}。{count} 首不在集合中的曲目已略過。",
+  "Track has drop": "曲目有 Drop",
+  "Drops at:": "Drop 位置：",
+  "Reset to auto": "還原為自動",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop：連續節拍開始的位置，也就是 build-up 的結尾。曲目有 Drop 時請勾選；Preview 排序會先使用這裡的設定，再使用自動結果。",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Drop 的時間，格式為 mm:ss.x，其中 x 為十分之一秒。",
+  "The drop time can only be changed when the track has a drop.": "只有曲目有 Drop 時才能變更 Drop 時間。",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "時間無效。請使用 mm:ss.x，範圍從 00:00.0 到曲目長度。將保留先前的值。",
+  "Removes your correction; the automatic result shows again.": "移除你的修正；重新顯示自動結果。",
+  "The correction could not be written to disk and holds until the app closes.": "修正無法寫入磁碟，僅在應用程式關閉前有效。",
+  "This file is not in the collection, so its drop cannot be stored.": "此檔案不在收藏中，因此無法儲存其 Drop。",
+  "Drops can only be corrected for tracks in the collection.": "只能修正收藏中曲目的 Drop。",
+  "The track has no length, so a drop time cannot be set.": "曲目沒有長度，因此無法設定 Drop 時間。",
+  "The drop correction could not be read or saved. Details are in the status log.": "無法讀取或儲存 Drop 修正。詳情請見狀態記錄。",
+  "The drop correction is not available for this track right now.": "此曲目的 Drop 修正目前無法使用。"
 }

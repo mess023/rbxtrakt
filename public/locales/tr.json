@@ -2047,5 +2047,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Sıradan çalmak için PLAYER 1 içeren bir yerleşim seçin.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} parça eklenmedi: sıra en fazla {limit} parça alır.",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} parça eklenmedi: sıra en fazla {limit} parça alır.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Sıra {name} olarak kaydedildi. Koleksiyonda olmayan {count} parça dışarıda bırakıldı."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Sıra {name} olarak kaydedildi. Koleksiyonda olmayan {count} parça dışarıda bırakıldı.",
+  "Track has drop": "Parçada drop var",
+  "Drops at:": "Drop zamanı:",
+  "Reset to auto": "Otomatiğe sıfırla",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: sürekli ritmin başladığı yer, build-up'ın sonu. Parçada varsa işaretleyin; Preview sıralaması bunu otomatik sonuçtan önce kullanır.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Drop'un zamanı mm:ss.x biçiminde; x saniyenin onda biridir.",
+  "The drop time can only be changed when the track has a drop.": "Drop zamanı yalnızca parçada drop varsa değiştirilebilir.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Geçerli bir zaman değil. 00:00.0 ile parçanın uzunluğu arasında mm:ss.x kullanın. Önceki değer korunur.",
+  "Removes your correction; the automatic result shows again.": "Düzeltmenizi kaldırır; otomatik sonuç yeniden görünür.",
+  "The correction could not be written to disk and holds until the app closes.": "Düzeltme diske yazılamadı ve uygulama kapanana kadar geçerli.",
+  "This file is not in the collection, so its drop cannot be stored.": "Bu dosya koleksiyonda değil, bu yüzden drop'u saklanamaz.",
+  "Drops can only be corrected for tracks in the collection.": "Drop'lar yalnızca koleksiyondaki parçalar için düzeltilebilir.",
+  "The track has no length, so a drop time cannot be set.": "Parçanın uzunluğu yok, bu yüzden drop zamanı ayarlanamaz.",
+  "The drop correction could not be read or saved. Details are in the status log.": "Drop düzeltmesi okunamadı veya kaydedilemedi. Ayrıntılar durum günlüğünde.",
+  "The drop correction is not available for this track right now.": "Drop düzeltmesi şu anda bu parça için kullanılamıyor."
 }

@@ -2042,5 +2042,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Vælg et layout med PLAYER 1 for at afspille fra køen.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} nummer blev ikke tilføjet: køen kan højst rumme {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} numre blev ikke tilføjet: køen kan højst rumme {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Køen er gemt som {name}. {count} nummer, der ikke er i samlingen, blev udeladt."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Køen er gemt som {name}. {count} nummer, der ikke er i samlingen, blev udeladt.",
+  "Track has drop": "Nummeret har et drop",
+  "Drops at:": "Drop ved:",
+  "Reset to auto": "Nulstil til automatisk",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: hvor det sammenhængende beat starter, enden af build-up'et. Sæt flueben, hvis nummeret har et; Preview-sorteringen bruger det før det automatiske resultat.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Tidspunkt for droppet som mm:ss.x, hvor x er et tiendedels sekund.",
+  "The drop time can only be changed when the track has a drop.": "Droptiden kan kun ændres, når nummeret har et drop.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Ugyldig tid. Brug mm:ss.x, fra 00:00.0 til nummerets længde. Den forrige værdi bevares.",
+  "Removes your correction; the automatic result shows again.": "Fjerner din rettelse; det automatiske resultat vises igen.",
+  "The correction could not be written to disk and holds until the app closes.": "Rettelsen kunne ikke skrives til disken og gælder, indtil appen lukkes.",
+  "This file is not in the collection, so its drop cannot be stored.": "Filen er ikke i samlingen, så dens drop kan ikke gemmes.",
+  "Drops can only be corrected for tracks in the collection.": "Drops kan kun rettes for numre i samlingen.",
+  "The track has no length, so a drop time cannot be set.": "Nummeret har ingen længde, så en droptid kan ikke angives.",
+  "The drop correction could not be read or saved. Details are in the status log.": "Drop-rettelsen kunne ikke læses eller gemmes. Detaljer findes i statuslogget.",
+  "The drop correction is not available for this track right now.": "Drop-rettelsen er ikke tilgængelig for dette nummer lige nu."
 }

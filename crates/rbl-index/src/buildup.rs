@@ -28,6 +28,8 @@
 //! waveforms and hands the outcome in ([`Library::buildup_or_read`]), once
 //! per library snapshot and only when the browser sorts by the column.
 
+use std::collections::HashMap;
+
 use crate::{Library, Row};
 
 /// The level is averaged over this many seconds,
@@ -80,6 +82,19 @@ pub enum Buildup {
     /// No drop; `calm` is the track's loud level, lower for a calmer track.
     NoDrop { calm: f64 },
 }
+
+/// What the user says about one track's drop, over what the rule made of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropOverride {
+    /// The track has no drop.
+    NoDrop,
+    /// The track drops `tenths` tenths of a second in.
+    At { tenths: u32 },
+}
+
+/// The furthest a drop sorts, in percent: where the rule itself stops
+/// (`fraction.min(0.999)`), so a time at the very end is the last drop.
+const MAX_DROP_PERCENT: f64 = 99.9;
 
 /// The linear-interpolated percentile `pct` of `values`, as numpy's default
 /// computes it; 0 for no values.
@@ -371,6 +386,27 @@ impl Buildup {
         Self::Drop { percent: drop as f64 * 100.0 / count as f64, before: before(&columns, drop) }
     }
 
+    /// The outcome under a hand correction, for a track `length_sec` long.
+    ///
+    /// No drop keeps the calm the rule found, or 0 when it found none; a time
+    /// becomes a drop at its share of the length (at most 99.9 percent),
+    /// keeping the build-up thickness the rule found, or 0 when it found no
+    /// drop. A track without a length has no share to compute, so it keeps
+    /// the outcome it has.
+    #[must_use]
+    pub fn overridden(self, correction: Option<DropOverride>, length_sec: u32) -> Self {
+        let Some(correction) = correction.filter(|_| length_sec > 0) else {
+            return self;
+        };
+        match correction {
+            DropOverride::NoDrop => Self::NoDrop { calm: if let Self::NoDrop { calm } = self { calm } else { 0.0 } },
+            DropOverride::At { tenths } => {
+                let percent = (f64::from(tenths) / (f64::from(length_sec) * 10.0) * 100.0).min(MAX_DROP_PERCENT);
+                Self::Drop { percent, before: if let Self::Drop { before, .. } = self { before } else { 0.0 } }
+            }
+        }
+    }
+
     /// The outcome's place under the Preview column, ascending: not
     /// analysed, then by the whole percent of build-up (half to even), the
     /// thickest build-up first among equal percents, then no drop, the
@@ -411,10 +447,34 @@ impl Library {
         self.buildup.get().map(Vec::as_slice)
     }
 
-    /// A row's place under the Preview column ([`Buildup::sort_key`]). Not
-    /// analysed for every row until the outcomes are read.
+    /// The outcome the Preview column sorts a row by: what the rule made of
+    /// it, under the hand correction it has ([`Library::set_drop_overrides`]).
+    /// Not analysed for every row until the outcomes are read.
+    #[must_use]
+    pub fn effective_buildup(&self, row: Row) -> Buildup {
+        let Some(computed) = self.buildup().and_then(|all| all.get(row as usize)).copied() else {
+            return Buildup::NotAnalysed;
+        };
+        computed.overridden(self.drop_overrides.get(&row).copied(), self.length_sec.get(row as usize).copied().unwrap_or(0))
+    }
+
+    /// A row's place under the Preview column ([`Buildup::sort_key`] of
+    /// [`Library::effective_buildup`]).
     pub(crate) fn buildup_key(&self, row: Row) -> (u8, u64, u64) {
-        self.buildup().and_then(|all| all.get(row as usize)).copied().unwrap_or_default().sort_key()
+        self.effective_buildup(row).sort_key()
+    }
+
+    /// Replaces the hand corrections, by track id; ids the library does not
+    /// hold are dropped. The Preview rank is built again on the next sort by
+    /// it, and only when the corrections changed. [`Library::buildup`] keeps
+    /// returning what the rule made of each track.
+    pub fn set_drop_overrides(&mut self, overrides: &HashMap<u64, DropOverride>) {
+        let by_row: HashMap<Row, DropOverride> =
+            overrides.iter().filter_map(|(&id, &correction)| Some((self.row_of_id(id)?, correction))).collect();
+        if by_row != self.drop_overrides {
+            self.drop_overrides = by_row;
+            self.buildup_rank = std::sync::OnceLock::new();
+        }
     }
 
     /// The sort order under the Preview column, built on the first sort by
@@ -661,5 +721,118 @@ mod tests {
         let mut order: Vec<usize> = (0..got.len()).collect();
         order.sort_by_key(|&index| std::cmp::Reverse(got[index].sort_key()));
         assert_eq!(order, [3, 2, 1, 0]);
+    }
+
+    /// A library of tracks with the given lengths, whose build-up outcomes
+    /// were read as `computed`.
+    fn corrected(computed: &[Buildup], lengths: &[u32]) -> Library {
+        let tracks: Vec<crate::testing::TestTrack> = lengths
+            .iter()
+            .enumerate()
+            .map(|(row, &length_sec)| crate::testing::TestTrack { id: row as u64 + 1, length_sec, ..Default::default() })
+            .collect();
+        let library = crate::testing::library_from(&tracks);
+        library.buildup_or_read(|row| computed[row as usize]);
+        library
+    }
+
+    #[test]
+    fn a_drop_time_becomes_a_share_of_the_length_and_keeps_the_thickness() {
+        let rule = Buildup::Drop { percent: 10.0, before: 0.6 };
+        // 50 seconds into a 200-second track is 25 percent.
+        assert_eq!(rule.overridden(Some(DropOverride::At { tenths: 500 }), 200), Buildup::Drop { percent: 25.0, before: 0.6 });
+        // A track the rule found no drop in has no thickness to keep.
+        let calm = Buildup::NoDrop { calm: 0.4 };
+        assert_eq!(calm.overridden(Some(DropOverride::At { tenths: 500 }), 200), Buildup::Drop { percent: 25.0, before: 0.0 });
+        assert_eq!(Buildup::NotAnalysed.overridden(Some(DropOverride::At { tenths: 0 }), 200), Buildup::Drop { percent: 0.0, before: 0.0 });
+    }
+
+    #[test]
+    fn no_drop_by_hand_keeps_the_calm_the_rule_found() {
+        let none = Some(DropOverride::NoDrop);
+        assert_eq!(Buildup::NoDrop { calm: 0.4 }.overridden(none, 200), Buildup::NoDrop { calm: 0.4 });
+        assert_eq!(rule_drop().overridden(none, 200), Buildup::NoDrop { calm: 0.0 });
+        assert_eq!(Buildup::NotAnalysed.overridden(none, 200), Buildup::NoDrop { calm: 0.0 });
+    }
+
+    fn rule_drop() -> Buildup {
+        Buildup::Drop { percent: 10.0, before: 0.6 }
+    }
+
+    #[test]
+    fn a_time_at_or_past_the_end_sorts_as_the_last_drop_and_a_track_without_length_ignores_overrides() {
+        // The whole length is 100 percent, which stops at 99.9 as the rule's own drops do.
+        let at_end = rule_drop().overridden(Some(DropOverride::At { tenths: 2000 }), 200);
+        assert_eq!(at_end, Buildup::Drop { percent: 99.9, before: 0.6 });
+        assert!(at_end.sort_key() < Buildup::NoDrop { calm: 0.0 }.sort_key());
+        assert!(at_end.sort_key() > Buildup::Drop { percent: 99.0, before: 0.6 }.sort_key());
+        // A time beyond the end does not pass it.
+        assert_eq!(rule_drop().overridden(Some(DropOverride::At { tenths: 9_999 }), 200), at_end);
+        // No length: nothing to take a share of.
+        assert_eq!(rule_drop().overridden(Some(DropOverride::At { tenths: 500 }), 0), rule_drop());
+        assert_eq!(rule_drop().overridden(Some(DropOverride::NoDrop), 0), rule_drop());
+        assert_eq!(rule_drop().overridden(None, 200), rule_drop());
+    }
+
+    #[test]
+    fn an_override_beats_the_computed_outcome_in_the_sort_key_and_reset_restores_it() {
+        // Row 0 drops at 10 percent by the rule, row 1 at 50, row 2 has no drop.
+        let computed = [Buildup::Drop { percent: 10.0, before: 0.5 }, Buildup::Drop { percent: 50.0, before: 0.5 }, Buildup::NoDrop { calm: 0.3 }];
+        let mut library = corrected(&computed, &[200, 200, 200]);
+        // The rank asserts below are each row's position in the order: rank[row] = place, not the order of rows.
+        let first: Vec<_> = (0..3).map(|row| library.buildup_key(row)).collect();
+        assert!(first[0] < first[1] && first[1] < first[2]);
+        assert_eq!(library.buildup_rank().unwrap(), [0, 1, 2]);
+
+        // Track 1 (row 0) is set to a drop at 150 s of 200, 75 percent: it now sorts after row 1.
+        library.set_drop_overrides(&HashMap::from([(1, DropOverride::At { tenths: 1500 })]));
+        assert_eq!(library.effective_buildup(0), Buildup::Drop { percent: 75.0, before: 0.5 });
+        assert_eq!(library.buildup_rank().unwrap(), [1, 0, 2]);
+        assert_eq!(library.buildup().unwrap(), computed, "what the rule made of the tracks is untouched");
+
+        // Track 2 (row 1) is set to no drop, with calm 0: the tracks without a drop come last, and the one
+        // with the lowest calm (this one) is the very last, after track 3 (calm 0.3).
+        library.set_drop_overrides(&HashMap::from([(2, DropOverride::NoDrop)]));
+        assert_eq!(library.effective_buildup(1), Buildup::NoDrop { calm: 0.0 });
+        assert!(library.buildup_key(1) > library.buildup_key(2));
+        assert_eq!(library.buildup_rank().unwrap(), [0, 2, 1]);
+
+        // Reset: the rule's outcomes and the first order are back.
+        library.set_drop_overrides(&HashMap::new());
+        assert_eq!((0..3).map(|row| library.buildup_key(row)).collect::<Vec<_>>(), first);
+        assert_eq!(library.buildup_rank().unwrap(), [0, 1, 2]);
+    }
+
+    #[test]
+    fn overrides_for_unknown_ids_are_dropped_and_a_track_without_length_keeps_its_outcome() {
+        let computed = [Buildup::Drop { percent: 10.0, before: 0.5 }, Buildup::Drop { percent: 10.0, before: 0.5 }];
+        let mut library = corrected(&computed, &[0, 200]);
+        library.set_drop_overrides(&HashMap::from([(1, DropOverride::NoDrop), (2, DropOverride::NoDrop), (99, DropOverride::NoDrop)]));
+        assert_eq!(library.effective_buildup(0), computed[0], "length 0: ignored");
+        assert_eq!(library.effective_buildup(1), Buildup::NoDrop { calm: 0.0 });
+        assert_eq!(library.drop_overrides.len(), 2, "id 99 is not in the library");
+    }
+
+    #[test]
+    fn unchanged_overrides_keep_the_rank_and_changed_ones_rebuild_it() {
+        let computed = [Buildup::Drop { percent: 10.0, before: 0.5 }, Buildup::Drop { percent: 50.0, before: 0.5 }];
+        let mut library = corrected(&computed, &[200, 200]);
+        let same = HashMap::from([(1, DropOverride::At { tenths: 1500 })]);
+        library.set_drop_overrides(&same);
+        assert_eq!(library.buildup_rank().unwrap(), [1, 0]);
+        library.set_drop_overrides(&same);
+        assert!(library.buildup_rank.get().is_some(), "same corrections: the rank stays built");
+        library.set_drop_overrides(&HashMap::new());
+        assert!(library.buildup_rank.get().is_none(), "changed corrections: the rank is rebuilt on the next sort");
+        assert_eq!(library.buildup_rank().unwrap(), [0, 1]);
+    }
+
+    #[test]
+    fn before_the_outcomes_are_read_an_override_changes_nothing() {
+        let tracks = [crate::testing::TestTrack { id: 1, length_sec: 200, ..Default::default() }];
+        let mut library = crate::testing::library_from(&tracks);
+        library.set_drop_overrides(&HashMap::from([(1, DropOverride::NoDrop)]));
+        assert_eq!(library.effective_buildup(0), Buildup::NotAnalysed);
+        assert!(library.buildup_rank().is_none());
     }
 }

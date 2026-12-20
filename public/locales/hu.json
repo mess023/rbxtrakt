@@ -2046,5 +2046,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Válasszon PLAYER 1-et tartalmazó elrendezést a várólistáról való lejátszáshoz.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} szám nem lett hozzáadva: a várólista legfeljebb {limit} számot tartalmazhat.",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} szám nem lett hozzáadva: a várólista legfeljebb {limit} számot tartalmazhat.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "A várólista mentve {name} néven. {count} szám nincs a gyűjteményben, ezért kimaradt."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "A várólista mentve {name} néven. {count} szám nincs a gyűjteményben, ezért kimaradt.",
+  "Track has drop": "A számnak van dropja",
+  "Drops at:": "Drop ekkor:",
+  "Reset to auto": "Visszaállítás automatikusra",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: ahol a folyamatos beat kezdődik, a build-up vége. Jelölje be, ha a számnak van; a Preview rendezés ezt használja az automatikus eredmény előtt.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "A drop ideje mm:ss.x formában, ahol x egy tizedmásodperc.",
+  "The drop time can only be changed when the track has a drop.": "A drop ideje csak akkor módosítható, ha a számnak van dropja.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Érvénytelen idő. Használja az mm:ss.x formát, 00:00.0-tól a szám hosszáig. Az előző érték megmarad.",
+  "Removes your correction; the automatic result shows again.": "Eltávolítja a javítást; az automatikus eredmény újra látszik.",
+  "The correction could not be written to disk and holds until the app closes.": "A javítást nem sikerült lemezre írni, és az alkalmazás bezárásáig érvényes.",
+  "This file is not in the collection, so its drop cannot be stored.": "Ez a fájl nincs a gyűjteményben, ezért a dropja nem menthető.",
+  "Drops can only be corrected for tracks in the collection.": "A dropok csak a gyűjtemény számainál javíthatók.",
+  "The track has no length, so a drop time cannot be set.": "A számnak nincs hossza, ezért drop idő nem állítható be.",
+  "The drop correction could not be read or saved. Details are in the status log.": "A drop javítását nem sikerült beolvasni vagy menteni. A részletek az állapotnaplóban vannak.",
+  "The drop correction is not available for this track right now.": "A drop javítása jelenleg nem érhető el ennél a számnál."
 }

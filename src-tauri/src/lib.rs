@@ -39,6 +39,7 @@ mod explorer;
 mod device_library;
 mod last_played;
 mod buildup;
+mod drop_override;
 mod link;
 mod rx3_link;
 mod network_labels;
@@ -839,6 +840,11 @@ pub fn run() {
             details::set_color_name,
             details::write_my_tag_comments,
             details::clear_artwork,
+            // A track's drop, corrected by hand: what the rule made of it,
+            // the user's correction, and setting or removing the correction.
+            drop_override::track_drop,
+            drop_override::set_track_drop,
+            drop_override::reset_track_drop,
             // AppleScript's way into the window: it says it is listening,
             // answers what a script asked of it, and mirrors the
             // preferences so a script can read them.

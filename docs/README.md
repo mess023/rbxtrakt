@@ -26,7 +26,7 @@ Commands in these guides run from the repository root unless stated otherwise.
 - [Traktor Pro](user/traktor.md): exporting the collection to Traktor, writing into its collection, and importing a Traktor collection.
 - [Backups](user/backups.md): backup contents, storage, and restoration.
 - [Waveform scrubbing](user/waveform-scrubbing.md): drag behavior and its audio filter.
-- [Sort by build-up](user/build-up-sort.md): sorting by the Preview column, where the beat starts and what counts as build-up, and why a track can land somewhere unexpected.
+- [Sort by build-up](user/build-up-sort.md): sorting by the Preview column, where the beat starts and what counts as build-up, why a track can land somewhere unexpected, and how to correct a drop by hand.
 - [Queue](user/queue.md): lining up tracks for PLAYER 1, PLAY QUEUE, played marks, and saving the queue as a playlist.
 - [AppleScript](user/applescript.md): macOS automation, objects, commands, and examples.
 - [Linux](user/linux.md): starting a library from scratch without rekordbox, importing, and exporting to a USB stick.
@@ -49,7 +49,7 @@ Commands in these guides run from the repository root unless stated otherwise.
 - [Waveform calibration](reference/waveform-analysis.md): measured overview behavior and its limits.
 - [Audio timeline](reference/audio-timeline.md): where decoded audio starts and ends for MP3 and AAC `.m4a`, and what is not known.
 - [Waveform hover destinations](reference/waveform-hover.md): independent seek feedback and unchanged detail-waveform gestures.
-- [Build-up sort](reference/build-up-sort.md): the beat-start rule on the RGB detail and overview waveforms, its overview-only fallback, its sort key, the `buildup.json` store, and known limits.
+- [Build-up sort](reference/build-up-sort.md): the beat-start rule on the RGB detail and overview waveforms, its overview-only fallback, its sort key, the `buildup.json` store, the `drop-overrides.json` file and its commands, and known limits.
 - [Layout switches and the hidden deck](reference/layout-hidden-decks.md): what rekordbox does to the deck a layout hides, the static evidence, and the pause RBXport copies (#548).
 - [Playback crate](../crates/rbl-deck/README.md): thread model, code map, and test workflow.
 - [Playback test fixtures](../crates/rbl-deck/tests/fixtures/README.md): generated audio and regeneration.

@@ -30,7 +30,7 @@ pub mod testing;
 mod view;
 pub mod xml_export;
 
-pub use buildup::Buildup;
+pub use buildup::{Buildup, DropOverride};
 pub use category::bpm_bucket;
 pub use filter::{
     whole_bpm, BpmFilter, Counted, FilterValues, TagCategory, TagFilter, TrackFilter,
@@ -168,6 +168,10 @@ pub struct Library {
     /// The sort ranks over `buildup`, outside `ranks` because they cannot
     /// be built at load.
     buildup_rank: OnceLock<Vec<u32>>,
+    /// The tracks whose drop the user corrected by hand, by row, set by the
+    /// app ([`Library::set_drop_overrides`]). The Preview column sorts by
+    /// them before what the rule made of the track.
+    drop_overrides: HashMap<Row, DropOverride>,
 
     /// Every cue, grouped by track.
     ///
@@ -275,6 +279,7 @@ impl Clone for Library {
             last_played_rank: self.last_played_rank.clone(),
             buildup: self.buildup.clone(),
             buildup_rank: self.buildup_rank.clone(),
+            drop_overrides: self.drop_overrides.clone(),
             cues: RwLock::new(self.cues.read().clone()),
             ranks: self.ranks.clone(),
             search: self.search.clone(),

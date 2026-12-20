@@ -2055,5 +2055,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "キューから再生するには、PLAYER 1 のあるレイアウトを選択してください。",
   "{count} track was not added: the queue holds at most {limit}.": "{count} 個のトラックを追加できませんでした。キューに入れられるのは最大 {limit} 個です。",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} 個のトラックを追加できませんでした。キューに入れられるのは最大 {limit} 個です。",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "キューを {name} として保存しました。コレクションにない {count} 個のトラックは除外しました。"
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "キューを {name} として保存しました。コレクションにない {count} 個のトラックは除外しました。",
+  "Track has drop": "トラックにドロップあり",
+  "Drops at:": "ドロップ位置：",
+  "Reset to auto": "自動に戻す",
+  "Drop": "ドロップ",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "ドロップ：連続したビートが始まる位置で、ビルドアップの終わりです。トラックにある場合はチェックしてください。Preview の並べ替えは自動結果より先にこの設定を使います。",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "ドロップの時刻を mm:ss.x で指定します。x は 1/10 秒です。",
+  "The drop time can only be changed when the track has a drop.": "ドロップ時刻は、トラックにドロップがある場合のみ変更できます。",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "無効な時刻です。00:00.0 からトラックの長さまでの mm:ss.x を使ってください。以前の値はそのまま残ります。",
+  "Removes your correction; the automatic result shows again.": "修正を取り消し、自動結果を再び表示します。",
+  "The correction could not be written to disk and holds until the app closes.": "修正をディスクに書き込めませんでした。アプリを閉じるまで有効です。",
+  "This file is not in the collection, so its drop cannot be stored.": "このファイルはコレクションにないため、ドロップを保存できません。",
+  "Drops can only be corrected for tracks in the collection.": "ドロップを修正できるのは、コレクション内のトラックだけです。",
+  "The track has no length, so a drop time cannot be set.": "トラックに長さがないため、ドロップ時刻を設定できません。",
+  "The drop correction could not be read or saved. Details are in the status log.": "ドロップの修正を読み込めないか、保存できませんでした。詳細はステータスログにあります。",
+  "The drop correction is not available for this track right now.": "現在、このトラックではドロップの修正を利用できません。"
 }

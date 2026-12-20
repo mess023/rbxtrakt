@@ -2044,5 +2044,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Välj en layout med PLAYER 1 för att spela från kön.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} spår lades inte till: kön rymmer högst {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} spår lades inte till: kön rymmer högst {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Kön sparades som {name}. {count} spår som inte finns i samlingen utelämnades."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Kön sparades som {name}. {count} spår som inte finns i samlingen utelämnades.",
+  "Track has drop": "Låten har en drop",
+  "Drops at:": "Drop vid:",
+  "Reset to auto": "Återställ till automatiskt",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: där den sammanhängande beaten börjar, slutet på build-upen. Kryssa i om låten har en; Preview-sorteringen använder detta före det automatiska resultatet.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Tidpunkt för droppen som mm:ss.x, där x är en tiondels sekund.",
+  "The drop time can only be changed when the track has a drop.": "Droptiden kan bara ändras när låten har en drop.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Ogiltig tid. Använd mm:ss.x, från 00:00.0 upp till låtens längd. Det tidigare värdet behålls.",
+  "Removes your correction; the automatic result shows again.": "Tar bort din korrigering; det automatiska resultatet visas igen.",
+  "The correction could not be written to disk and holds until the app closes.": "Korrigeringen kunde inte skrivas till disk och gäller tills appen stängs.",
+  "This file is not in the collection, so its drop cannot be stored.": "Filen finns inte i samlingen, så dess drop kan inte sparas.",
+  "Drops can only be corrected for tracks in the collection.": "Drops kan bara korrigeras för låtar i samlingen.",
+  "The track has no length, so a drop time cannot be set.": "Låten har ingen längd, så en droptid kan inte anges.",
+  "The drop correction could not be read or saved. Details are in the status log.": "Drop-korrigeringen kunde inte läsas eller sparas. Detaljer finns i statusloggen.",
+  "The drop correction is not available for this track right now.": "Drop-korrigeringen är inte tillgänglig för den här låten just nu."
 }

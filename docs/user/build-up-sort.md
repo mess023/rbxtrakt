@@ -133,6 +133,85 @@ A change in the track's length or BPM has the same effect, because the rule
 measures the overview's four seconds against that length and the beat grid
 against that BPM.
 
+## Correct a drop by hand
+
+The rule is a heuristic, so it gets some tracks wrong. You can correct a
+track yourself: say whether it has a drop and where. Open the track's
+**Show information** panel; the three elements are at the foot of its Info
+tab:
+
+| Element | What it does |
+| --- | --- |
+| **Track has drop** (checkbox) | Checked when the track has a drop, unchecked when it has none. It shows what the rule found until you change it. |
+| **Drops at** (time field) | The time of the drop, as `mm:ss.x`, the same format RBXport shows times in elsewhere; `x` is tenths of a second. It shows the time the rule found until you change it. It is empty when the track has no drop. |
+| **Reset to auto** (button) | Removes your correction, so the values the rule found show again. It is only available when the track has a correction. |
+
+A track that is not analysed starts unchecked with an empty field. You can
+still correct it.
+
+### Change a track
+
+1. Open **Show information** for the track.
+2. To say the track has a drop, check **Track has drop**. If RBXport knows
+   a time for the track (the one the rule found, or one you set before), the
+   correction is saved with that time at once. Otherwise nothing is saved
+   until you type a valid time in **Drops at**. The field only accepts input
+   while the box is checked; unchecked, it is greyed out.
+   To change the time, type it and press Enter or leave the field; Escape
+   discards what you typed.
+3. To say the track has no drop, uncheck **Track has drop**. The correction
+   is saved at once.
+4. To go back to the rule's result, click **Reset to auto**.
+
+For a track with a correction, the panel shows your values, not the rule's.
+
+### Invalid times
+
+A time is invalid when it cannot be read as `mm:ss.x` (the tenths digit may
+be left out; the seconds stay below 60, so a negative time cannot be typed)
+or is after the end of the track. RBXport does not save it: the field is
+marked as invalid, a hover text says why, and the previous value stays.
+
+### Which tracks you can correct
+
+| Track | Correction |
+| --- | --- |
+| In the collection, with a length | Yes. |
+| In the collection, without a length | No. A share of the track cannot be worked out. |
+| A loose file in an Explorer folder | No. The panel is greyed out; hover it for the reason. |
+| On a device | No. The panel is greyed out; hover it for the reason. RBXport cannot tell a device track from a collection track by its id, so it does not even ask. |
+
+### How the Preview sort uses a correction
+
+The Preview sort ranks a track by your correction before it looks at the
+rule's result. After you save or reset a correction, the order updates by
+itself, without restarting RBXport and without reading any analysis file
+again.
+
+| Your correction | Where the track sorts |
+| --- | --- |
+| No drop | With the tracks without a beat, as the rule would put them. Its place among them follows the rule's own reading of the track; with none, it counts as the calmest. |
+| A drop at a time | As a build-up of that time's share of the track length, rounded to a whole percent like every other drop. A time at the very end counts as 99.9 percent. Of two tracks at the same whole percent, the thinner intro comes first, as for every drop; the thickness is the rule's own reading of the track, or 0 when the rule has none. |
+| Reset | The rule's result again. |
+
+The sort follows the correction for a track that is not analysed too: it
+leaves the bottom of the list and ranks where you put it.
+
+### Where your corrections are kept
+
+RBXport keeps them in a file of its own, `drop-overrides.json`, in its data
+folder (see the [folder table](#the-first-sort-and-later-ones)). Your
+corrections stay when a track is analysed again or the library is read
+again, until you reset them. They are only a note for the sort: **the
+rekordbox database is never touched**, so rekordbox sees nothing of them.
+If RBXport cannot write the file, a note under the panel says the
+correction holds only until you close the app. The note stays until the
+correction is saved. If the file is damaged or
+from another version, RBXport ignores it, the tracks go back to the rule's
+result, and it first copies the file to `drop-overrides.json.bak` in the
+same folder. If the file exists but cannot be read, RBXport does not write
+over it: your changes hold until you close the app, with the same note.
+
 ## Explorer folders and devices
 
 - **Explorer folder:** tracks that are in the collection sort by their

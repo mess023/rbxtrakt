@@ -16,7 +16,7 @@ import type {
   LinkStatus, MissingExportFile, MissingTrack, MissingTracks, PreviewState, UnanalysedTracks, ReferenceStickSettings, RelocateReport, RemovedFiles, RowDto, ScriptRequest, Tick,
   TreeNode, ViewHandle,
   MappedPathWritePlan, MappedPathWriteReport, PathMappingPreview, PathMappingsState, PathRoot, PathRule,
-  SelectionDetails, TrackDetails, TrackLookups, RelatedPlaylist,
+  SelectionDetails, TrackDetails, TrackDrop, TrackLookups, RelatedPlaylist,
 } from "./types";
 import { tauriInvoke } from "./invoke";
 
@@ -874,6 +874,9 @@ async function realBackend(): Promise<Backend> {
     filterValues: (spec) => invoke<FilterValues>("filter_values", { spec }),
     colorNames: (source) => invoke<string[]>("color_names", { path: source?.path ?? null, format: source?.format ?? null }),
     trackDetails: (trackId) => invoke<TrackDetails>("track_details", { track: trackId }),
+    trackDrop: (trackId) => invoke<TrackDrop>("track_drop", { track: trackId }),
+    setTrackDrop: (trackId, hasDrop, tenths) => invoke<TrackDrop>("set_track_drop", { track: trackId, hasDrop, tenths }),
+    resetTrackDrop: (trackId) => invoke<TrackDrop>("reset_track_drop", { track: trackId }),
     trackPlaylists: (trackId) => invoke<RelatedPlaylist[]>("track_playlists", { track: trackId }),
     trackHistories: (trackId) => invoke<RelatedPlaylist[]>("track_histories", { track: trackId }),
     selectionDetails: (trackIds) => invoke<SelectionDetails>("selection_details", { tracks: trackIds }),

@@ -384,7 +384,7 @@ impl LastPlayed {
         self.ids.lock().insert(master.to_path_buf(), id);
     }
 
-    fn db_id_of(&self, master: &Path) -> u64 {
+    pub(crate) fn db_id_of(&self, master: &Path) -> u64 {
         self.ids.lock().get(master).copied().unwrap_or(0)
     }
 

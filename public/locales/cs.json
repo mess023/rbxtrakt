@@ -2047,5 +2047,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Chcete-li přehrávat z fronty, zvolte rozložení s PLAYER 1.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} skladba nebyla přidána: fronta pojme nejvýše {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.": "Nepřidané skladby: {count}. Fronta pojme nejvýše {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Fronta uložena jako {name}. {count} skladba není ve sbírce a byla vynechána."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Fronta uložena jako {name}. {count} skladba není ve sbírce a byla vynechána.",
+  "Track has drop": "Skladba má drop",
+  "Drops at:": "Drop v:",
+  "Reset to auto": "Obnovit automatiku",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: místo, kde začíná nepřetržitý beat, konec build-upu. Zaškrtněte, pokud ho skladba má; řazení Preview to použije před automatickým výsledkem.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Čas dropu ve tvaru mm:ss.x, kde x je desetina sekundy.",
+  "The drop time can only be changed when the track has a drop.": "Čas dropu lze změnit jen tehdy, když skladba má drop.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Neplatný čas. Použijte mm:ss.x od 00:00.0 do délky skladby. Předchozí hodnota zůstane.",
+  "Removes your correction; the automatic result shows again.": "Odebere vaši opravu; znovu se zobrazí automatický výsledek.",
+  "The correction could not be written to disk and holds until the app closes.": "Opravu se nepodařilo zapsat na disk a platí, dokud se aplikace nezavře.",
+  "This file is not in the collection, so its drop cannot be stored.": "Tento soubor není ve sbírce, takže jeho drop nelze uložit.",
+  "Drops can only be corrected for tracks in the collection.": "Dropy lze opravit jen u skladeb ve sbírce.",
+  "The track has no length, so a drop time cannot be set.": "Skladba nemá délku, takže čas dropu nelze nastavit.",
+  "The drop correction could not be read or saved. Details are in the status log.": "Opravu dropu se nepodařilo načíst nebo uložit. Podrobnosti jsou ve stavovém protokolu.",
+  "The drop correction is not available for this track right now.": "Oprava dropu teď pro tuto skladbu není dostupná."
 }

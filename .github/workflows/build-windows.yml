@@ -223,6 +223,21 @@ jobs:
           pnpm exec vitest run src/lib/viewSpec.test.ts src/views/browser/WaveformPreview.test.tsx src/views/browser/WaveformPreview.palette.test.tsx src/views/browser/TrackTable.buildup.test.tsx || failed=1
           exit "$failed"
 
+      # The files of the manual drop override (the Info panel's correction of
+      # where a track's drop is) that no step above lints or runs. Every
+      # command always runs, so one run reports on all of them.
+      #
+      # ESLint gates the whole of each file, the code from before this work
+      # included.
+      - name: Lint and test the manual drop override (frontend)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          failed=0
+          pnpm exec eslint src/lib/dropTime.ts src/lib/dropTime.test.ts src/views/info/DropOverride.tsx src/views/info/InfoPanel.drop.test.tsx src/ipc/types.ts src/ipc/client.ts src/ipc/backend-mock.ts --max-warnings 0 || failed=1
+          pnpm exec vitest run src/lib/dropTime.test.ts src/views/info/InfoPanel.drop.test.tsx || failed=1
+          exit "$failed"
+
       # The files of the play queue that no step above lints or runs. Every
       # command always runs, so one run reports on all of them.
       #
@@ -252,7 +267,7 @@ jobs:
           cargo clippy --locked -p rbl-index -p rbl-db -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
-          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](buildup|commands|delete_files|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
+          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](buildup|commands|delete_files|drop_override|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
           failed=0
           if grep -E "$touched" "$log"; then
             echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File or build-up sort work touched."
@@ -312,6 +327,8 @@ jobs:
           check -p rbl-index --test file_created || failed=1
           # The store of build-up outcomes and the sort through the app state.
           lib buildup:: || failed=1
+          # The manual drop override: its store, commands and the sort through it.
+          lib drop_override:: || failed=1
           # The wire key of every sortable column, which now includes Preview.
           lib state::tests::every_sortable_browser_column_has_its_own_wire_key --exact || failed=1
           exit "$failed"

@@ -44,6 +44,7 @@ import {
   ArtworkDeleteIcon, ArtworkImportIcon, ClearCircleIcon, RecordIcon, ReloadIcon, SpinnerIcon,
 } from "@/components/icons";
 import { getBackend } from "@/ipc/client";
+import { DropOverride } from "./DropOverride";
 import { FIELD_LABEL } from "./fieldLabel";
 import type { Backend, RelatedPlaylist, RowDto, SelectionDetails, TrackDetails, TrackField, TrackLookups } from "@/ipc/types";
 import { RatingStar } from "@/components/RatingStar";
@@ -261,6 +262,12 @@ export function InfoPanel({
             onRate={onRate}
             onComment={onComment}
             onEdit={onEdit}
+          />
+          <DropOverride
+            key={track.id}
+            trackId={track.id}
+            device={track.deviceSource !== undefined}
+            libraryGeneration={libraryGeneration}
           />
         </div>
       ) : (

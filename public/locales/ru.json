@@ -2051,5 +2051,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Выберите схему с PLAYER 1, чтобы воспроизводить из очереди.",
   "{count} track was not added: the queue holds at most {limit}.": "Не добавлено треков: {count}. В очереди может быть не более {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.": "Не добавлено треков: {count}. В очереди может быть не более {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Очередь сохранена как {name}. Пропущен трек, которого нет в сборнике: {count}."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Очередь сохранена как {name}. Пропущен трек, которого нет в сборнике: {count}.",
+  "Track has drop": "В треке есть дроп",
+  "Drops at:": "Дроп на:",
+  "Reset to auto": "Вернуть автоматическое значение",
+  "Drop": "Дроп",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Дроп: место, где начинается непрерывный бит, конец build-up. Отметьте, если он есть в треке; сортировка Preview использует это раньше автоматического результата.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Время дропа в формате mm:ss.x, где x — десятая доля секунды.",
+  "The drop time can only be changed when the track has a drop.": "Время дропа можно менять, только когда в треке есть дроп.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Недопустимое время. Используйте mm:ss.x от 00:00.0 до длины трека. Прежнее значение сохраняется.",
+  "Removes your correction; the automatic result shows again.": "Удаляет вашу коррекцию; снова показывается автоматический результат.",
+  "The correction could not be written to disk and holds until the app closes.": "Не удалось записать коррекцию на диск; она действует до закрытия приложения.",
+  "This file is not in the collection, so its drop cannot be stored.": "Этого файла нет в коллекции, поэтому его дроп нельзя сохранить.",
+  "Drops can only be corrected for tracks in the collection.": "Дропы можно корректировать только для треков из коллекции.",
+  "The track has no length, so a drop time cannot be set.": "У трека нет длины, поэтому время дропа задать нельзя.",
+  "The drop correction could not be read or saved. Details are in the status log.": "Не удалось прочитать или сохранить коррекцию дропа. Подробности в журнале состояния.",
+  "The drop correction is not available for this track right now.": "Коррекция дропа для этого трека сейчас недоступна."
 }

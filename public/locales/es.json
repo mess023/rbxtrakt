@@ -2050,5 +2050,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Elija una disposición con PLAYER 1 para reproducir desde la cola.",
   "{count} track was not added: the queue holds at most {limit}.": "No se añadió {count} pista: la cola admite como máximo {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.": "No se añadieron {count} pistas: la cola admite como máximo {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Cola guardada como {name}. Se omitió {count} pista que no está en la colección."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Cola guardada como {name}. Se omitió {count} pista que no está en la colección.",
+  "Track has drop": "La pista tiene drop",
+  "Drops at:": "Drop en:",
+  "Reset to auto": "Restablecer a automático",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: donde empieza el beat continuo, el final del build-up. Márcalo si la pista tiene uno; la ordenación Preview lo usa antes que el resultado automático.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Momento del drop como mm:ss.x, donde x es una décima de segundo.",
+  "The drop time can only be changed when the track has a drop.": "El momento del drop solo se puede cambiar cuando la pista tiene un drop.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Tiempo no válido. Usa mm:ss.x, desde 00:00.0 hasta la duración de la pista. Se conserva el valor anterior.",
+  "Removes your correction; the automatic result shows again.": "Elimina tu corrección; vuelve a mostrarse el resultado automático.",
+  "The correction could not be written to disk and holds until the app closes.": "No se pudo escribir la corrección en el disco y se mantiene hasta que se cierre la aplicación.",
+  "This file is not in the collection, so its drop cannot be stored.": "Este archivo no está en la colección, así que no se puede guardar su drop.",
+  "Drops can only be corrected for tracks in the collection.": "Los drops solo se pueden corregir en pistas de la colección.",
+  "The track has no length, so a drop time cannot be set.": "La pista no tiene duración, así que no se puede fijar un momento de drop.",
+  "The drop correction could not be read or saved. Details are in the status log.": "No se pudo leer ni guardar la corrección del drop. Los detalles están en el registro de estado.",
+  "The drop correction is not available for this track right now.": "La corrección del drop no está disponible para esta pista en este momento."
 }

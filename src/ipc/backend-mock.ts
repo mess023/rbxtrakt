@@ -18,7 +18,7 @@ import { shiftByGridBeats } from "@/lib/player";
 import type {
   AppErrorDto, Backend, JogImageState, Backup, BackupProgress, BackupSizes, Cue, DeckEvent, Device, DeviceSettings, Edits, ExplorerRoot, ExportReport,
   DatabaseDrive, EditHistoryState, FilterValues, GridState, LibraryProblem, LibrarySummary, Limiter, LinkPeerSeen, LinkStatus, RelatedCriterion, RowDto, SortKey,
-  SelectionDetails, SmartRule, StickDefaults, SyncPlaylist, SyncProgress, Tick, TrackDetails, TrackField,
+  SelectionDetails, SmartRule, StickDefaults, SyncPlaylist, SyncProgress, Tick, TrackDetails, TrackDrop, DropOverride, TrackField,
   PreferencesRequest, RelocateSearch, UpdateCheck, UpdateProgress, UpdateReady, ExportProgress,
   DeckId, DeviceTrackSource, TrackFilter, TreeNode, ViewHandle, ViewSpec, WaveformKind, LogLine, LogLevel,
 } from "./types";
@@ -527,6 +527,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
   // does, so the edit flows can be driven end to end in `pnpm dev:mock` and
   // in Playwright without a database.
   let generation = 1;
+  /** The manual drop corrections, per track id; the real ones live in RBXport's own file. */
+  const dropOverrides = new Map<string, DropOverride>();
   /**
    * What a playlist holds once anything has been done to it, as track ids in
    * playing order. A playlist nobody has touched is not here and shows its
@@ -689,6 +691,31 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     for (const listener of historyListeners) listener(state);
     return state;
   };
+
+  /** One track's drop correction as the real command answers it; analysed tracks drop a quarter in. */
+  const dropOf = (trackId: string): TrackDrop => {
+    const row = all.find((r) => r.id === trackId);
+    const unsupported = (reason: "looseFile" | "notInLibrary" | "noLength"): TrackDrop => ({
+      supported: false, reason, lengthTenths: 0, auto: { outcome: "notAnalysed" }, override: null, saved: true, generation,
+    });
+    if (trackId.startsWith("file:")) return unsupported("looseFile");
+    if (!row) return unsupported("notInLibrary");
+    if (row.durationSec <= 0) return unsupported("noLength");
+    return {
+      supported: true,
+      reason: null,
+      lengthTenths: row.durationSec * 10,
+      auto: row.analysed ? { outcome: "drop", tenths: Math.floor(row.durationSec / 4) * 10 } : { outcome: "notAnalysed" },
+      override: dropOverrides.get(trackId) ?? null,
+      saved: true,
+      generation,
+    };
+  };
+  const dropRefusal = (drop: TrackDrop): AppErrorDto => drop.reason === "notInLibrary"
+    ? { kind: "notFound", message: "Drops can only be corrected for tracks in the collection." }
+    : { kind: "malformed", message: drop.reason === "noLength"
+      ? "This track has no length, so a drop time cannot be set."
+      : "Drops can only be corrected for tracks in the collection." };
 
   /**
    * Every edit bumps the generation and tells anyone listening, exactly as a
@@ -4079,6 +4106,29 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       // A copy: the panel must not be able to edit the backend's own record.
       const detail = detailsOf(row);
       return wait({ ...detail, dateCreatedLabel: formatShortDate(detail.dateCreated) });
+    },
+    trackDrop: (trackId) => {
+      if (!ready) return notReady();
+      return wait(dropOf(trackId));
+    },
+    setTrackDrop: (trackId, hasDrop, tenths) => {
+      if (!ready) return notReady();
+      const current = dropOf(trackId);
+      if (!current.supported) return Promise.reject(dropRefusal(current));
+      if (hasDrop && tenths === null) return Promise.reject({ kind: "malformed", message: "A drop time is needed when the track has a drop." });
+      if (!hasDrop && tenths !== null) return Promise.reject({ kind: "malformed", message: "No time is stored when the track has no drop." });
+      if (tenths !== null && (!Number.isInteger(tenths) || tenths < 0 || tenths > current.lengthTenths)) {
+        return Promise.reject({ kind: "malformed", message: "The drop time is beyond the end of the track." });
+      }
+      dropOverrides.set(trackId, hasDrop && tenths !== null ? { hasDrop: true, tenths } : { hasDrop: false });
+      return bump(false).then(() => dropOf(trackId));
+    },
+    resetTrackDrop: (trackId) => {
+      if (!ready) return notReady();
+      const current = dropOf(trackId);
+      if (!current.supported) return Promise.reject(dropRefusal(current));
+      if (!dropOverrides.delete(trackId)) return wait(current);
+      return bump(false).then(() => dropOf(trackId));
     },
     trackPlaylists: (trackId) => {
       if (!ready) return notReady();

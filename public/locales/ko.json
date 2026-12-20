@@ -2046,5 +2046,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "대기열에서 재생하려면 PLAYER 1이 있는 레이아웃을 선택하세요.",
   "{count} track was not added: the queue holds at most {limit}.": "트랙 {count}개를 추가하지 못했습니다. 대기열에는 최대 {limit}개까지 넣을 수 있습니다.",
   "{count} tracks were not added: the queue holds at most {limit}.": "트랙 {count}개를 추가하지 못했습니다. 대기열에는 최대 {limit}개까지 넣을 수 있습니다.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "대기열을 {name}(으)로 저장했습니다. 컬렉션에 없는 트랙 {count}개는 제외되었습니다."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "대기열을 {name}(으)로 저장했습니다. 컬렉션에 없는 트랙 {count}개는 제외되었습니다.",
+  "Track has drop": "트랙에 드롭 있음",
+  "Drops at:": "드롭 위치:",
+  "Reset to auto": "자동으로 되돌리기",
+  "Drop": "드롭",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "드롭: 연속 비트가 시작되는 지점이자 빌드업의 끝입니다. 트랙에 드롭이 있으면 체크하세요. Preview 정렬은 자동 결과보다 이 값을 먼저 사용합니다.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "드롭 시간을 mm:ss.x 형식으로 입력합니다. x는 1/10초입니다.",
+  "The drop time can only be changed when the track has a drop.": "트랙에 드롭이 있을 때만 드롭 시간을 바꿀 수 있습니다.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "올바른 시간이 아닙니다. 00:00.0부터 트랙 길이까지 mm:ss.x 형식을 사용하세요. 이전 값은 그대로 유지됩니다.",
+  "Removes your correction; the automatic result shows again.": "수정한 내용을 지우고 자동 결과를 다시 표시합니다.",
+  "The correction could not be written to disk and holds until the app closes.": "수정 내용을 디스크에 쓰지 못했으며 앱을 닫을 때까지만 유지됩니다.",
+  "This file is not in the collection, so its drop cannot be stored.": "이 파일은 컬렉션에 없으므로 드롭을 저장할 수 없습니다.",
+  "Drops can only be corrected for tracks in the collection.": "드롭은 컬렉션에 있는 트랙에서만 수정할 수 있습니다.",
+  "The track has no length, so a drop time cannot be set.": "트랙 길이가 없어 드롭 시간을 설정할 수 없습니다.",
+  "The drop correction could not be read or saved. Details are in the status log.": "드롭 수정을 읽거나 저장하지 못했습니다. 자세한 내용은 상태 로그에 있습니다.",
+  "The drop correction is not available for this track right now.": "지금은 이 트랙의 드롭 수정을 사용할 수 없습니다."
 }

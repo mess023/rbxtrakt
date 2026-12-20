@@ -268,6 +268,134 @@ touched, keeping the lock-order rules in `state.rs`.
 
 Files are read with the store's mutex released.
 
+## Manual drop override
+
+The user can correct a track's outcome by hand in the Show information
+panel; see the [user guide](../user/build-up-sort.md#correct-a-drop-by-hand).
+The correction is stored in RBXport's own file and read by the Preview sort
+before the computed outcome. The rekordbox database is never written.
+
+| Part | Where |
+| --- | --- |
+| Store, file format, the three commands, `TrackDropDto` | `src-tauri/src/drop_override.rs` |
+| `DropOverride` (`NoDrop` or `At { tenths }`), `Library::set_drop_overrides`, the override step of `buildup_key` | `crates/rbl-index` |
+| Applying the stored overrides | `AppState::publish_library` in `src-tauri/src/state.rs`, right after the Last played log |
+| Panel | `src/views/info/DropOverride.tsx`, mounted from `src/views/info/InfoPanel.tsx`; time format and parser in `src/lib/dropTime.ts` |
+
+### `drop-overrides.json`
+
+- **Location:** beside `buildup.json` and `last-played.jsonl`, so the same
+  folder rule applies: the `RBXPORT_STATE_DIR` folder when that is set (test
+  runs), else `dirs::data_dir()/rbxport/`.
+- **Shape:** `{"version":1,"byDb":{...},"byPath":{...}}`. Both maps hold, per
+  library, an object from track id to value.
+- **Key:** the same scheme as the Last played log. A library with a `DBID`
+  is filed under `byDb["<DBID>"]`; a library without one is filed under
+  `byPath["<master.db path>"]`. Inside, the track id is the library
+  `ContentID` as a string. No new identity scheme.
+- **Value:** `{"hasDrop":false}` for no drop, or `{"hasDrop":true,
+  "tenths":n}` for a drop at `n` tenths of a second (an integer, `0` to the
+  track's length in tenths). `tenths` is absent when `hasDrop` is false.
+  A track without an entry has no override.
+- **Version:** its own `VERSION`, now 1, separate from `buildup.json`'s.
+- **Writing:** `crate::durable::write` replaces the whole file atomically. A
+  write that fails is not an error: the change holds until the app closes
+  and the command returns `saved: false`.
+- **Reading:** a missing file reads as "no overrides". It is never an
+  error. Inside a good file, an entry that cannot be trusted (a track id
+  that is not a number, a drop without a time, a malformed value) is
+  skipped and the rest is kept; a time stored with "no drop" is ignored.
+- **Damaged or foreign version:** the file reads as "no overrides". Before
+  the next write replaces it, it is copied once to `drop-overrides.json.bak`
+  beside it; an existing `.bak` is never overwritten.
+- **Unreadable** (the file exists but cannot be read, for example a lock or
+  a permission error): it is never written over. A change is held in memory
+  and reported with `saved: false`, and the file is read again on the next
+  use. `Store::save_pending` retries a write that failed.
+
+### Sort key with an override
+
+An override is resolved before the computed outcome in `buildup_key`. The
+computed outcomes themselves stay as they are: `Library::buildup()` still
+returns them.
+
+| Override | Sorts as |
+| --- | --- |
+| `NoDrop` | `NoDrop { calm }` with the computed `calm`, or 0 when the track has no computed no-drop outcome |
+| `At { tenths }` | `Drop { percent, before }` with `percent = tenths / (length_sec * 10) * 100`, capped at 99.9, and the computed `before`, or 0 when there is none |
+| None | The computed outcome, as above |
+
+A track with a `length_sec` of 0 ignores its override. A track that is not
+analysed ranks by its override, like any other. `set_drop_overrides` stores
+the overrides by row and resets only `buildup_rank`, so changing or
+removing an override re-sorts the column without reading any analysis file.
+
+### IPC commands
+
+Three Tauri commands. DTO fields are `camelCase`; the JS argument keys are
+`camelCase` too and map to the snake_case Rust parameters. `track` is the
+display id string `track_details` takes (the library `ContentID` as a
+string). `tenths` is an integer: `Option<i64>` in Rust, a JSON number or
+null. Errors are the existing `AppError` JSON `{ kind, message, detail? }`;
+`kind` is camelCase on the wire (`notFound`, `malformed`, `internal`, and
+so on), so the table below spells it that way.
+
+| Command | Arguments | Returns |
+| --- | --- | --- |
+| `track_drop` | `track: string` | `TrackDrop` |
+| `set_track_drop` | `track: string`, `hasDrop: boolean`, `tenths: number \| null` | `TrackDrop` |
+| `reset_track_drop` | `track: string` | `TrackDrop` |
+
+`TrackDrop`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `supported` | `boolean` | `false`: the panel shows its elements disabled. |
+| `reason` | `"looseFile" \| "notInLibrary" \| "noLength" \| null` | Set only when `supported` is false. |
+| `lengthTenths` | `number` | Track length in tenths of a second (`length_sec * 10`); 0 when unsupported. The upper bound of a valid time. |
+| `auto` | `DropAuto` | What the rule made of the track. |
+| `override` | `DropOverride \| null` | The user's correction, or null. |
+| `saved` | `boolean` | `false` when the file could not be read or written, or a change waits to be written. |
+| `generation` | `number` | The library generation after the call; unchanged by `track_drop`. |
+
+`DropAuto` is tagged by `outcome`: `{"outcome":"notAnalysed"}`,
+`{"outcome":"noDrop"}` or `{"outcome":"drop","tenths":n}`, where `n =
+round(percent / 100 * lengthTenths)`. The library keeps the length in whole
+seconds, so `lengthTenths` is always a multiple of 10, and `n` never
+exceeds it; `track_drop` also clamps a stored time that is beyond the
+length to `lengthTenths` in what it shows. `track_drop` returns `saved` from `Store::is_saved()`: `true` when the file was read and nothing waits to be written, so a correction held after a failed write or an unreadable file still shows `false` when the panel reads again. `DropOverride` is
+`{"hasDrop":false}` or `{"hasDrop":true,"tenths":n}`.
+
+Rules and errors:
+
+| Case | Result |
+| --- | --- |
+| `set_track_drop` with `hasDrop` true and `tenths` null | `malformed`: "A drop time is needed when the track has a drop." |
+| `set_track_drop` with `hasDrop` false and `tenths` set | `malformed`: "No time is stored when the track has no drop." |
+| `tenths` below 0 | `malformed`: "The drop time is before the start of the track." |
+| `tenths` greater than `lengthTenths` | `malformed`: "The drop time is beyond the end of the track." |
+| `set` or `reset` for a loose file (id starts with `file:`) | `malformed`: "Drops can only be corrected for tracks in the collection." |
+| `set` or `reset` for a track with no length | `malformed`: "This track has no length, so a drop time cannot be set." |
+| `set` or `reset` for an id that is not in the collection | `notFound`: "Drops can only be corrected for tracks in the collection." |
+| Any command before the library has loaded | `notFound`: "The library has not finished loading yet." |
+| Any other failure | `internal`. |
+| `track_drop` for an unsupported track | Not an error: `supported: false` with a `reason`. |
+| Library opened read-only (rekordbox running) | Not an error: overrides live in RBXport's file. |
+
+`auto` comes from one track read through the `buildup.json` store, not from
+a whole-library read. Device tracks cannot be told from collection tracks
+by id, so the frontend does not call the commands for them and shows the
+panel disabled.
+
+`set_track_drop` and `reset_track_drop` write the file, copy the library
+snapshot, apply the overrides, rebuild only the Preview rank and publish it
+with `replace_library`, which bumps the generation and clears the open
+views (the path `record_deck_play` takes). The command emits
+`library:changed` with the new generation and returns it. A `reset_track_drop`
+for a track without an override does nothing: no publish, no event, the
+current generation comes back. The panel calls `track_drop` again when the
+library generation changes.
+
 ## Known limits
 
 - **Red is the low band, not a kick:** anything low that repeats on the

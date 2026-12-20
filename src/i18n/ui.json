@@ -1986,5 +1986,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.",
   "{count} track was not added: the queue holds at most {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out."
+  "Saved the queue as {name}. {count} track not in the collection was left out.",
+  "Track has drop",
+  "Drops at:",
+  "Reset to auto",
+  "Drop",
+  "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.",
+  "The drop time can only be changed when the track has a drop.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.",
+  "Removes your correction; the automatic result shows again.",
+  "The correction could not be written to disk and holds until the app closes.",
+  "This file is not in the collection, so its drop cannot be stored.",
+  "Drops can only be corrected for tracks in the collection.",
+  "The track has no length, so a drop time cannot be set.",
+  "The drop correction could not be read or saved. Details are in the status log.",
+  "The drop correction is not available for this track right now."
 ]

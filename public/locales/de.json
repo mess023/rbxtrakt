@@ -2045,5 +2045,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Wählen Sie ein Layout mit PLAYER 1, um aus der Warteschlange zu spielen.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} Titel wurde nicht hinzugefügt: Die Warteschlange fasst höchstens {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} Titel wurden nicht hinzugefügt: Die Warteschlange fasst höchstens {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Warteschlange als {name} gespeichert. {count} Titel, der nicht in der Sammlung ist, wurde ausgelassen."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Warteschlange als {name} gespeichert. {count} Titel, der nicht in der Sammlung ist, wurde ausgelassen.",
+  "Track has drop": "Titel hat einen Drop",
+  "Drops at:": "Drop bei:",
+  "Reset to auto": "Auf automatisch zurücksetzen",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: wo der durchgehende Beat einsetzt, das Ende des Build-ups. Aktivieren, wenn der Titel einen hat; die Preview-Sortierung nutzt dies vor dem automatischen Ergebnis.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Zeitpunkt des Drops als mm:ss.x, wobei x eine Zehntelsekunde ist.",
+  "The drop time can only be changed when the track has a drop.": "Die Drop-Zeit kann nur geändert werden, wenn der Titel einen Drop hat.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Keine gültige Zeit. Verwenden Sie mm:ss.x, von 00:00.0 bis zur Länge des Titels. Der vorherige Wert bleibt erhalten.",
+  "Removes your correction; the automatic result shows again.": "Entfernt Ihre Korrektur; das automatische Ergebnis wird wieder angezeigt.",
+  "The correction could not be written to disk and holds until the app closes.": "Die Korrektur konnte nicht auf die Festplatte geschrieben werden und gilt, bis die App geschlossen wird.",
+  "This file is not in the collection, so its drop cannot be stored.": "Diese Datei ist nicht in der Sammlung, daher kann ihr Drop nicht gespeichert werden.",
+  "Drops can only be corrected for tracks in the collection.": "Drops können nur für Titel in der Sammlung korrigiert werden.",
+  "The track has no length, so a drop time cannot be set.": "Der Titel hat keine Länge, daher kann keine Drop-Zeit festgelegt werden.",
+  "The drop correction could not be read or saved. Details are in the status log.": "Die Drop-Korrektur konnte nicht gelesen oder gespeichert werden. Details stehen im Statusprotokoll.",
+  "The drop correction is not available for this track right now.": "Die Drop-Korrektur ist für diesen Titel derzeit nicht verfügbar."
 }

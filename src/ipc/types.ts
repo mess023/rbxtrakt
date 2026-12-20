@@ -1215,6 +1215,12 @@ export interface Backend {
    * are wanted for one track at a time. About 1 KB.
    */
   trackDetails(trackId: string): Promise<TrackDetails>;
+  /** The manual drop correction of one collection track, with the automatic outcome beside it. */
+  trackDrop(trackId: string): Promise<TrackDrop>;
+  /** Stores a correction: `hasDrop` false takes no time, true needs one (tenths of a second). */
+  setTrackDrop(trackId: string, hasDrop: boolean, tenths: number | null): Promise<TrackDrop>;
+  /** Removes the correction; the automatic outcome shows again. */
+  resetTrackDrop(trackId: string): Promise<TrackDrop>;
   trackPlaylists(trackId: string): Promise<RelatedPlaylist[]>;
   /** The history sessions that played a track, for the browser header's path list. */
   trackHistories(trackId: string): Promise<RelatedPlaylist[]>;
@@ -2697,3 +2703,30 @@ export interface DeviceSettings {
 export type JogImageMode = "artwork" | "custom";
 export type JogImageAction = "read" | "import" | "copy" | "delete" | JogImageMode;
 export interface JogImageState { mode: JogImageMode | null; image: string | null; imagePresent?: boolean; imageError?: string | null; }
+
+/** What the rule made of the track, from the analysis file. */
+export type DropAuto =
+  | { outcome: "notAnalysed" }
+  | { outcome: "noDrop" }
+  | { outcome: "drop"; tenths: number };
+
+/** The user's correction. `tenths` exists only when `hasDrop` is true. */
+export type DropOverride =
+  | { hasDrop: false }
+  | { hasDrop: true; tenths: number };
+
+export type DropUnsupportedReason = "looseFile" | "notInLibrary" | "noLength";
+
+export interface TrackDrop {
+  /** false: the elements are shown disabled, with the hover text for `reason`. */
+  supported: boolean;
+  reason: DropUnsupportedReason | null;
+  /** Track length in tenths of a second; the upper bound of a valid time. 0 when unsupported. */
+  lengthTenths: number;
+  auto: DropAuto;
+  override: DropOverride | null;
+  /** false when the override file could not be written: the change holds until the app closes. */
+  saved: boolean;
+  /** The library generation after the call. */
+  generation: number;
+}

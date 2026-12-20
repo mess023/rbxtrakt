@@ -2048,5 +2048,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Επιλέξτε μια διάταξη με PLAYER 1 για αναπαραγωγή από την ουρά.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} κομμάτι δεν προστέθηκε: η ουρά χωράει έως {limit}.",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} κομμάτια δεν προστέθηκαν: η ουρά χωράει έως {limit}.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Η ουρά αποθηκεύτηκε ως {name}. Παραλείφθηκε {count} κομμάτι που δεν υπάρχει στη συλλογή."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Η ουρά αποθηκεύτηκε ως {name}. Παραλείφθηκε {count} κομμάτι που δεν υπάρχει στη συλλογή.",
+  "Track has drop": "Το κομμάτι έχει drop",
+  "Drops at:": "Drop στο:",
+  "Reset to auto": "Επαναφορά σε αυτόματο",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: το σημείο όπου ξεκινά το συνεχές beat, το τέλος του build-up. Επιλέξτε το αν το κομμάτι έχει drop· η ταξινόμηση Preview το χρησιμοποιεί πριν από το αυτόματο αποτέλεσμα.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Χρόνος του drop ως mm:ss.x, όπου x είναι ένα δέκατο του δευτερολέπτου.",
+  "The drop time can only be changed when the track has a drop.": "Ο χρόνος του drop μπορεί να αλλάξει μόνο όταν το κομμάτι έχει drop.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Μη έγκυρος χρόνος. Χρησιμοποιήστε mm:ss.x, από 00:00.0 έως τη διάρκεια του κομματιού. Η προηγούμενη τιμή διατηρείται.",
+  "Removes your correction; the automatic result shows again.": "Αφαιρεί τη διόρθωσή σας· εμφανίζεται ξανά το αυτόματο αποτέλεσμα.",
+  "The correction could not be written to disk and holds until the app closes.": "Η διόρθωση δεν μπόρεσε να γραφτεί στον δίσκο και ισχύει μέχρι να κλείσει η εφαρμογή.",
+  "This file is not in the collection, so its drop cannot be stored.": "Αυτό το αρχείο δεν είναι στη συλλογή, οπότε το drop του δεν μπορεί να αποθηκευτεί.",
+  "Drops can only be corrected for tracks in the collection.": "Τα drop μπορούν να διορθωθούν μόνο για κομμάτια της συλλογής.",
+  "The track has no length, so a drop time cannot be set.": "Το κομμάτι δεν έχει διάρκεια, οπότε δεν μπορεί να οριστεί χρόνος drop.",
+  "The drop correction could not be read or saved. Details are in the status log.": "Η διόρθωση του drop δεν μπόρεσε να διαβαστεί ή να αποθηκευτεί. Οι λεπτομέρειες είναι στο αρχείο καταγραφής κατάστασης.",
+  "The drop correction is not available for this track right now.": "Η διόρθωση του drop δεν είναι διαθέσιμη αυτή τη στιγμή για αυτό το κομμάτι."
 }

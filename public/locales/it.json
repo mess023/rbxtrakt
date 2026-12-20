@@ -2048,5 +2048,21 @@
   "Choose a layout with PLAYER 1 to play from the queue.": "Scegli una disposizione con PLAYER 1 per riprodurre dalla coda.",
   "{count} track was not added: the queue holds at most {limit}.": "{count} brano non è stato aggiunto: la coda contiene al massimo {limit} brani.",
   "{count} tracks were not added: the queue holds at most {limit}.": "{count} brani non sono stati aggiunti: la coda contiene al massimo {limit} brani.",
-  "Saved the queue as {name}. {count} track not in the collection was left out.": "Coda salvata come {name}. {count} brano non presente nella collezione è stato escluso."
+  "Saved the queue as {name}. {count} track not in the collection was left out.": "Coda salvata come {name}. {count} brano non presente nella collezione è stato escluso.",
+  "Track has drop": "Il brano ha un drop",
+  "Drops at:": "Drop a:",
+  "Reset to auto": "Ripristina automatico",
+  "Drop": "Drop",
+  "mm:ss.x": "mm:ss.x",
+  "Drop: where the continuous beat starts, the end of the build-up. Tick it when the track has one; the Preview sort uses this before the automatic result.": "Drop: dove inizia il beat continuo, la fine del build-up. Selezionalo se il brano ne ha uno; l'ordinamento Preview lo usa prima del risultato automatico.",
+  "Time of the drop as mm:ss.x, where x is a tenth of a second.": "Momento del drop come mm:ss.x, dove x è un decimo di secondo.",
+  "The drop time can only be changed when the track has a drop.": "Il momento del drop si può cambiare solo se il brano ha un drop.",
+  "Not a valid time. Use mm:ss.x, from 00:00.0 up to the length of the track. The previous value is kept.": "Tempo non valido. Usa mm:ss.x, da 00:00.0 fino alla durata del brano. Il valore precedente viene mantenuto.",
+  "Removes your correction; the automatic result shows again.": "Rimuove la tua correzione; torna il risultato automatico.",
+  "The correction could not be written to disk and holds until the app closes.": "Non è stato possibile scrivere la correzione su disco; resta valida finché l'app non viene chiusa.",
+  "This file is not in the collection, so its drop cannot be stored.": "Questo file non è nella collezione, quindi il suo drop non può essere salvato.",
+  "Drops can only be corrected for tracks in the collection.": "I drop si possono correggere solo per i brani della collezione.",
+  "The track has no length, so a drop time cannot be set.": "Il brano non ha durata, quindi non si può impostare un momento di drop.",
+  "The drop correction could not be read or saved. Details are in the status log.": "Non è stato possibile leggere o salvare la correzione del drop. I dettagli sono nel registro di stato.",
+  "The drop correction is not available for this track right now.": "La correzione del drop al momento non è disponibile per questo brano."
 }

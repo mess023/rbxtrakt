@@ -787,6 +787,22 @@ mod tests {
     }
 
     #[test]
+    fn a_single_track_is_read_through_the_store_without_reading_the_library() {
+        let fixture = Fixture::new();
+        let state = fixture.launch();
+        let library = state.library().unwrap();
+        let row = library.row_of(&rbl_db::fixture::track_id(0)).unwrap();
+        // No sort has read the library, yet the track's own outcome is found.
+        assert!(library.buildup().is_none());
+        assert_eq!(state.computed_buildup(&library, row), column(605));
+        assert!(library.buildup().is_none(), "one track was read, not the library");
+        // A retired snapshot gets nothing, so the two paths differ.
+        let db = rbl_db::Library::open(fixture.location.clone(), rbl_db::OpenMode::ReadOnly).unwrap();
+        state.set_library_from_db(rbl_index::load(&db).unwrap().0, false, 0, &db).unwrap();
+        assert_eq!(state.computed_buildup(&library, row), Buildup::NotAnalysed);
+    }
+
+    #[test]
     fn a_retired_snapshot_reads_nothing() {
         let fixture = Fixture::new();
         let state = fixture.launch();
