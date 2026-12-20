@@ -42,6 +42,10 @@ PLAYER layouts.
 A row that will not load is marked played too, and PLAY QUEUE moves on to the
 next unplayed row. PLAYER 1 shows why the file would not open.
 
+With PLAY QUEUE on, the next-track button on PLAYER 1 also loads the first
+unplayed row, and keeps the deck playing or paused as it was. The
+previous-track button still moves through the track list.
+
 ## In FULL BROWSER
 
 FULL BROWSER draws no deck, so it has no PLAY QUEUE chip and nothing plays

@@ -1812,7 +1812,7 @@ function AppBody() {
    * as it starts, so Play queue never picks the playing one again; one that
    * will not load is marked too, and the deck says why. True once it plays.
    */
-  const playFromQueue = useEventCallback(async (entry: QueueEntry): Promise<boolean> => {
+  const playFromQueue = useEventCallback(async (entry: QueueEntry, play = true): Promise<boolean> => {
     // FULL BROWSER draws no deck to load into; nothing is marked.
     if (deckCount(layout) === 0) {
       refuse(t("Choose a layout with PLAYER 1 to play from the queue."));
@@ -1825,6 +1825,8 @@ function AppBody() {
     const prior = confirmedLoads.get("a") ?? null;
     const again = prior?.[0] === entry.row.id;
     if (!await openInDeckA(entry.row)) return false;
+    // The next-track button on a paused deck loads without playing.
+    if (!play) return true;
     try {
       if (again) await freshLoadA(prior, entry.row.id);
       await whenLoaded("a", entry.row.id);
@@ -1841,12 +1843,12 @@ function AppBody() {
    * past any that will not load, unless something else was loaded meanwhile.
    * An empty or played-out queue lets the deck stop.
    */
-  const playNextInQueue = useEventCallback(async () => {
+  const playNextInQueue = useEventCallback(async (play = true) => {
     let pending = queue;
     for (let next = nextUnplayed(pending); next; next = nextUnplayed(pending)) {
       pending = markPlayed(pending, [next.id]);
       const before = loadRequest.current.a;
-      if (await playFromQueue(next)) return;
+      if (await playFromQueue(next, play)) return;
       // `openInDeckA` counts one load; more means another load took over.
       if (loadRequest.current.a !== before + 1) return;
     }
@@ -1899,8 +1901,10 @@ function AppBody() {
    * always plays [OBS rekordbox 7.2.19 static].
    */
   const skipTrackA = useCallback((direction: "previous" | "next", playing: boolean) => {
-    void loadAdjacentRow(direction, playing);
-  }, [loadAdjacentRow]);
+    // With Play queue on, next goes to the queue, as the end of a track does.
+    if (direction === "next" && playQueue && deckCount(layout) > 0) void playNextInQueue(playing);
+    else void loadAdjacentRow(direction, playing);
+  }, [loadAdjacentRow, playNextInQueue, playQueue, layout]);
 
   useEffect(() => {
     let live = true;
