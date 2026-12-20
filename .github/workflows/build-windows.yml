@@ -33,11 +33,11 @@ jobs:
       RUSTFLAGS: "-C link-arg=/IGNORE:4099"
       OPENSSL_SRC_PERL: C:\Strawberry\perl\bin\perl.exe
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -319,7 +319,7 @@ jobs:
       - name: Build the installer
         run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.fork.conf.json
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rbxtrakt-windows-installer
           path: C:/rbl-target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
