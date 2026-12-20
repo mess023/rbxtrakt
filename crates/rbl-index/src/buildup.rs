@@ -216,8 +216,11 @@ mod tests {
     const ORANGE: (u8, u8, u8) = (200, 100, 0);
     const BLUE: (u8, u8, u8) = (10, 10, 200);
 
+    /// One run of an overview: `(columns, height, colour)`.
+    type Segment = (usize, u8, (u8, u8, u8));
+
     /// A 1,200-column overview of runs of `(columns, height, colour)`.
-    fn track(segments: &[(usize, u8, (u8, u8, u8))]) -> Vec<u8> {
+    fn track(segments: &[Segment]) -> Vec<u8> {
         let pwv4: Vec<u8> = segments
             .iter()
             .flat_map(|&(count, height, (red, green, blue))| [height, 0, 0, red, green, blue].repeat(count))
@@ -244,7 +247,7 @@ mod tests {
     /// seconds.
     #[test]
     fn the_reference_cases_hold_and_sort_as_the_reference_sorts_them() {
-        let segments: [&[(usize, u8, (u8, u8, u8))]; 7] = [
+        let segments: [&[Segment]; 7] = [
             &[(1200, 120, RED)],
             &[(1200, 40, GREEN)],
             &[(1200, 120, GREEN)],
