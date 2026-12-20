@@ -46,15 +46,16 @@ test.beforeEach(async ({ page }) => {
 const rail = (page: Page) => page.getByRole("toolbar", { name: "Browser panels" });
 
 test("the browser panel buttons are centred in the measured column width", async ({ page }) => {
-  const buttons = rail(page).getByRole("button");
-  await expect(buttons).toHaveCount(6);
+  // The palette's button stands apart, level with the list's title row.
+  await expect(rail(page).getByRole("button").first()).toHaveAccessibleName("Playlist Palette");
+  const buttons = rail(page).locator(":scope > div > button");
+  await expect(buttons).toHaveCount(5);
   await expect(buttons.nth(0)).toHaveAccessibleName("Queue");
   await expect(buttons.nth(1)).toHaveAccessibleName("My Tag");
   await expect(buttons.nth(2)).toHaveAccessibleName("Information");
   await expect(buttons.nth(3)).toHaveAccessibleName("Sub-Browser Window");
 
   await expect(buttons.nth(4)).toHaveAccessibleName("Horizontal Sub-Browser");
-  await expect(buttons.nth(5)).toHaveAccessibleName("Playlist Palette");
 
   const column = await rail(page).boundingBox();
   const info = await buttons.nth(2).boundingBox();
@@ -74,7 +75,7 @@ test("the browser panel buttons are centred in the measured column width", async
 
 test("the browser panel buttons sit centred as a group", async ({ page }) => {
   const column = await rail(page).boundingBox();
-  const buttons = rail(page).getByRole("button");
+  const buttons = rail(page).locator(":scope > div > button");
   const first = await buttons.first().boundingBox();
   const last = await buttons.last().boundingBox();
   const groupTop = first?.y ?? 0;

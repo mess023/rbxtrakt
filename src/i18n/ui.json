@@ -2100,5 +2100,15 @@
   "the track disappeared during relocation",
   "unsafe analysis file location",
   "{error}. Analysis rollback also failed: {restore}",
-  "{path} is not an absolute file path"
+  "{path} is not an absolute file path",
+  "Menu",
+  "Palette",
+  "Palette bank",
+  "Playlist Palette controls",
+  "Playlist unavailable",
+  "Show the palette's tracks",
+  "Sorted ascending",
+  "Sorted descending",
+  "Split the sub-browser horizontally",
+  "blank list"
 ]
