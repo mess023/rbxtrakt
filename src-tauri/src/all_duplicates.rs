@@ -605,7 +605,7 @@ mod tests {
             audio(2, "Longer", MP3, 16, 44_100, 320, 12_000_000),
             // The same beside a copy that is longer still, whose file is gone.
             cut(3, "Longest Gone"),
-            audio(4, "Longest Gone", MP3, 16, 44_100, 320, 12_000_000),
+            TestTrack { length_sec: 301, ..audio(4, "Longest Gone", MP3, 16, 44_100, 320, 12_000_000) },
             TestTrack { path: "/music/gone.flac", length_sec: 303, ..audio(5, "Longest Gone", FLAC, 16, 44_100, 0, 30_000_000) },
             // No file is there, as on a drive that is not connected: the
             // size the library recorded says which copy was cut off, and a
