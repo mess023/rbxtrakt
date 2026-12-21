@@ -2125,5 +2125,7 @@
   "pls": "pls",
   "Keep this flow going": "Mantieni questo flow",
   "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Mantieni questo flow: mentre un lettore suona e nella coda restano meno di 5 brani non riprodotti, ne vengono aggiunti 3 nuovi dalla tua collezione. Sono adatti agli ultimi 6 brani della coda: stesso genere ed entro il 5% del loro BPM medio. I brani con un My Tag in comune vengono prima.",
-  "Keep this flow going found no other track that fits the end of the queue.": "Mantieni questo flow non ha trovato altri brani adatti alla fine della coda."
+  "Keep this flow going found no other track that fits the end of the queue.": "Mantieni questo flow non ha trovato altri brani adatti alla fine della coda.",
+  "Hide iTunes panel": "Hide iTunes panel",
+  "Leave the iTunes column out of Sync Manager.": "Leave the iTunes column out of Sync Manager."
 }

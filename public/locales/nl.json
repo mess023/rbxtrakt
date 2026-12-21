@@ -2122,5 +2122,7 @@
   "pls": "pls",
   "Keep this flow going": "Deze flow vasthouden",
   "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Deze flow vasthouden: zolang een speler speelt en minder dan 5 nummers in de wachtrij nog niet zijn afgespeeld, worden er 3 nieuwe uit je collectie toegevoegd. Ze passen bij de laatste 6 nummers in de wachtrij: hetzelfde genre en binnen 5% van hun gemiddelde BPM. Nummers met een gemeenschappelijke My Tag gaan voor.",
-  "Keep this flow going found no other track that fits the end of the queue.": "Deze flow vasthouden heeft geen ander nummer gevonden dat bij het einde van de wachtrij past."
+  "Keep this flow going found no other track that fits the end of the queue.": "Deze flow vasthouden heeft geen ander nummer gevonden dat bij het einde van de wachtrij past.",
+  "Hide iTunes panel": "Hide iTunes panel",
+  "Leave the iTunes column out of Sync Manager.": "Leave the iTunes column out of Sync Manager."
 }
