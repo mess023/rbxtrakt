@@ -264,7 +264,8 @@ export function InfoPanel({
             onEdit={onEdit}
           />
           <DropOverride
-            key={track.id}
+            // A key of its own: sharing the form's key duplicates elements on every render.
+            key={`drop-${track.id}`}
             trackId={track.id}
             device={track.deviceSource !== undefined}
             libraryGeneration={libraryGeneration}
