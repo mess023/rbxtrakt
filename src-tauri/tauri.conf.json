@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "rbxport",
-  "version": "1.14.1",
+  "productName": "rbxtrakt",
+  "mainBinaryName": "rbxport",
+  "version": "1.15.0",
   "identifier": "com.rbxport.app",
   "build": {
     "beforeDevCommand": "pnpm dev:web",
@@ -12,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "rbxport",
+        "title": "rbxtrakt",
         "width": 1800,
         "height": 1130,
         "minWidth": 1100,

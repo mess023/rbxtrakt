@@ -16,6 +16,7 @@ import { rowMemoryCueColours } from "@/lib/memoryCueColours";
 import { shiftByGridBeats } from "@/lib/player";
 
 import type {
+  AllDuplicateGroup, AllDuplicateTrack,
   AppErrorDto, Backend, JogImageState, Backup, BackupProgress, BackupSizes, Cue, DeckEvent, Device, DeviceSettings, Edits, ExplorerRoot, ExportReport,
   DatabaseDrive, EditHistoryState, FilterValues, GridState, LibraryProblem, LibrarySummary, Limiter, LinkPeerSeen, LinkStatus, RelatedCriterion, RowDto, SortKey,
   SelectionDetails, SmartRule, StickDefaults, SyncPlaylist, SyncProgress, Tick, TrackDetails, TrackDrop, DropOverride, TrackField,
@@ -422,6 +423,59 @@ export function fold(s: string): string {
   return s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
+/**
+ * All Duplicates in a browser: three invented groups, each best first as the
+ * backend orders them. The first ends in two files of equal size, which the
+ * mock counts as exact copies; the second holds an incomplete and a missing
+ * copy; the last two tracks of the third are one file in the collection
+ * twice, so deleting only one of them keeps the file.
+ */
+const MOCK_DUPLICATES: readonly { title: string; artist: string; tracks: readonly Omit<AllDuplicateTrack, "id">[] }[] = [
+  {
+    title: "Glass Harbour",
+    artist: "Mira Solen",
+    tracks: [
+      { path: "/Users/mock/Music/Mira Solen/Glass Harbour.aiff", format: "AIFF", lossless: true, bitDepth: 24, sampleRate: 96000, bitrate: 4608, durationSec: 372, sizeBytes: 214_272_000, present: true, complete: true },
+      { path: "/Users/mock/Music/Mira Solen/Glass Harbour.flac", format: "FLAC", lossless: true, bitDepth: 24, sampleRate: 96000, bitrate: 0, durationSec: 372, sizeBytes: 131_500_000, present: true, complete: true },
+      { path: "/Users/mock/Music/Mira Solen/Glass Harbour.mp3", format: "MP3", lossless: false, bitDepth: 0, sampleRate: 44100, bitrate: 320, durationSec: 371, sizeBytes: 14_840_000, present: true, complete: true },
+      { path: "/Users/mock/Music/Downloads/Glass Harbour (1).mp3", format: "MP3", lossless: false, bitDepth: 0, sampleRate: 44100, bitrate: 320, durationSec: 371, sizeBytes: 14_840_000, present: true, complete: true },
+    ],
+  },
+  {
+    title: "Paper Lanterns",
+    artist: "Odd Meridian",
+    tracks: [
+      { path: "/Users/mock/Music/Odd Meridian/Paper Lanterns.wav", format: "WAV", lossless: true, bitDepth: 16, sampleRate: 44100, bitrate: 1411, durationSec: 305, sizeBytes: 53_802_000, present: true, complete: true },
+      { path: "/Users/mock/Music/Downloads/Paper Lanterns.wav", format: "WAV", lossless: true, bitDepth: 16, sampleRate: 44100, bitrate: 1411, durationSec: 305, sizeBytes: 31_000_000, present: true, complete: false },
+      { path: "/Users/mock/Music/Old Drive/Paper Lanterns.m4a", format: "M4A", lossless: false, bitDepth: 0, sampleRate: 44100, bitrate: 256, durationSec: 304, sizeBytes: 9_728_000, present: false, complete: false },
+    ],
+  },
+  {
+    title: "Low Tide Signal",
+    artist: "Kestrel Vane",
+    tracks: [
+      { path: "/Users/mock/Music/Kestrel Vane/Low Tide Signal.flac", format: "FLAC", lossless: true, bitDepth: 16, sampleRate: 44100, bitrate: 0, durationSec: 248, sizeBytes: 38_400_000, present: true, complete: true },
+      { path: "/Users/mock/Music/Kestrel Vane/Low Tide Signal.mp3", format: "MP3", lossless: false, bitDepth: 0, sampleRate: 44100, bitrate: 192, durationSec: 247, sizeBytes: 5_928_000, present: true, complete: true },
+      { path: "/Users/mock/Music/Kestrel Vane/Low Tide Signal.mp3", format: "MP3", lossless: false, bitDepth: 0, sampleRate: 44100, bitrate: 192, durationSec: 247, sizeBytes: 5_928_000, present: true, complete: true },
+    ],
+  },
+];
+
+/** Those groups over the first rows' ids; a library too small for a group leaves it out. */
+function mockAllDuplicates(rows: readonly RowDto[]): AllDuplicateGroup[] {
+  let next = 0;
+  const groups: AllDuplicateGroup[] = [];
+  for (const { title, artist, tracks } of MOCK_DUPLICATES) {
+    const held: AllDuplicateTrack[] = [];
+    for (const track of tracks) {
+      const row = rows[next++];
+      if (row) held.push({ ...track, id: row.id });
+    }
+    if (held.length > 1) groups.push({ title, artist, tracks: held });
+  }
+  return groups;
+}
+
 export interface MockOptions {
   trackCount?: number;
   /** The playlist-tree fixture used by focused browser tests. */
@@ -458,6 +512,21 @@ export function createMockBackend(options: MockOptions = {}): Backend {
   const all = makeRows(trackCount);
   /** Copies a Merge took out of the collection. */
   const mergedAway = new Set<string>();
+  /** All Duplicates' groups; a delete takes its tracks out of them. */
+  let duplicateGroups = mockAllDuplicates(all);
+  /** What deleting `tracks` would delete and keep, settled as the backend settles it. */
+  const duplicateFiles = (tracks: readonly string[]) => {
+    const listed = duplicateGroups.flatMap((group) => group.tracks);
+    const going = listed.filter((track) => tracks.includes(track.id));
+    // A file a track that stays is on is kept; the mock's disk is the list.
+    const staying = new Set(listed.filter((track) => !tracks.includes(track.id)).map((track) => track.path));
+    const files = new Map(going.map((track) => [track.path, track]));
+    return {
+      going,
+      kept: [...files.keys()].filter((path) => staying.has(path)),
+      deleted: [...files.values()].filter((track) => track.present && !staying.has(track.path)),
+    };
+  };
   // A disposable browser fixture for external file drops. It is opt-in and
   // survives a page reload so the collection view can verify the import.
   const dropFixture = readFlagFromUrl("dropFixture");
@@ -1469,8 +1538,32 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       deleted: tracks.map((track) => `/Music/${track}.mp3`),
       failed: [],
     }),
+    // All Duplicates' delete: only the tracks named go, from the mock's list
+    // and from every playlist. A file a listed track still uses is kept.
+    removeDuplicatesAndDeleteFiles: async (tracks) => {
+      const files = duplicateFiles(tracks);
+      duplicateGroups = duplicateGroups
+        .map((group) => ({ ...group, tracks: group.tracks.filter((track) => !tracks.includes(track.id)) }))
+        .filter((group) => group.tracks.length > 1);
+      return {
+        generation: await edits.removeFromCollection(files.going.map((track) => track.id)),
+        removed: files.going.length,
+        deleted: files.deleted.map((track) => track.path),
+        kept: files.kept,
+        failed: [],
+      };
+    },
     // The mock has no disk either way: no two tracks share a file.
     tracksSharingFiles: () => Promise.resolve(0),
+    duplicatesDeletePreview: (tracks) => {
+      const files = duplicateFiles(tracks);
+      return Promise.resolve({
+        tracks: files.going.length,
+        files: files.deleted.length,
+        bytes: files.deleted.reduce((sum, track) => sum + track.sizeBytes, 0),
+        kept: files.kept.length,
+      });
+    },
     reorderPlaylist: (playlist, tracks) => {
       const current = membersOf(playlist);
       // Mirrors the backend: tracks not named keep their place after the rest,
@@ -3766,6 +3859,23 @@ export function createMockBackend(options: MockOptions = {}): Backend {
           tracks: rows.map((row) => ({ id: row.id, path: `/Music/${row.title}.mp3`, durationSec: row.durationSec, present: true })),
         })),
       });
+    },
+    allDuplicates: () => wait({
+      generation,
+      groups: duplicateGroups.map((group) => ({ ...group, tracks: [...group.tracks] })),
+    }),
+    // ponytail: a browser has no bytes to compare, so two present files of the
+    // same format and size stand in for identical ones.
+    duplicateExactCopies: (tracks) => {
+      const listed = new Map(duplicateGroups.flatMap((group) => group.tracks).map((track) => [track.id, track]));
+      const sets = new Map<string, string[]>();
+      for (const id of tracks) {
+        const track = listed.get(id);
+        if (!track?.present) continue;
+        const content = `${track.format} ${track.sizeBytes}`;
+        sets.set(content, [...(sets.get(content) ?? []), id]);
+      }
+      return wait([...sets.values()].filter((ids) => ids.length > 1));
     },
     // No picker in a browser: the chooser answers with the track's own file
     // name under a fixed folder, or with `window.__relocatePicks` in turn

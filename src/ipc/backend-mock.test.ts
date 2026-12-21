@@ -858,3 +858,52 @@ describe("track colour names", () => {
     await expect(backend.edits.setColorName(9, "X")).rejects.toThrow();
   });
 });
+
+describe("mock All Duplicates", () => {
+  const ids = (from: number, count: number) => Array.from({ length: count }, (_, index) => String(100000 + from + index));
+
+  it("lists three invented groups, each two or more tracks", async () => {
+    const backend = createMockBackend({ trackCount: 20 });
+    const found = await backend.allDuplicates();
+    expect(found.groups.map((group) => group.tracks.map((track) => track.id))).toEqual([ids(0, 4), ids(4, 3), ids(7, 3)]);
+    expect(found.groups.map((group) => group.title)).toEqual(["Glass Harbour", "Paper Lanterns", "Low Tide Signal"]);
+    // A library too small for a whole group leaves it out.
+    expect((await createMockBackend({ trackCount: 5 }).allDuplicates()).groups.map((group) => group.tracks.length)).toEqual([4]);
+  });
+
+  it("answers the files of one size and format as exact copies, in the order asked", async () => {
+    const backend = createMockBackend({ trackCount: 20 });
+    expect(await backend.duplicateExactCopies(ids(0, 4))).toEqual([["100002", "100003"]]);
+    // The second group's files differ in size, and one of them is missing.
+    expect(await backend.duplicateExactCopies(ids(4, 3))).toEqual([]);
+    expect(await backend.duplicateExactCopies(["100003", "nowhere", "100002"])).toEqual([["100003", "100002"]]);
+  });
+
+  it("previews a delete without counting a file another listed track still uses, or a missing one", async () => {
+    const backend = createMockBackend({ trackCount: 20 });
+    // The third group's last two tracks are one file.
+    expect(await backend.edits.duplicatesDeletePreview(["100009"])).toEqual({ tracks: 1, files: 0, bytes: 0, kept: 1 });
+    expect(await backend.edits.duplicatesDeletePreview(["100008", "100009"])).toEqual({ tracks: 2, files: 1, bytes: 5_928_000, kept: 0 });
+    // The missing copy of the second group is a track with no file to delete.
+    expect(await backend.edits.duplicatesDeletePreview(["100005", "100006", "nowhere"]))
+      .toEqual({ tracks: 2, files: 1, bytes: 31_000_000, kept: 0 });
+  });
+
+  it("removes only the tracks named and keeps a file that is still in use", async () => {
+    const backend = createMockBackend({ trackCount: 20 });
+    const before = (await backend.allDuplicates()).generation;
+    const removed = await backend.edits.removeDuplicatesAndDeleteFiles(["100009"]);
+    expect(removed.removed).toBe(1);
+    expect(removed.deleted).toEqual([]);
+    expect(removed.kept).toEqual(["/Users/mock/Music/Kestrel Vane/Low Tide Signal.mp3"]);
+    expect(removed.failed).toEqual([]);
+    expect(removed.generation).toBeGreaterThan(before);
+    expect((await backend.allDuplicates()).groups[2]?.tracks.map((track) => track.id)).toEqual(["100007", "100008"]);
+
+    // A group left with one track is no longer a group of duplicates.
+    const rest = await backend.edits.removeDuplicatesAndDeleteFiles(["100008"]);
+    expect(rest.deleted).toEqual(["/Users/mock/Music/Kestrel Vane/Low Tide Signal.mp3"]);
+    expect(rest.kept).toEqual([]);
+    expect((await backend.allDuplicates()).groups.map((group) => group.title)).toEqual(["Glass Harbour", "Paper Lanterns"]);
+  });
+});

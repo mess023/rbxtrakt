@@ -282,6 +282,10 @@ fn build_with_labels<R: Runtime>(
     // the Duplicated File Manager, issue #864.
     let duplicates = MenuItemBuilder::with_id("duplicates", label(labels, "Display All Duplicated Files"))
         .build(app)?;
+    // This fork's own screen beside it: every group of copies, the best
+    // first, with the delete that also removes the files.
+    let all_duplicates = MenuItemBuilder::with_id("all-duplicates", label(labels, "All Duplicates…"))
+        .build(app)?;
     // rekordbox's own two, worded as its File menu words them.
     let import_xml = MenuItemBuilder::with_id("import-xml", label(labels, "Import rekordbox xml…"))
         .build(app)?;
@@ -318,10 +322,10 @@ fn build_with_labels<R: Runtime>(
         MenuItemBuilder::with_id("updates", label(labels, "Check for Updates…")).build(app)?;
 
     // The application menu, whose first item macOS names after the app.
-    let mut application = SubmenuBuilder::new(app, "rbxport")
+    let mut application = SubmenuBuilder::new(app, "rbxtrakt")
         .item(&PredefinedMenuItem::about(
             app,
-            Some(&label(labels, "About rbxport")),
+            Some(&label(labels, "About rbxtrakt")),
             about_metadata_for_platform(app),
         )?)
         .item(&updates)
@@ -335,7 +339,7 @@ fn build_with_labels<R: Runtime>(
         application = application
             .item(&PredefinedMenuItem::hide(
                 app,
-                Some(&label(labels, "Hide rbxport")),
+                Some(&label(labels, "Hide rbxtrakt")),
             )?)
             .item(&PredefinedMenuItem::hide_others(
                 app,
@@ -346,7 +350,7 @@ fn build_with_labels<R: Runtime>(
     let application = application
         .item(&PredefinedMenuItem::quit(
             app,
-            Some(&label(labels, "Quit rbxport")),
+            Some(&label(labels, "Quit rbxtrakt")),
         )?)
         .build()?;
 
@@ -359,6 +363,7 @@ fn build_with_labels<R: Runtime>(
         .separator()
         .item(&missing)
         .item(&duplicates)
+        .item(&all_duplicates)
         .separator()
         .item(&export_xml)
         .item(&export_traktor)

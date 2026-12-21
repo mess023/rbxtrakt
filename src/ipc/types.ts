@@ -974,6 +974,16 @@ export interface Backend {
   unanalysedTracks(from: number, limit: number): Promise<UnanalysedTracks>;
   /** Tracks that share a title and an artist, the first `limit` groups listed. */
   findDuplicates(limit: number): Promise<Duplicates>;
+  /**
+   * All Duplicates: every group of tracks with the same title and artist
+   * whose lengths are less than 3 s apart, each group's tracks best first.
+   */
+  allDuplicates(): Promise<AllDuplicates>;
+  /**
+   * Of one group's `tracks`, the sets (two or more ids each) whose files are
+   * identical byte for byte. A track whose file cannot be read is in no set.
+   */
+  duplicateExactCopies(tracks: string[]): Promise<string[][]>;
 
   /**
    * Relocate's file chooser for one track, under `title`, showing only
@@ -2116,6 +2126,72 @@ export interface Duplicates {
   shown: DuplicateGroup[];
 }
 
+/** One track of an All Duplicates group. */
+export interface AllDuplicateTrack {
+  /** The track's display id, as everywhere. */
+  id: string;
+  /** The file a delete would act on, as a full path. */
+  path: string;
+  /** "MP3", "M4A", "FLAC", "WAV" or "AIFF", else the upper-cased extension, else "". */
+  format: string;
+  /** FLAC, WAV and AIFF. */
+  lossless: boolean;
+  /** Bits per sample; 0 when unknown. */
+  bitDepth: number;
+  /** Hz; 0 when unknown. */
+  sampleRate: number;
+  /** kbps; 0 when unknown. */
+  bitrate: number;
+  durationSec: number;
+  /** The file's size as the library index records it. */
+  sizeBytes: number;
+  /** Whether the file is on the disk as a regular file. */
+  present: boolean;
+  /** The first criterion of the quality order: the file is on the disk, is not shorter than the longest whole copy in the group (1 s tolerance) and is not a cut-off AIFF/WAV. */
+  complete: boolean;
+}
+
+/** Tracks with the same title and artist whose lengths are less than 3 s apart. */
+export interface AllDuplicateGroup {
+  /** Of the first (best) track, as displayed. */
+  title: string;
+  artist: string;
+  /** Best first, always two or more. */
+  tracks: AllDuplicateTrack[];
+}
+
+export interface AllDuplicates {
+  /** The library generation the list was made from. */
+  generation: number;
+  /** Every group, with no limit. */
+  groups: AllDuplicateGroup[];
+}
+
+/** What deleting a set of duplicates would do now. Reads only. */
+export interface DuplicatesDeletePreview {
+  /** How many of the ids are live tracks in the collection. */
+  tracks: number;
+  /** Distinct files that would be deleted. */
+  files: number;
+  /** Their size on the disk, summed. */
+  bytes: number;
+  /** Distinct files that would stay because a track not in the list uses them. */
+  kept: number;
+}
+
+/** What one call of All Duplicates' delete removed and deleted. */
+export interface RemovedDuplicates {
+  generation: number;
+  /** Tracks the call took out of the collection: only the ones asked for. */
+  removed: number;
+  /** Files deleted from the disk for good. */
+  deleted: string[];
+  /** Files left because a track still in the collection uses them. */
+  kept: string[];
+  /** Files that could not be deleted, each with the backend's reason. */
+  failed: { path: string; reason: string }[];
+}
+
 /** One page of the tracks Auto Analysis would analyse. */
 export interface UnanalysedTracks {
   tracks: { id: string; title: string }[];
@@ -2243,11 +2319,19 @@ export interface Edits {
    */
   removeFromCollectionAndDeleteFiles(tracks: string[]): Promise<RemovedFiles>;
   /**
+   * All Duplicates' delete: only `tracks` leave the collection and every
+   * playlist, and their files are deleted from the disk for good. A file a
+   * track still in the collection uses stays, and is listed in `kept`.
+   */
+  removeDuplicatesAndDeleteFiles(tracks: string[]): Promise<RemovedDuplicates>;
+  /**
    * How many tracks beyond `tracks` Remove from Collection and Delete File
    * would remove now: the other tracks in the collection that use the file
    * of one of them. Reads only.
    */
   tracksSharingFiles(tracks: string[]): Promise<number>;
+  /** What `removeDuplicatesAndDeleteFiles(tracks)` would remove and delete now. Reads only. */
+  duplicatesDeletePreview(tracks: string[]): Promise<DuplicatesDeletePreview>;
   /**
    * Merge in the Duplicated File Manager: `representative` stays, `others`
    * leave the collection and every playlist as one step of Edit › Undo. The

@@ -84,6 +84,13 @@ describe("menu", () => {
     expect(menuCommand("duplicates")?.writes).toBe(false);
   });
 
+  it("opens All Duplicates on a read-only library", () => {
+    // Its list only reads; DELETE SELECTED PERMANENTLY is greyed.
+    expect(resolveMenu("all-duplicates", true)).toEqual({ action: "all-duplicates" });
+    expect(resolveMenu("all-duplicates", true, true)).toEqual({ action: "all-duplicates" });
+    expect(menuCommand("all-duplicates")).toEqual({ action: "all-duplicates", writes: false });
+  });
+
   it("resolves the Traktor menu items", () => {
     expect(resolveMenu("import-traktor", false)).toEqual({ action: "import-traktor" });
     expect(resolveMenu("export-traktor", false)).toEqual({ action: "export-traktor" });

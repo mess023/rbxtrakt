@@ -155,6 +155,7 @@ const SmartPlaylistEditor = lazy(() => import("@/views/tree/SmartPlaylistEditor"
 const prepareMissingFiles = () => import("@/views/library/MissingFileManager").then(m => ({ default: m.MissingFileManager }));
 const MissingFileManager = lazy(prepareMissingFiles);
 const DuplicatedFileManager = lazy(() => import("@/views/library/DuplicatedFileManager").then(m => ({ default: m.DuplicatedFileManager })));
+const AllDuplicates = lazy(() => import("@/views/library/AllDuplicates").then(m => ({ default: m.AllDuplicates })));
 
 const SHOW_MAIN_SUPPORT = true;
 
@@ -347,6 +348,8 @@ function AppBody() {
   /** File › Display All Missing Files: the Missing File Manager is open. */
   /** File › Display All Duplicated Files: the Duplicated File Manager is open. */
   const [duplicatesOpen, setDuplicatesOpen] = useState(false);
+  /** File › All Duplicates…: this fork's All Duplicates screen is open. */
+  const [allDuplicatesOpen, setAllDuplicatesOpen] = useState(false);
   const { open: missingFilesOpen, show: showMissingFiles, close: closeMissingFiles, ready: missingFilesReady } = useMissingFilesManager(prepareMissingFiles);
   const [summary, setSummary] = useState<LibrarySummary | null>(null);
   // Do not write the empty bootstrap selection over the session while the
@@ -3026,6 +3029,10 @@ function AppBody() {
       setDuplicatesOpen(true);
       return;
     }
+    if (outcome.action === "all-duplicates") {
+      setAllDuplicatesOpen(true);
+      return;
+    }
     openPreferences("view");
   }, [
     readOnly, advancedPrefs.protectLibrary, importFromMenu, importFolderFromMenu, importXmlFromMenu, exportXmlFromMenu, refuse,
@@ -3892,7 +3899,7 @@ function AppBody() {
         {/* What the app is costing, in the corner: its own component, so a
             reading does not re-render the window around it. */}
         <AppCost className={styles.cost} />
-        <span className={styles.appName}>rbxport</span>
+        <span className={styles.appName}>rbxtrakt</span>
       </div>
       <ConnectedTopBar
         clock={clock}
@@ -4358,6 +4365,15 @@ function AppBody() {
           onWrote={(said) => { void afterWrite(said); }}
           onFailed={refuse}
           onClose={() => setDuplicatesOpen(false)}
+        /></Suspense>
+      ) : null}
+      {allDuplicatesOpen ? (
+        <Suspense fallback={null}><AllDuplicates
+          readOnly={readOnly}
+          generation={libraryGeneration}
+          onWrote={(said) => { void afterWrite(said); }}
+          onFailed={refuse}
+          onClose={() => setAllDuplicatesOpen(false)}
         /></Suspense>
       ) : null}
       {analysisSelection !== null ? (

@@ -310,7 +310,7 @@ test("About groups version and update controls", async ({ page }) => {
   await expect(dialog.getByText("in California", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Support rbxport" })).toBeVisible();
   await expect(dialog.getByText("rbxport is free to use and independently developed by TRIODE.")).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "rbxport", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "rbxtrakt", exact: true })).toBeVisible();
   await expect(dialog.getByRole("group", { name: "Author links" })).toBeVisible();
   const updates = dialog.getByRole("region", { name: "About", exact: true });
   await expect(dialog.getByTestId("about-version")).toHaveText("v0.4.0");

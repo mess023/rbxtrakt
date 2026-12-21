@@ -67,7 +67,7 @@ export function ConfirmHost() {
     return () => window.removeEventListener("keydown", onKey);
   }, [current, answer]);
 
-  const title = current?.labels?.title ?? "rbxport";
+  const title = current?.labels?.title ?? "rbxtrakt";
   return (
     <dialog ref={dialog} className={styles.dialog} role="alertdialog" aria-label={title}
       aria-describedby="confirm-message"

@@ -56,6 +56,7 @@ mod relocate;
 mod traktor;
 mod missing_files;
 mod delete_files;
+mod all_duplicates;
 mod missing_files_request;
 mod sync_window;
 mod report;
@@ -708,6 +709,8 @@ pub fn run() {
             commands::unanalysed_tracks,
             commands::find_duplicates,
             commands::merge_duplicates,
+            all_duplicates::all_duplicates,
+            all_duplicates::duplicate_exact_copies,
             commands::import_files,
             commands::import_folder_playlist,
             commands::relocate_track,
@@ -790,6 +793,8 @@ pub fn run() {
             commands::remove_from_collection,
             delete_files::remove_from_collection_and_delete_files,
             delete_files::tracks_sharing_files,
+            delete_files::duplicates_delete_preview,
+            delete_files::remove_duplicates_and_delete_files,
             commands::reorder_playlist,
             commands::set_track_rating,
             commands::set_track_comment,

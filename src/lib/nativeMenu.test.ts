@@ -21,5 +21,10 @@ it("sends every native menu label through the active translator", () => {
   expect(labels["Import Traktor collection (nml)…"]).toBe("translated:Import Traktor collection (nml)…");
   expect(labels["Export Collection for Traktor (nml)…"]).toBe("translated:Export Collection for Traktor (nml)…");
   expect(labels["Write into Traktor collection…"]).toBe("translated:Write into Traktor collection…");
-  expect(Object.keys(labels)).toHaveLength(64);
+  expect(labels["All Duplicates…"]).toBe("translated:All Duplicates…");
+  expect(labels["About rbxtrakt"]).toBe("translated:About rbxtrakt");
+  expect(labels["Hide rbxtrakt"]).toBe("translated:Hide rbxtrakt");
+  expect(labels["Quit rbxtrakt"]).toBe("translated:Quit rbxtrakt");
+  expect(labels).not.toHaveProperty("About rbxport");
+  expect(Object.keys(labels)).toHaveLength(65);
 });

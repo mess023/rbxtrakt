@@ -1,12 +1,12 @@
 /** The shell uses the same active translations as the interface. */
 export function nativeMenuLabels(t: (source: string) => string): Record<string, string> {
   return Object.fromEntries([
-    "About rbxport",
+    "About rbxtrakt",
     "Settings…",
     "Check for Updates…",
-    "Hide rbxport",
+    "Hide rbxtrakt",
     "Hide Others",
-    "Quit rbxport",
+    "Quit rbxtrakt",
     "File",
     "Import",
     "Import Folder…",
@@ -18,6 +18,7 @@ export function nativeMenuLabels(t: (source: string) => string): Record<string, 
     "Write into Traktor collection…",
     "Display All Missing Files",
     "Display All Duplicated Files",
+    "All Duplicates…",
     "Close Window",
     "Edit",
     "Undo",

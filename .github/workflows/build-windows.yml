@@ -50,8 +50,14 @@ jobs:
       # The compiled dependencies and the downloaded crates, so a build only
       # recompiles what changed. The key changes with Cargo.lock, the
       # toolchain and the flags; an older cache is still restored as a start.
-      # Test executables and PDBs are rebuilt anyway and are left out to stay
-      # inside the repository's cache quota.
+      #
+      # The exclusions below are not relied on. The whole target folder is
+      # listed, a listed folder is packed with everything in it, and an
+      # installer from release/bundle did come back from the cache. They stay
+      # as they are because a change to these paths makes every saved cache
+      # unusable, and the next build would then start from nothing. The step
+      # before "Build the installer" removes the installers the cache brings
+      # back.
       - uses: actions/cache@v6
         with:
           path: |
@@ -253,11 +259,36 @@ jobs:
           pnpm exec vitest run src/lib/playQueue.test.ts src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.test.tsx || failed=1
           exit "$failed"
 
+      # The files of the All Duplicates screen and of the rename to rbxtrakt
+      # that this work wrote, or that a step above gates already. Every command
+      # always runs, so one run reports on all of them.
+      #
+      # DuplicatedFileManager.test.tsx has not run in CI until now. It gates
+      # here because it is the proof that the existing manager still behaves
+      # as it did. vitest does not mind a named file that is not there, so
+      # each one is looked for first.
+      - name: Lint and test All Duplicates and the rbxtrakt name (frontend)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          failed=0
+          pnpm exec eslint src/lib/allDuplicates.ts src/lib/allDuplicates.test.ts src/views/library/AllDuplicates.tsx src/views/library/AllDuplicates.test.tsx src/ipc/types.ts src/ipc/client.ts src/ipc/backend-mock.ts src/ipc/backend-mock.test.ts src/lib/menu.ts src/lib/menu.test.ts src/lib/nativeMenu.ts src/lib/nativeMenu.test.ts src/app/App.tsx e2e/app.spec.ts --max-warnings 0 || failed=1
+          tests="src/lib/allDuplicates.test.ts src/views/library/AllDuplicates.test.tsx src/lib/menu.test.ts src/lib/nativeMenu.test.ts src/ipc/backend-mock.test.ts src/lib/bulkJobs.test.ts src/views/library/DuplicatedFileManager.test.tsx src/i18n/index.test.ts"
+          for file in $tests; do
+            if [ ! -f "$file" ]; then
+              echo "::error::Test file not found: $file"
+              failed=1
+            fi
+          done
+          pnpm exec vitest run $tests || failed=1
+          exit "$failed"
+
       # No -D warnings: pedantic warnings elsewhere in these crates, or ones a
       # newer toolchain adds, must not block the installer. The step fails on
-      # any diagnostic in a file the Last played, Delete File or build-up sort
-      # work touched, and on any non-zero exit: a compile error or deny-level
-      # lint anywhere stops Clippy from linting the crates that depend on it.
+      # any diagnostic in a file the Last played, Delete File, build-up sort
+      # or All Duplicates work touched, and on any non-zero exit: a compile
+      # error or deny-level lint anywhere stops Clippy from linting the crates
+      # that depend on it.
       - name: Clippy Last played crates
         if: ${{ !cancelled() }}
         shell: bash
@@ -267,10 +298,10 @@ jobs:
           cargo clippy --locked -p rbl-index -p rbl-db -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
-          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](buildup|commands|delete_files|drop_override|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
+          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](all_duplicates|buildup|commands|delete_files|drop_override|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
           failed=0
           if grep -E "$touched" "$log"; then
-            echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File or build-up sort work touched."
+            echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File, build-up sort or All Duplicates work touched."
             failed=1
           fi
           if [ "$status" -ne 0 ]; then
@@ -280,10 +311,10 @@ jobs:
           fi
           exit "$failed"
 
-      # Only the Last played tests, the Delete File test and the build-up sort
-      # tests gate the installer: the rest of these crates' suites has never
-      # run on Windows in this fork. A filter that selects no test fails
-      # instead of passing.
+      # Only the Last played tests, the Delete File tests, the build-up sort
+      # tests and the All Duplicates tests gate the installer: the rest of
+      # these crates' suites has never run on Windows in this fork. A filter
+      # that selects no test fails instead of passing.
       - name: Test Last played crates
         if: ${{ !cancelled() }}
         shell: bash
@@ -317,8 +348,11 @@ jobs:
           lib last_played:: || failed=1
           # The history edit path, which now also refreshes Last played.
           lib state::edit_refresh_tests::small_edits_refresh_and_persist --exact || failed=1
-          # The test of "Remove from Collection and Delete File".
+          # The tests of "Remove from Collection and Delete File" and of the
+          # delete of All Duplicates, which shares its code.
           lib delete_files:: || failed=1
+          # All Duplicates: which tracks are copies, the quality order and the exact copies.
+          lib all_duplicates:: || failed=1
           # The build-up sort: where the drop is, and the index's sort by it.
           check -p rbl-index --lib -- buildup:: || failed=1
           check -p rbl-index --test buildup || failed=1
@@ -333,6 +367,17 @@ jobs:
           lib state::tests::every_sortable_browser_column_has_its_own_wire_key --exact || failed=1
           exit "$failed"
 
+      # A restored cache can hold an installer that an earlier run built,
+      # under an older version or the old rbxport name, and the upload below
+      # takes every *-setup.exe in this folder. Removing the folder here
+      # leaves only the installer this run builds. The removed files are
+      # listed, so the log shows whether the cache still carried one.
+      - name: Remove the installers the cache restored
+        shell: bash
+        run: |
+          rm -rfv C:/rbl-target/x86_64-pc-windows-msvc/release/bundle/nsis \
+            || echo "::warning::An installer from the cache could not be removed, so the artifact may hold more than one installer."
+
       - name: Build the installer
         run: pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.fork.conf.json
 
@@ -342,6 +387,21 @@ jobs:
           path: C:/rbl-target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 30
+
+      # Regression information only: the files in which the rename to rbxtrakt
+      # changed one string and that no step has linted or run before, with the
+      # tests beside them. A warning or failure from before this work must not
+      # block the installer, so the step runs after the upload and cannot fail
+      # the job.
+      - name: Lint and test the files of the rbxtrakt name (informational)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          failed=0
+          pnpm exec eslint src/components/ConfirmDialog.tsx src/views/statusbar/StatusBar.tsx src/views/statusbar/StatusBar.test.tsx src/views/settings/AboutPane.tsx e2e/preferences.spec.ts --max-warnings 0 || failed=1
+          pnpm exec vitest run src/components/ConfirmDialog.test.tsx src/views/statusbar/StatusBar.test.tsx || failed=1
+          exit "$failed"
 
       # Regression information only: the full suites of the crates the Traktor
       # NML and Last played work touched, including the existing rekordbox XML

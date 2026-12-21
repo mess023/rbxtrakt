@@ -61,6 +61,9 @@ selection; RBXport says so when it also removed a track you had not selected.
 There is no keyboard shortcut for it: the Delete key keeps running the removal
 that leaves the files in place.
 
+To find duplicate tracks and delete the lesser copies with their files, see
+[All Duplicates](all-duplicates.md).
+
 ## Do I need rekordbox to use RBXport on Linux?
 
 No. On first start with no library, RBXport offers to create an empty one, and

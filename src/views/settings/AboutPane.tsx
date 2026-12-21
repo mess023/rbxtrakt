@@ -171,7 +171,7 @@ export function AboutPane() {
       <section className={styles.section} aria-label="About">
         <div className={styles.aboutHeader}>
           <div>
-            <h1 className={styles.aboutName}>rbxport</h1>
+            <h1 className={styles.aboutName}>rbxtrakt</h1>
             <p className={styles.aboutVersion} data-testid="about-version">v{version ?? "—"}</p>
           </div>
           <Button disabled={updateStatus.kind === "checking"} onClick={checkForUpdates}>

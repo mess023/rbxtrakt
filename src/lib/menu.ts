@@ -20,6 +20,7 @@ export type MenuAction =
   | "write-traktor"
   | "missing"
   | "duplicates"
+  | "all-duplicates"
   | "info"
   | "locate-loaded"
   // A Track or Playlist menu item that runs a list's or the tree's command
@@ -58,6 +59,9 @@ const COMMANDS: Record<string, MenuCommand> = {
   // greyed while the library is read-only [OBS rekordbox 0x200c, File ›
   // Display All Duplicated Files, after Display All Missing Files].
   duplicates: { action: "duplicates", writes: false },
+  // This fork's own All Duplicates screen, after it: listing reads, and its
+  // delete button is greyed while the library is read-only.
+  "all-duplicates": { action: "all-duplicates", writes: false },
   info: { action: "info", writes: false },
   // Track › Locate track loaded on deck, rekordbox's b139 (command + L).
   "locate-loaded": { action: "locate-loaded", writes: false },

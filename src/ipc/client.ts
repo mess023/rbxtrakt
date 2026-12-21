@@ -7,6 +7,7 @@
 import { detectPlatform } from "@/lib/shortcuts";
 import { confirmHandler } from "./confirmHost";
 import type {
+  AllDuplicates, DuplicatesDeletePreview, RemovedDuplicates,
   CreatedPlaylist, AnalysisStageDescriptor, AnalysisResult, AudioDevices, Backend, Backup, BackupProgress, BackupSizes, ConfirmReplace, Cue, SyncEstimate, DeckEvent, Device, DeviceLibrary,
   JogImageState, DevicePlaylistEditResult, DevicePlaylistImportPlan, DevicePlaylistImportResult, DeviceSettings, DeviceSyncState,
   Diagnostics, Duplicates, LogPage, GridState, Limiter, PreferencesRequest, SmartRule, SyncDeviceReport, SyncProgress, UpdateCheck,
@@ -666,6 +667,8 @@ async function realBackend(): Promise<Backend> {
     removeMissingTracks: (tracks) => invoke<number>("remove_missing_tracks", { tracks }),
     unanalysedTracks: (from, limit) => invoke<UnanalysedTracks>("unanalysed_tracks", { from, limit }),
     findDuplicates: (limit) => invoke<Duplicates>("find_duplicates", { limit }),
+    allDuplicates: () => invoke<AllDuplicates>("all_duplicates"),
+    duplicateExactCopies: (tracks) => invoke<string[][]>("duplicate_exact_copies", { tracks }),
     // rekordbox's chooser [OBS 7.2.19 static, `MissingFileTable::showFileChooser`
     // @0x1012a82c0]: "Choose a new fullpath for : <file name>", only files of
     // the track's own extension ("*" + `getFileExtension()`), opened where the
@@ -826,7 +829,11 @@ async function realBackend(): Promise<Backend> {
       removeFromCollection: (tracks) => invoke<number>("remove_from_collection", { tracks }),
       removeFromCollectionAndDeleteFiles: (tracks) =>
         invoke<RemovedFiles>("remove_from_collection_and_delete_files", { tracks }),
+      removeDuplicatesAndDeleteFiles: (tracks) =>
+        invoke<RemovedDuplicates>("remove_duplicates_and_delete_files", { tracks }),
       tracksSharingFiles: (tracks) => invoke<number>("tracks_sharing_files", { tracks }),
+      duplicatesDeletePreview: (tracks) =>
+        invoke<DuplicatesDeletePreview>("duplicates_delete_preview", { tracks }),
       mergeDuplicates: (representative, others) =>
         invoke<EditHistoryState>("merge_duplicates", { representative, others }),
       reorderPlaylist: (playlist, tracks) =>
