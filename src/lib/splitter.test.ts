@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clampWidth, fit, infoBounds, queueBounds, subBounds,
+import { clampWidth, fit, fitInfo, fitTree, infoBounds, queueBounds, sidePanels, subBounds,
   subHeightBounds, subTreeBounds, TREE_BOUNDS, type SplitterBounds } from "./splitter";
 
 const wide: SplitterBounds = { ...TREE_BOUNDS, available: 1800 };
@@ -114,6 +114,27 @@ describe("queueBounds", () => {
     const bounds = queueBounds(1800, 305, false);
     expect(clampWidth(99999, bounds)).toBe(clampWidth(99999, infoBounds(1800, 305, false)));
     expect(clampWidth(10, bounds)).toBe(220);
+  });
+});
+
+describe("a window too narrow for every panel", () => {
+  it("takes the width from the tree, and leaves every panel in sight", () => {
+    for (const body of [1100, 1245, 1496]) for (const panel of ["info", "myTag", "queue"] as const) {
+      const right = sidePanels(body, true, panel, 600);
+      const tree = fitTree(555, body, right);
+      expect(tree).toBeGreaterThanOrEqual(TREE_BOUNDS.min);
+      expect(body - tree - right).toBeGreaterThanOrEqual(200);
+      expect(fitInfo(600, infoBounds(body, tree, true))).toBeGreaterThanOrEqual(240);
+    }
+  });
+
+  it("leaves the tree as dragged when there is room, or nothing beside the list", () => {
+    expect(fitTree(555, 2200, sidePanels(2200, true, "info", null))).toBe(555);
+    expect(fitTree(555, 1100, 0)).toBe(555);
+  });
+
+  it("still lets Information be dragged narrower", () => {
+    expect(fitInfo(60, infoBounds(1245, 305, true))).toBe(60);
   });
 });
 

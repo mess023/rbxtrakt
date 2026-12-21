@@ -49,13 +49,12 @@ test("the browser panel buttons are centred in the measured column width", async
   // The palette's button stands apart, level with the list's title row.
   await expect(rail(page).getByRole("button").first()).toHaveAccessibleName("Playlist Palette");
   const buttons = rail(page).locator(":scope > div > button");
-  await expect(buttons).toHaveCount(5);
+  await expect(buttons).toHaveCount(4);
   await expect(buttons.nth(0)).toHaveAccessibleName("Queue");
   await expect(buttons.nth(1)).toHaveAccessibleName("My Tag");
   await expect(buttons.nth(2)).toHaveAccessibleName("Information");
   await expect(buttons.nth(3)).toHaveAccessibleName("Sub-Browser Window");
 
-  await expect(buttons.nth(4)).toHaveAccessibleName("Horizontal Sub-Browser");
 
   const column = await rail(page).boundingBox();
   const info = await buttons.nth(2).boundingBox();

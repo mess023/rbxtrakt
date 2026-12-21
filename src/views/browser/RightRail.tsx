@@ -1,8 +1,8 @@
 /**
  * The icon column at the right edge of the browser.
  *
- * Outlined boxes: My Tag, Information, Sub-Browser and, beside it, the Horizontal Sub-Browser orientation. Above them, level
- * with the list's title row, is the Playlist Palette's own button. rekordbox
+ * Outlined boxes: My Tag, Information and Sub-Browser. Above them, level with
+ * the list's title row, is the Playlist Palette's own button. rekordbox
  * draws five — Related Tracks and Track Suggestion between My Tag and
  * Information — and those two are left out of this column by request,
  * recorded in TODO.md under "Deliberate divergences": Related Tracks is
@@ -15,7 +15,7 @@
  * Not rekordbox's: the Queue box above My Tag, offered when the shell has a
  * queue. Its panel takes the same place as My Tag and Information.
  */
-import { InfoIcon, MyTagIcon, PaletteIcon, QueueIcon, SubBrowseBelowIcon, SubBrowseIcon } from "@/components/icons";
+import { InfoIcon, MyTagIcon, PaletteIcon, QueueIcon, SubBrowseIcon } from "@/components/icons";
 import styles from "./RightRail.module.css";
 import { useTooltip } from "@/store/usePreferences";
 
@@ -31,9 +31,6 @@ export interface RightRailProps {
   onToggleInfo: () => void;
   subOpen: boolean;
   onToggleSub: () => void;
-  /** Whether the sub-browser sits below the main browser (Horizontal Sub-Browser). */
-  subBelow?: boolean;
-  onToggleSubBelow?: () => void;
   /** The Playlist Palette's row above the browser. Its button stands apart, level with the list's title row. */
   paletteOpen?: boolean;
   onTogglePalette?: () => void;
@@ -41,7 +38,7 @@ export interface RightRailProps {
 
 export function RightRail({
   className, queueOpen = false, onToggleQueue, myTagOpen, onToggleMyTag, infoOpen, onToggleInfo, subOpen, onToggleSub,
-  subBelow = false, onToggleSubBelow, paletteOpen = false, onTogglePalette,
+  paletteOpen = false, onTogglePalette,
 }: RightRailProps) {
   const tip = useTooltip();
   return (
@@ -101,18 +98,6 @@ export function RightRail({
         >
           <SubBrowseIcon className={styles.icon} />
         </button>
-        {onToggleSubBelow ? (
-          <button
-            type="button"
-            className={styles.button}
-            title={tip("Display the sub-browser below the main browser.")}
-            aria-label="Horizontal Sub-Browser"
-            aria-pressed={subOpen && subBelow}
-            onClick={onToggleSubBelow}
-          >
-            <SubBrowseBelowIcon className={styles.icon} />
-          </button>
-        ) : null}
       </div>
     </div>
   );

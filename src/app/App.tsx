@@ -58,14 +58,14 @@ import { menuBarEnabled, menuBarAction, menuBarTargets, menuBarSide, menuBarStat
 import { hasEditHistory, runEditHistory, setLibraryEditHistory } from "@/lib/editHistory";
 import { transposeKey } from "@/lib/camelot";
 import { stepMasterGain, toggleMute } from "@/lib/volume";
-import { clampWidth, infoBounds, queueBounds, TREE_BOUNDS } from "@/lib/splitter";
+import { clampWidth, fitInfo, fitTree, infoBounds, paletteBounds, queueBounds, sidePanels, subHeightBounds, TREE_BOUNDS } from "@/lib/splitter";
 import { exportSummary } from "@/lib/exportSummary";
 import { prepareDevicePlaylistDrop } from "@/lib/devicePlaylistDrop";
 import { deviceId, devicePath, renamedDevice } from "@/lib/devices";
 import { canEditDeviceNode, DEVICE_ASKS, deviceNodeId, deviceParentFor, devicePlaylistsOf, isDeviceLibraryKind, parseDeviceNodeId } from "@/lib/deviceLibrary";
 import { useDeviceLibraries } from "@/store/useDeviceLibraries";
 import { refusal, resolveMenu } from "@/lib/menu";
-import { assignSlot, clearSlot, PALETTE_LIST_HEIGHT, PALETTE_ROW_HEIGHT, reverseSlot, setBank, sortSlot, toggleLists, type PaletteBank, type PaletteSort } from "@/lib/palette";
+import { assignSlot, clearSlot, PALETTE_ROW_HEIGHT, resizeLists, reverseSlot, setBank, sortSlot, toggleLists, type PaletteBank, type PaletteSort } from "@/lib/palette";
 import { nextSort, specForNode, type SortState } from "@/lib/viewSpec";
 import {
   DEFAULT_SUB_HEIGHT, DEFAULT_SUB_TREE_WIDTH, DEFAULT_SUB_WIDTH, loadSession, saveSession, SEEDED_NODES, SEEDED_ROWS,
@@ -338,7 +338,11 @@ function AppBody() {
   const [paletteOpen, setPaletteOpen] = useState(restored.paletteOpen);
   const [palette, setPalette] = useState(restored.palette);
   // What the palette's row takes off the browser's height.
-  const paletteHeight = !paletteOpen ? 0 : palette.lists ? PALETTE_ROW_HEIGHT + PALETTE_LIST_HEIGHT : PALETTE_ROW_HEIGHT;
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const paletteRoom = paletteBounds(bodyHeight - PALETTE_ROW_HEIGHT - (subOpen && subBelow ? subHeightBounds(0).min : 0));
+  const paletteListHeight = bodyHeight <= 0 ? palette.listHeight : clampWidth(palette.listHeight, paletteRoom);
+  const paletteHeight = !paletteOpen ? 0 : palette.lists ? PALETTE_ROW_HEIGHT + paletteListHeight : PALETTE_ROW_HEIGHT;
+  const resizePaletteLists = useCallback((height: number) => setPalette((p) => resizeLists(p, height)), []);
   const spanRows = paletteOpen || (subOpen && subBelow);
   const assignPalette = useCallback((slot: number, id: string) => setPalette((p) => assignSlot(p, slot, id)), []);
   const clearPalette = useCallback((slot: number) => setPalette((p) => clearSlot(p, slot)), []);
@@ -1229,9 +1233,14 @@ function AppBody() {
 
   // What was dragged is what was asked for; what is drawn is what the window
   // allows, so a window that shrinks and grows again gives the width back.
-  const infoBoundsNow = infoBounds(bodyWidth, treeCollapsed ? 0 : treeWidth, subOpen && !subBelow);
-  const infoShown = infoWidth === null || bodyWidth <= 0 ? null : clampWidth(infoWidth, infoBoundsNow);
-  const queueBoundsNow = queueBounds(bodyWidth, treeCollapsed ? 0 : treeWidth, subOpen && !subBelow);
+  const subBeside = subOpen && !subBelow;
+  const sidePanel = queueOpen ? "queue" : myTagOpen ? "myTag" : infoOpen ? "info" : null;
+  // A folded tree takes no room at all.
+  const treeShown = treeCollapsed ? 0
+    : fitTree(treeWidth, bodyWidth, sidePanels(bodyWidth, subBeside, sidePanel, queueOpen ? queueWidth : infoWidth));
+  const infoBoundsNow = infoBounds(bodyWidth, treeShown, subBeside);
+  const infoShown = infoWidth === null || bodyWidth <= 0 ? null : fitInfo(infoWidth, infoBoundsNow);
+  const queueBoundsNow = queueBounds(bodyWidth, treeShown, subBeside);
   const queueShown = queueWidth === null || bodyWidth <= 0 ? null : clampWidth(queueWidth, queueBoundsNow);
 
   // Re-clamp when the window changes: a width that fitted a wide window can
@@ -1240,8 +1249,10 @@ function AppBody() {
     const body = bodyRef.current;
     if (!body || typeof ResizeObserver === "undefined") return;
     setBodyWidth(body.clientWidth);
+    setBodyHeight(body.clientHeight);
     const observer = new ResizeObserver(() => {
       setBodyWidth(body.clientWidth);
+      setBodyHeight(body.clientHeight);
       setTreeWidth((w) => clampWidth(w, bounds()));
     });
     observer.observe(body);
@@ -1254,12 +1265,12 @@ function AppBody() {
     (event: React.PointerEvent<HTMLDivElement>) => {
       // A folded tree has no edge to drag; the toggle unfolds it.
       if (treeCollapsed) return;
-      dragFrom.current = { x: event.clientX, width: treeWidth };
+      dragFrom.current = { x: event.clientX, width: treeShown };
       // Capture, so the drag survives the pointer leaving the 4px handle.
       event.currentTarget.setPointerCapture(event.pointerId);
       event.preventDefault();
     },
-    [treeWidth, treeCollapsed],
+    [treeShown, treeCollapsed],
   );
 
   const onSplitterMove = useCallback(
@@ -4122,7 +4133,7 @@ function AppBody() {
     onCreateFolder: createFolderIn, onDeleteNode: deleteNode, onRenameNode: renameNode,
     onMoveNode: readOnly ? undefined : moveBrowserNode, onExpand: expandNode,
     deviceLibraryErrors: deviceLibraries.errors,
-    showCounts: viewPrefs.playlistCounts, onOpenSync: openSyncManager,
+    showCounts: viewPrefs.playlistCounts,
     onCreateSmartPlaylist: createSmartPlaylistIn, onEditSmartPlaylist: editSmartPlaylist,
     onAddArtwork: addPlaylistArtwork, onAddToShortcut: addToShortcut, onSortItems: sortItems, palette: paletteOpen,
     onDeviceCreate: createOnDevice, onDeviceRename: renameOnDevice,
@@ -4132,7 +4143,7 @@ function AppBody() {
   }), [
     draggedTracks, addDraggedTo, addDraggedToDevice, exportDraggedTo, readOnly, canDropCollectionFiles, importDroppedFilesTo, importExplorerFolder, importPlaylistFilesInto, exportPlaylist, menuDevices, exportPlaylistFile,
     createPlaylistIn, createFolderIn, deleteNode, renameNode, moveBrowserNode, expandNode, deviceLibraries.errors,
-    viewPrefs.playlistCounts, openSyncManager, createSmartPlaylistIn, editSmartPlaylist,
+    viewPrefs.playlistCounts, createSmartPlaylistIn, editSmartPlaylist,
     addPlaylistArtwork, addToShortcut, sortItems, createOnDevice, renameOnDevice, deleteOnDevice,
     importFromDevice, ejectDevice, openDeviceDuplicateReview, ejectingDeviceId, syncing,
     exportRunning, paletteOpen,
@@ -4339,7 +4350,7 @@ function AppBody() {
         className={styles.body}
         ref={bodyRef}
         style={{
-          ["--tree-w" as string]: treeCollapsed ? "0px" : `${treeWidth}px`,
+          ["--tree-w" as string]: `${treeShown}px`,
           ...(infoShown === null ? {} : { ["--info-w" as string]: `${infoShown}px` }),
           ...(queueOpen && queueShown !== null ? { ["--queue-w" as string]: `${queueShown}px` } : {}),
         }}
@@ -4364,6 +4375,8 @@ function AppBody() {
               onSort={sortPalette}
               onReverse={reversePalette}
               onDropOnTagList={canDropOnTagList ? addDraggedToTagList : undefined}
+              listHeight={paletteListHeight}
+              onResizeLists={resizePaletteLists}
             />
             <PaletteBar
               state={palette}
@@ -4429,7 +4442,7 @@ function AppBody() {
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize the library tree"
-          aria-valuenow={treeCollapsed ? 0 : treeWidth}
+          aria-valuenow={treeShown}
         >
           <button
             type="button"
@@ -4630,8 +4643,6 @@ function AppBody() {
           onToggleInfo={() => { setInfoOpen((open) => !open); setMyTagOpen(false); setQueueOpen(false); }}
           subOpen={subOpen}
           onToggleSub={() => setSubOpen((open) => !open)}
-          subBelow={subBelow}
-          onToggleSubBelow={toggleSubBelow}
           paletteOpen={paletteOpen}
           onTogglePalette={() => setPaletteOpen((open) => !open)}
         />
