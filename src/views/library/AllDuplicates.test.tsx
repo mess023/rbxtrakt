@@ -239,7 +239,7 @@ describe("select all lowest quality", () => {
     expect(rows().map((row) => row.textContent?.includes("Exact copy"))).toEqual([false, true, true, false, false, false]);
     const mark = [...host.querySelectorAll<HTMLElement>("[title]")].find((item) => item.textContent === "Exact copy");
     expect(mark?.title).toContain("identical, byte for byte");
-    // The top one of the copies stays unticked.
+    // Both copies rank below the AIFF, so both stay ticked.
     expect(ticks()).toEqual([false, true, true, false, true, true]);
     expect(rows()).toHaveLength(6);
 
@@ -427,6 +427,33 @@ describe("DELETE SELECTED PERMANENTLY", () => {
     expect(stub.tell).not.toHaveBeenCalled();
     expect(rows()).toHaveLength(6);
     expect(button(DELETE).disabled).toBe(false);
+  });
+
+  it("says what the first slice did when the second one fails", async () => {
+    // One group of 151 files of different sizes: 150 are ticked, which is two slices.
+    stub.allDuplicates.mockResolvedValue({
+      generation: 7,
+      groups: [{
+        title: "Synthetic Many",
+        artist: "Test Artist B",
+        tracks: Array.from({ length: 151 }, (_, index) => track(`m${index}`, { sizeBytes: MB + index })),
+      }],
+    });
+    stub.edits.duplicatesDeletePreview.mockResolvedValue({ tracks: 150, files: 150, bytes: 150 * MB, kept: 0 });
+    stub.edits.removeDuplicatesAndDeleteFiles
+      .mockResolvedValueOnce(removed({ removed: 100, deleted: Array.from({ length: 100 }, (_, index) => `/synthetic/m${index + 1}.mp3`) }))
+      .mockRejectedValueOnce(new Error("The library is locked."));
+    await render();
+    act(() => button(SELECT).click());
+    await settle();
+    act(() => button(DELETE).click());
+    await settle();
+    expect(stub.edits.removeDuplicatesAndDeleteFiles).toHaveBeenCalledTimes(2);
+    expect(spies.onWrote).toHaveBeenCalledTimes(1);
+    const told = (stub.tell.mock.calls[0] as [string])[0];
+    expect(told).toContain("100 tracks");
+    expect(told).toContain("The run then failed");
+    expect(spies.onFailed).toHaveBeenCalledWith("The library is locked.");
   });
 
   it("does not ask when the ticked tracks have already left the collection", async () => {

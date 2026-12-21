@@ -49,8 +49,8 @@ Tracks are duplicates here when all three are true:
 
 | Rule | Detail |
 | --- | --- |
-| Same title | Capitals and accents make no difference. |
-| Same artist | Capitals and accents make no difference. Two tracks without an artist count as the same artist. |
+| Same title | Capitals, accents, punctuation and symbols make no difference: "Song (Remix)" and "Song Remix" are the same title. Spaces do count: "Song-Remix" is another title. |
+| Same artist | Capitals, accents, punctuation and symbols make no difference. Two tracks without an artist count as the same artist. |
 | Lengths less than 3 seconds apart | The library keeps lengths in whole seconds, so the difference is 0, 1 or 2 seconds. |
 
 The length rule keeps two versions with the same title apart. An invented
@@ -68,12 +68,13 @@ group, because they are far more than 3 seconds apart.
 
 Three more things to know:
 
-- **A chain is one group.** Tracks of 05:00, 05:02 and 05:04 are one group:
-  each is less than 3 seconds from the next, even though the first and the
-  last are 4 seconds apart. A longer chain spreads further. The copies that
-  are 2 seconds or more shorter than the longest copy that is there and
-  not cut off show **Incomplete** and rank below it.
-- **Some tracks are in no group.** A track without a title, and a track
+- **The rule holds for every two tracks of a group.** Of three tracks of
+  05:00, 05:02 and 05:04, the first two are a group. The third is 4 seconds
+  from the first, so it is not in it. A copy that is 2 seconds shorter than
+  the longest copy that is there and not cut off shows **Incomplete** and
+  ranks below it.
+- **Some tracks are in no group.** A track without a title, or with a title
+  of symbols only, and a track
   whose length the library does not know (0), are left out.
 - **The audio is not compared.** Two different recordings with the same
   title, artist and length are listed as duplicates. Look at a group before
@@ -82,7 +83,8 @@ Three more things to know:
 ## Read the list
 
 Each group has a header with the title and the artist, then its tracks,
-**the best first**. The order inside a group never changes.
+**the best first**. The screen does not re-sort a group;
+only a new read of the library can rank it anew.
 
 | Column | Shows |
 | --- | --- |
@@ -108,7 +110,7 @@ A row can carry a marker at its end. Hover a marker for its meaning.
 | Marker | Meaning |
 | --- | --- |
 | **Missing** | The file is not on the disk, or its drive is not connected. A missing copy is never listed before a copy that is there. |
-| **Incomplete** | The file is there, but the track is more than 1 second shorter than the longest whole copy in its group, or it is a cut-off AIFF or WAV: the file on the disk is smaller than its length says it must be, so part of its audio is missing. |
+| **Incomplete** | The file is there, but the track is more than 1 second shorter than the longest whole copy in its group, or the file is empty, or it is a cut-off AIFF or WAV: the file on the disk is smaller than its length says it must be, so part of its audio is missing. |
 | **Exact copy** | The file is identical, byte for byte, to another file in this group. This marker only appears after you click **select all lowest quality**. |
 
 The foot of the screen counts what is listed and what is ticked, for
@@ -122,7 +124,7 @@ Inside a group the tracks are ranked by these rules. A rule only decides
 when all the rules above it are a draw.
 
 1. **Complete** comes before incomplete. A copy is complete when its file
-   is on the disk, it is not a cut-off AIFF or WAV, and it is not more than
+   is on the disk and not empty, it is not a cut-off AIFF or WAV, and it is not more than
    1 second shorter than the longest whole copy in the group. A whole copy
    is one whose file is on the disk and not cut off.
 2. **Lossless** (FLAC, WAV, AIFF) comes before lossy (MP3, M4A).
@@ -149,7 +151,7 @@ rest.
 | A copy whose file is missing | Never complete. It comes after every copy whose file is there. |
 | A longer copy that is missing or cut off | It does not make the other copies **Incomplete**. They are measured against the longest copy that is there and not cut off. |
 | No file of the group is there | The copies are still ranked, by what the library has on record. |
-| An AIFF or WAV without a bit depth, sample rate or bitrate in the library | Never called cut off: there is nothing to measure its size against. |
+| An AIFF or WAV without a bit depth, sample rate or bitrate in the library | Never called cut off, unless the file is empty: there is nothing to measure its size against. |
 | An M4A | Always counts as lossy, whatever is in it. |
 
 ## select all lowest quality
@@ -201,7 +203,7 @@ reads no file.
 | --- | --- |
 | The number of tracks | The ticked tracks that are still in the collection. |
 | The size | The disk space of the files that will be deleted, measured on the disk at that moment. |
-| "… files stay on the disk because another track in the collection still uses them. They are not counted in the size." | Only shown when it applies. |
+| "… files stay on the disk because another track in the collection still uses them. They are not counted in the size." | Only shown when it applies. The number includes files for which that could not be checked. |
 
 The size is in GB with one decimal from 1 GB up (`1.8 GB`), in whole MB
 below that (`512 MB`), and with one decimal below 10 MB (`0.4 MB`). 1 GB is

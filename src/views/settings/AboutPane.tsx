@@ -154,11 +154,11 @@ export function AboutPane() {
     : updateStatus.kind === "nix"
     ? t("This copy of rbxport was installed with Nix. Get updates through your Nix channel.")
     : updateStatus.kind === "upToDate"
-    ? t("rbxport v{version} is up to date.", { version: updateStatus.version })
+    ? t("rbxtrakt v{version} is up to date.", { version: updateStatus.version })
     : updateStatus.kind === "available"
     ? t("Update available v{version}.", { version: updateStatus.version })
     : updateStatus.kind === "ready"
-    ? t("Update v{version} downloaded — restart rbxport to use it.", { version: updateStatus.version })
+    ? t("Update v{version} downloaded — restart rbxtrakt to use it.", { version: updateStatus.version })
     : null;
 
   // Done when the last event's downloaded byte count reached the total; the

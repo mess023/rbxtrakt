@@ -143,7 +143,8 @@ type Quality = (bool, bool, bool, u16, u32, bool, bool, u32, u64);
 /// One copy of a group before its place in the order is known.
 struct Listed {
     row: usize,
-    /// An `AIFF` or `WAV` that is smaller than its length says it must be.
+    /// An empty file, or an `AIFF` or `WAV` that is smaller than its length
+    /// says it must be.
     cut_off: bool,
     /// As the screen gets it, but for `complete`: [`ranked`] sets that once
     /// it knows the length the group is held to.
@@ -193,11 +194,13 @@ fn listed(library: &Library, row: usize, on_disk: &impl Fn(&str) -> Option<u64>)
     // The file itself says how large it is. The size the library recorded
     // only stands in for a file that is not there, and its 0 is a size the
     // library does not know, which says nothing.
-    let cut_off = is_uncompressed(&format)
-        && match file_size {
-            Some(size) => truncated(size, duration_sec, sample_rate, bit_depth, bitrate),
-            None => size_bytes != 0 && truncated(size_bytes, duration_sec, sample_rate, bit_depth, bitrate),
-        };
+    // A file without a byte in it holds no audio, whatever its format.
+    let cut_off = file_size == Some(0)
+        || (is_uncompressed(&format)
+            && match file_size {
+                Some(size) => truncated(size, duration_sec, sample_rate, bit_depth, bitrate),
+                None => size_bytes != 0 && truncated(size_bytes, duration_sec, sample_rate, bit_depth, bitrate),
+            });
     let lossless = is_uncompressed(&format) || format == "FLAC";
     Listed {
         row,
@@ -270,8 +273,9 @@ fn ranked(library: &Library, mut rows: Vec<usize>, on_disk: &impl Fn(&str) -> Op
 /// Every group of copies in the library.
 ///
 /// Tracks are copies when they share a folded title and a folded artist, as
-/// Find Duplicates folds them, and each is less than [`GAP_SEC`] seconds
-/// from the next one by length. A track without a title names nothing, a
+/// Find Duplicates folds them, and every two of them are less than
+/// [`GAP_SEC`] seconds apart by length: a group is filled from its shortest
+/// track up, and the first track too far from that one starts the next. A track without a title names nothing, a
 /// length that is not known is not near any other, and a row without an id
 /// cannot be named to the screen or to a delete, so all three are left out.
 /// The groups come by title, artist and shortest length, so the list reads
@@ -282,7 +286,8 @@ pub(crate) fn groups(library: &Library, on_disk: &impl Fn(&str) -> Option<u64>) 
     let mut buckets: HashMap<(&str, &str), Vec<usize>> = HashMap::new();
     for row in 0..library.len() {
         let title = library.title_folded.get(row);
-        if title.trim().is_empty() || length(row) == 0 || library.ids.get(row).is_none() {
+        // An id the loader could not read is 0 and names no track.
+        if title.trim().is_empty() || length(row) == 0 || library.ids.get(row).copied().unwrap_or(0) == 0 {
             continue;
         }
         let artist = library.artists.folded(library.artist.get(row).copied().unwrap_or(rbl_index::NO_ID));
@@ -293,7 +298,7 @@ pub(crate) fn groups(library: &Library, on_disk: &impl Fn(&str) -> Option<u64>) 
         rows.sort_by_key(|&row| length(row));
         let mut group: Vec<usize> = Vec::new();
         for row in rows {
-            if group.last().is_some_and(|&last| length(row).abs_diff(length(last)) >= GAP_SEC) {
+            if group.first().is_some_and(|&shortest| length(row).abs_diff(length(shortest)) >= GAP_SEC) {
                 found.push((key, std::mem::take(&mut group)));
             }
             group.push(row);
@@ -459,8 +464,10 @@ mod tests {
             copy(1, "Night Drive", 300),
             // The extended version: the same title, two minutes longer.
             copy(2, "Night Drive", 420),
-            // 0, 2 and 4 seconds: each is less than three from the one before.
+            // Two seconds from the first: a copy.
             copy(3, "Night Drive", 302),
+            // Two from that one but four from the first: no copy of both, so
+            // it is apart, and alone.
             copy(4, "Night Drive", 304),
             // Three seconds after the last of those: apart, and alone.
             copy(5, "Night Drive", 307),
@@ -476,11 +483,11 @@ mod tests {
         ]);
         let found = groups(&library, &there);
         // By title and then the shortest length. In the first group only the
-        // longest is complete, and the other two keep their row order.
-        assert_eq!(ids(&found), [vec!["4", "1", "3"], vec!["2", "9"]]);
+        // longest is complete.
+        assert_eq!(ids(&found), [vec!["3", "1"], vec!["2", "9"]]);
         assert_eq!((found[0].title.as_str(), found[0].artist.as_str()), ("Night Drive", "Test Artist"));
         let complete: Vec<bool> = found[0].tracks.iter().map(|track| track.complete).collect();
-        assert_eq!(complete, [true, false, false], "a track over a second shorter than the longest is not complete");
+        assert_eq!(complete, [true, false], "a track over a second shorter than the longest is not complete");
         assert!(found[1].tracks.iter().all(|track| track.complete), "one second short is within the tolerance");
     }
 
@@ -564,6 +571,22 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_file_never_comes_before_one_that_holds_audio() {
+        fn on_disk(path: &str) -> Option<u64> {
+            Some(if path == "/music/empty.flac" { 0 } else { 12_000_000 })
+        }
+        let library = library_from(&[
+            // Better by every other criterion, and the library still has the
+            // size it was imported with.
+            TestTrack { path: "/music/empty.flac", ..audio(1, "Empty", FLAC, 24, 96_000, 0, 90_000_000) },
+            audio(2, "Empty", MP3, 16, 44_100, 128, 5_000_000),
+        ]);
+        let found = groups(&library, &on_disk);
+        assert_eq!(ids(&found), [vec!["2", "1"]]);
+        assert!(found[0].tracks[0].complete && !found[0].tracks[1].complete);
+    }
+
+    #[test]
     fn a_copy_that_is_cut_off_or_gone_does_not_make_a_whole_copy_look_short() {
         fn on_disk(path: &str) -> Option<u64> {
             match path {
@@ -630,6 +653,8 @@ mod tests {
     fn a_row_without_an_id_is_in_no_group() {
         let mut library = library_from(&[copy(1, "Night Drive", 300), copy(2, "Night Drive", 300)]);
         assert_eq!(ids(&groups(&library, &there)), [vec!["1", "2"]]);
+        library.ids[1] = 0;
+        assert!(groups(&library, &there).is_empty(), "an id that could not be read names no track");
         library.ids.truncate(1);
         assert!(groups(&library, &there).is_empty());
     }

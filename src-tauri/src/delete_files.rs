@@ -72,7 +72,8 @@ pub struct DuplicatesDeletePreviewDto {
     /// Their size on the disk, added up.
     pub bytes: u64,
     /// Distinct files that would stay, because a track that is not in the
-    /// list is on them. They do not count towards `bytes`.
+    /// list is on them or that cannot be checked. They do not count towards
+    /// `bytes`.
     pub kept: u32,
 }
 
@@ -208,8 +209,8 @@ struct Live {
     keys: HashSet<String>,
     /// The files of this machine by [`name_key`], as their tracks spell them.
     by_name: HashMap<String, Vec<String>>,
-    /// Those among them with a `~` in the file name, which may be the short
-    /// name Windows keeps for a file of any other name.
+    /// Those among them whose file name may be the short name Windows keeps
+    /// for a file of any other name ([`may_be_short`]).
     short: Vec<String>,
 }
 
@@ -230,7 +231,7 @@ impl Live {
         self.keys.insert(same_file_key(&file));
         if Path::new(&file).is_absolute() {
             let name = name_key(&file);
-            if name.contains('~') {
+            if may_be_short(&name) {
                 self.short.push(file.clone());
             }
             self.by_name.entry(name).or_default().push(file);
@@ -246,8 +247,8 @@ impl Live {
     /// folded key, or one of its paths that may be another spelling of
     /// `file` opens as that very file, as a mapped drive beside its network
     /// path, a path through a junction or a short name does. Those paths
-    /// are the ones with `file`'s file name and the ones with a `~` in
-    /// their own, and every path when `file` has a `~` in its file name.
+    /// are the ones with `file`'s file name and the ones with a short name
+    /// ([`may_be_short`]), and every path when `file` has one itself.
     /// `identity` opens a path ([`Identities::of`]).
     ///
     /// All Duplicates asks this: there the file of the copy that stays must
@@ -255,18 +256,18 @@ impl Live {
     /// another reason than that nothing is there, the answer is
     /// [`Standing::Unsure`] and the file is kept.
     // ponytail: still not recognised is a file a track is on under another
-    // file name without a `~`: a hard link or a link to the file under
+    // file name that is no short name: a hard link or a link to the file under
     // another name, a trailing dot or space, a name NTFS folds and
     // `to_lowercase` does not. Nor is a path at which nothing is found now,
-    // as on a mapped drive that is not connected. A file with a `~` in its
-    // own name opens every file of the collection, once per call. Keep the
+    // as on a mapped drive that is not connected. A file with a short name
+    // of its own opens every file of the collection, once per call. Keep the
     // identity of every live file if any of these ever has to hold.
     fn standing<I: PartialEq>(&self, file: &str, identity: &mut impl FnMut(&str) -> Result<I, std::io::ErrorKind>) -> Standing {
         if self.has_key(file) {
             return Standing::Used;
         }
         let name = name_key(file);
-        let others: Vec<&str> = if name.contains('~') {
+        let others: Vec<&str> = if may_be_short(&name) {
             self.by_name.values().flatten().map(String::as_str).collect()
         } else {
             self.by_name.get(&name).into_iter().flatten().chain(&self.short).map(String::as_str).collect()
@@ -316,6 +317,12 @@ impl Identities {
 /// in common when their folders are spelled differently.
 fn name_key(path: &str) -> String {
     Path::new(path).file_name().map_or_else(String::new, |name| name.to_string_lossy().to_lowercase())
+}
+
+/// Whether a file name may be a short name: those have a `~` with a digit
+/// after it, as `SONG~1.MP3`, or a letter where a file server made them.
+fn may_be_short(name: &str) -> bool {
+    name.split('~').skip(1).any(|rest| rest.starts_with(|c: char| c.is_ascii_alphanumeric()))
 }
 
 /// The file of every track still in the collection.
@@ -518,8 +525,8 @@ pub async fn remove_duplicates_and_delete_files<R: tauri::Runtime>(
 /// can name the number of tracks and the size. A file counts as kept by
 /// the very test the delete applies inside its write ([`removal`]), and as
 /// deleted when it is a regular file on the disk now; a file that is not
-/// there, or that would stay because it cannot be checked, counts for
-/// nothing. Reads only: the delete settles its own list inside the write,
+/// there counts for nothing. One that would stay because it cannot be
+/// checked counts as kept too. Reads only: the delete settles its own list inside the write,
 /// so a preview that is stale by then changes nothing but the question.
 #[tauri::command]
 pub async fn duplicates_delete_preview(state: State<'_, Arc<AppState>>, tracks: Vec<String>) -> AppResult<DuplicatesDeletePreviewDto> {
@@ -533,7 +540,7 @@ pub async fn duplicates_delete_preview(state: State<'_, Arc<AppState>>, tracks: 
                 bytes += found.len();
             }
         }
-        let kept = u32::try_from(plan.kept.len()).unwrap_or(u32::MAX);
+        let kept = u32::try_from(plan.kept.len() + plan.unsure.len()).unwrap_or(u32::MAX);
         Ok(DuplicatesDeletePreviewDto { tracks: plan.removed, files, bytes, kept })
     })
     .await
@@ -766,15 +773,19 @@ mod all_duplicates_tests {
         // Nothing is at the file's own path: nothing to delete or to keep.
         assert_eq!(standing_of(&live, file, &[(same_name, Ok(1))]), Standing::Free);
         // No path of a track that stays may be this file, so none is
-        // opened. A path with a `~` in its file name may be any file.
+        // opened. A path with a short name may be any file.
         let mut plain = Live::default();
         plain.insert(unrelated.clone());
         assert_eq!(standing_of(&plain, &lone, &[(lone.as_str(), Err(DENIED))]), Standing::Free);
         assert_eq!(standing_of(&live, &lone, &[(lone.as_str(), Err(DENIED))]), Standing::Unsure);
-        // A file with a `~` in its own name may be any file: every path is asked.
+        // A file with a short name of its own may be any file: every path is asked.
         assert_eq!(standing_of(&live, &short_ticked, &[(short_ticked.as_str(), Ok(3)), (other, Ok(3))]), Standing::Used);
-        // The ceiling: another file name without a `~` is not asked about.
+        // The ceiling: another file name that is no short name is not asked about.
         assert_eq!(standing_of(&live, file, &[(file, Ok(3)), (other, Ok(3))]), Standing::Free);
+        // A `~` with a space after it is a plain name, so it is not opened.
+        let mut tilde = Live::default();
+        tilde.insert(at("c/one ~ two.mp3"));
+        assert_eq!(standing_of(&tilde, &lone, &[(lone.as_str(), Err(DENIED))]), Standing::Free);
     }
 
     #[test]

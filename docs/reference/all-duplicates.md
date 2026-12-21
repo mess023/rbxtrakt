@@ -33,7 +33,7 @@ From the library index (`crates/rbl-index`), one value per row:
 
 | Column | Used for |
 | --- | --- |
-| `title_folded`, the artist's folded name | The key of a bucket. The same folding `find_duplicates` uses: case and accents aside. |
+| `title_folded`, the artist's folded name | The key of a bucket. The same folding `find_duplicates` uses (`fold`): case, accents, punctuation and symbols aside. |
 | `length_sec` | Whole seconds. The gap rule, the length test, the cut-off test. |
 | `file_type` | rekordbox's own code: 1 MP3, 4 M4A, 5 FLAC, 11 WAV, 12 AIFF. |
 | `bit_depth`, `sample_rate`, `bitrate` | Bits, Hz, kbps. 0 means the library does not say. |
@@ -49,23 +49,22 @@ and an empty path, gives `present: false`.
 `groups` in `all_duplicates.rs`:
 
 1. A row is skipped when its folded title is blank after trimming, when
-   its `length_sec` is 0, or when it has no id. A length that is not known
+   its `length_sec` is 0, or when it has no id or the id 0. A length that is not known
    is not near any other, and a row without an id cannot be named to the
    screen or to a delete.
 2. The other rows go into buckets by (folded title, folded artist). A track
    without an artist has the empty string as its artist.
 3. Inside a bucket the rows are sorted by `length_sec`. A new group starts
-   wherever the difference to the previous row is `GAP_SEC` (3) or more. A
+   wherever the difference to the first row of the group is `GAP_SEC` (3) or more. A
    difference of 0, 1 or 2 seconds joins.
 4. Groups of fewer than two rows are dropped.
 5. The groups are ordered by folded title, then folded artist, then the
    shortest length in the group, so the list is the same from one read to
    the next.
 
-The rule compares neighbours, not the ends of a group. Lengths of 300, 302
-and 304 are one group although 300 and 304 are 4 seconds apart, and a
-longer chain spreads further; 307 after them is on its own. See
-[open points](#open-points).
+So every two tracks of a group are less than 3 seconds apart. Of lengths
+300, 302 and 304 the first two are a group; 304 is 4 seconds from 300 and
+starts the next one.
 
 ## Quality order
 
@@ -125,7 +124,8 @@ is still ordered by what the library knows.
 
 ### Cut-off test
 
-Only for the uncompressed formats, `WAV` and `AIFF` (`truncated`).
+A file of 0 bytes is cut off in every format. Beyond that the test is only
+for the uncompressed formats, `WAV` and `AIFF` (`truncated`).
 
 | File | Size the test uses |
 | --- | --- |
@@ -253,11 +253,11 @@ the files of the tracks that stay.
 
    | `file`'s own file name | Candidates |
    | --- | --- |
-   | Has no `~` | Paths with the same file name (lower-cased), and every path with a `~` in its file name. |
-   | Has a `~` | Every absolute path of a track that stays. |
+   | Is no short name | Paths with the same file name (lower-cased), and every path with a short name. |
+   | Is a short name | Every absolute path of a track that stays. |
 
-   A `~` marks a name that may be the short name Windows keeps for a file
-   of any other name.
+   A short name is one with a `~` and a letter or digit after it, as
+   `SONG~1.MP3` (`may_be_short`). Windows may keep it for a file of any other name.
 3. No candidates: `Free`. No file is opened.
 4. `file` is opened for its identity (`file_identity_at`). Nothing is
    there: `Free`. Any other error: `Unsure`.
@@ -321,11 +321,11 @@ followed by the failures above.
 | Field | From |
 | --- | --- |
 | `tracks` | The live tracks among the ids. |
-| `kept` | The files `removal` set apart as `Used`. |
+| `kept` | The files `removal` set apart as `Used` or `Unsure`. |
 | `files`, `bytes` | The files `removal` left as `Free` that are regular files `delete_regular_file` would accept, and their sizes on the disk. |
 
-A file that is missing, a folder, a link, read-only on Windows, or
-`Unsure` counts for nothing. The delete settles its own list inside the
+A file that is missing, a folder, a link or read-only on Windows counts
+for nothing. The delete settles its own list inside the
 write: a preview that is stale by then changes the question, not what is
 deleted.
 
@@ -384,7 +384,7 @@ two or more ids. An empty array means no exact copies.
 | `tracks` | `number` | How many of the ids are live tracks in the collection. |
 | `files` | `number` | Distinct files that would be deleted now. |
 | `bytes` | `number` | Their size on the disk, added up (`u64` in Rust). |
-| `kept` | `number` | Distinct files that would stay because a track that is not named is on them. Not in `bytes`. |
+| `kept` | `number` | Distinct files that would stay because a track that is not named is on them, or because that cannot be checked. Not in `bytes`. |
 
 `RemovedDuplicates`:
 
@@ -492,9 +492,10 @@ All test data is synthetic. Files are made in `tempfile::tempdir()`.
 
 | Module | Test | Covers |
 | --- | --- | --- |
-| `all_duplicates::tests` | `copies_share_a_title_and_an_artist_and_are_less_than_three_seconds_apart` | The gap rule, a chain of 0, 2 and 4 seconds, an extended version kept apart, length 0 and blank titles left out, the folding, the 1-second tolerance. |
+| `all_duplicates::tests` | `copies_share_a_title_and_an_artist_and_are_less_than_three_seconds_apart` | The gap rule, lengths 0, 2 and 4 seconds from the first, an extended version kept apart, length 0 and blank titles left out, the folding, the 1-second tolerance. |
 | | `each_criterion_of_the_quality_order_decides_in_its_turn` | Each of the eight criteria deciding once, against the row order and the next criterion. |
 | | `a_cut_off_aiff_loses_to_a_complete_mp3_and_a_whole_one_does_not` | The cut-off test on the size on the disk, a recorded size of 0, the "says nothing" cases, 24 bits stored in 32, the extension fallback. |
+| | `an_empty_file_never_comes_before_one_that_holds_audio` | A file of 0 bytes is cut off in every format. |
 | | `a_copy_that_is_cut_off_or_gone_does_not_make_a_whole_copy_look_short` | `longest_sound`: a cut-off or missing longer copy; a group whose files are all gone ordered by the library's records. |
 | | `a_copy_whose_file_is_gone_never_comes_before_one_that_is_there` | Present before missing; a track without a path. |
 | | `a_row_without_an_id_is_in_no_group` | The id rule of detection. |
@@ -502,7 +503,7 @@ All test data is synthetic. Files are made in `tempfile::tempdir()`.
 | | `exact_copies_are_files_of_one_size_with_the_same_bytes` | Equal size with equal and unequal bytes, a difference in the last byte past one chunk, one file under two tracks, a missing file, a relative path, a repeated id, a folder. |
 | | `the_commands_read_the_loaded_library` | Both commands through the app state, the wire field names, an id that names no track. |
 | `delete_files::all_duplicates_tests` | `only_the_named_duplicates_leave_and_a_file_another_track_is_on_stays` | The preview numbers, a refused removal, only the named tracks leaving, a file kept under another spelling and under another path to the same file, a folder never deleted, the `failed` reasons. |
-| | `a_file_stays_when_a_live_track_is_on_it_or_when_that_cannot_be_checked` | Every branch of `Live::standing`, the `~` rules and the ceiling of another file name without a `~`. |
+| | `a_file_stays_when_a_live_track_is_on_it_or_when_that_cannot_be_checked` | Every branch of `Live::standing`, the short-name rules and the ceiling of another file name that is no short name. |
 | | `nothing_is_deleted_when_the_collection_cannot_be_read_and_only_a_file_of_this_machine_is_touched` | `delete_unshared` without a read of the collection; relative, empty and streaming paths passed over. |
 | | `a_file_several_ticked_tracks_are_on_goes_once_and_only_when_the_last_of_them_leaves` | One delete for two tracks on one file; a file kept until its last track leaves in a second call. |
 | `delete_files::tests` | `removal_takes_every_track_on_a_selected_file_and_deletes_the_files_but_never_a_folder` | The existing command, unchanged. |
@@ -530,12 +531,8 @@ workflow does not run them.
 
 ## Open points
 
-Two behaviours are as the code has them now and have not been decided as
-final.
+One behaviour is as the code has it now and has not been decided as final.
 
-- **Chains.** Grouping joins neighbours less than 3 seconds apart, so the
-  first and the last track of a group can be 4 seconds or more apart. The
-  shorter ones are then not whole and rank below the longest.
 - **Missing files are listed and ticked.** A track whose file is not found
   is in its group, ranks after every copy that is there, and is ticked by
   `select all lowest quality`. With a drive that is only not connected,
@@ -555,7 +552,7 @@ final.
   group, so it is never listed, whatever else it shares.
 - **No audio comparison:** detection is title, artist and length. Two
   different recordings that agree on those are one group.
-- **Cut-off test:** only `WAV` and `AIFF`, and only when the index has a
+- **Cut-off test:** apart from an empty file, only `WAV` and `AIFF`, and only when the index has a
   bit depth, a sample rate and a bitrate that fits a whole number of
   channels. The channel count is derived, not read.
 - **Sizes on record:** criterion 8, the footer and `needsByteComparison`
@@ -563,14 +560,14 @@ final.
   compared, even if the files on the disk are identical.
 - **"Exact copy" is per group, not per set:** the screen marks every id in
   any returned set. Two separate pairs in one group carry the same marker.
-- **Same file under another file name without a `~`:** not recognised as
+- **Same file under another file name that is no short name:** not recognised as
   in use, so the file is deleted. That is a hard link or a link to the
   file under another name, a name with a trailing dot or space, and a name
   NTFS folds and Rust's `to_lowercase` does not.
 - **A path at which nothing is found right now:** a track that stays whose
   path is on a mapped drive that is not connected is taken for another
   file.
-- **A ticked file with a `~` in its own name:** that call opens every file
+- **A ticked file with a short name of its own:** that call opens every file
   of the collection once.
 - **No size limit:** `all_duplicates` returns every group in one answer and
   looks at one file per listed track. On a slow share that takes time, and
