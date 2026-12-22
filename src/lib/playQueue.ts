@@ -20,7 +20,7 @@ export interface QueueEntry {
   id: string;
   /** The track as it was when it was queued. `row.id` is the track id. */
   row: RowDto;
-  /** Started on deck 1 from the queue. */
+  /** Started from the queue: on deck 1, or by AUTOMIX on either deck. */
   played: boolean;
 }
 

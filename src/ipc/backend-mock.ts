@@ -14,6 +14,7 @@ import { TRACK_SEARCH_OPTIONS, type TrackSearchField } from "@/lib/search";
 import theme from "@/styles/theme";
 import { rowMemoryCueColours } from "@/lib/memoryCueColours";
 import { shiftByGridBeats } from "@/lib/player";
+import { otherDeck, tempoAt } from "@/lib/automix";
 
 import type {
   AllDuplicateGroup, AllDuplicateTrack,
@@ -21,7 +22,7 @@ import type {
   DatabaseDrive, EditHistoryState, FilterValues, GridState, LibraryProblem, LibrarySummary, Limiter, LinkPeerSeen, LinkStatus, RelatedCriterion, RowDto, SortKey,
   SelectionDetails, SmartRule, StickDefaults, SyncPlaylist, SyncProgress, Tick, TrackDetails, TrackDrop, DropOverride, TrackField,
   PreferencesRequest, RelocateSearch, UpdateCheck, UpdateProgress, UpdateReady, ExportProgress,
-  DeckId, DeviceTrackSource, TrackFilter, TreeNode, ViewHandle, ViewSpec, WaveformKind, LogLine, LogLevel,
+  AutomixPlan, TempoPoint, DeckId, DeviceTrackSource, TrackFilter, TreeNode, ViewHandle, ViewSpec, WaveformKind, LogLine, LogLevel,
 } from "./types";
 import { TREE_ROOT } from "./types";
 import { createMockPathMappings } from "./mock-path-mappings";
@@ -512,6 +513,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
   const all = makeRows(trackCount);
   /** Copies a Merge took out of the collection. */
   const mergedAway = new Set<string>();
+  /** Tracks a delete took out of the collection; their rows stay in `all`. */
+  const removedAway = new Set<string>();
   /** All Duplicates' groups; a delete takes its tracks out of them. */
   let duplicateGroups = mockAllDuplicates(all);
   /** What deleting `tracks` would delete and keep, settled as the backend settles it. */
@@ -1524,6 +1527,7 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       for (const [playlist, members] of membership) {
         membership.set(playlist, members.filter((t) => !tracks.includes(t)));
       }
+      for (const track of tracks) removedAway.add(track);
       const next = await bump(false);
       editUndo.length = 0;
       editRedo.length = 0;
@@ -1539,8 +1543,18 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       failed: [],
     }),
     // All Duplicates' delete: only the tracks named go, from the mock's list
-    // and from every playlist. A file a listed track still uses is kept.
-    removeDuplicatesAndDeleteFiles: async (tracks) => {
+    // and from every playlist, after each one's `keep` has taken over its
+    // playlists and cues. A file a listed track still uses is kept.
+    removeDuplicatesAndDeleteFiles: async (removals) => {
+      const tracks = removals.map((removal) => removal.track);
+      if (removals.some(({ keep }) => keep !== null && tracks.includes(keep))) {
+        return failed("conflict", "The copy that should stay is itself marked for deletion, so its duplicates were not deleted.");
+      }
+      const live = (id: string) => all.some((row) => row.id === id) && !removedAway.has(id) && !mergedAway.has(id);
+      if (removals.some(({ keep }) => keep !== null && !live(keep))) {
+        return failed("conflict", "The copy that should stay is no longer in the collection, so its duplicates were not deleted.");
+      }
+      for (const { track, keep } of removals) if (keep !== null && live(track)) handOver(track, keep);
       const files = duplicateFiles(tracks);
       duplicateGroups = duplicateGroups
         .map((group) => ({ ...group, tracks: group.tracks.filter((track) => !tracks.includes(track.id)) }))
@@ -2192,6 +2206,34 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     for (const listener of cueListeners) listener(track);
     return wait(value);
   };
+  /**
+   * A deleted duplicate's playlists and cues, taken over by the copy that
+   * stays: its place where that copy is no member yet, a hot cue on a pad
+   * that is empty there, a memory cue with none within 50 ms of it (a loop:
+   * no loop with both ends that close), in track order up to ten. Unlike the
+   * real backend it does not look at the kept copy's length, so a cue past
+   * the end goes over too and no loop is cut, and a second Active Loop stays
+   * an Active Loop.
+   */
+  const handOver = (from: string, keep: string) => {
+    for (const [playlist, members] of membership) {
+      const place = members.indexOf(from);
+      if (place < 0 || members.includes(keep)) continue;
+      membership.set(playlist, members.map((member, index) => (index === place ? keep : member)));
+    }
+    const held = cuesOf(keep);
+    const before = held.filter((cue) => cue.memory);
+    const loops = (cue: Cue) => cue.outMs > cue.positionMs;
+    for (const cue of [...cuesOf(from)].sort((a, b) => a.positionMs - b.positionMs)) {
+      const taken = cue.memory
+        ? held.filter((other) => other.memory).length >= 10 || before.some((other) =>
+          Math.abs(other.positionMs - cue.positionMs) <= 50 && loops(other) === loops(cue)
+          && (!loops(cue) || Math.abs(other.outMs - cue.outMs) <= 50))
+        : held.some((other) => !other.memory && other.letter === cue.letter);
+      if (!taken) held.push({ ...cue, id: `cue-${nextCueId++}` });
+    }
+    syncRow(keep);
+  };
   // The shape a refused command arrives in: an `Error` whose `kind` is the
   // `AppErrorDto` kind, so a caller can tell a read-only refusal from a bug.
   const failed = (kind: AppErrorDto["kind"], message: string) =>
@@ -2234,6 +2276,44 @@ export function createMockBackend(options: MockOptions = {}): Backend {
   };
   /** The deck that a command names. */
   const deckOf = (deck: DeckId) => (deck === "a" ? deckA : deckB);
+  // AUTOMIX as the engine does it, at this clock's ten steps a second: the
+  // decks' tempos are shown, not played, as everywhere in this mock.
+  let crossfade = 0.5;
+  let mix: { plan: AutomixPlan; running: boolean; fadeFrom: number } | null = null;
+  const tempoCurves: Record<DeckId, readonly TempoPoint[]> = { a: [], b: [] };
+  const headMs = (deck: DeckId): number => (deckOf(deck).frames / SAMPLE_RATE) * 1000;
+  /** The curve's tempo at the head; a curve whose last point is passed goes. */
+  const followTempoCurves = () => {
+    for (const deck of ["a", "b"] as const) {
+      const curve = tempoCurves[deck];
+      if (curve.length === 0) continue;
+      deckOf(deck).tempo = tempoAt(curve, headMs(deck));
+      if (headMs(deck) >= (curve.at(-1)?.ms ?? 0)) tempoCurves[deck] = [];
+    }
+  };
+  const runMix = () => {
+    if (mix === null) return;
+    const { plan } = mix;
+    const from = deckOf(plan.from);
+    const into = deckOf(otherDeck(plan.from));
+    if (from.loadId !== plan.fromLoadId || into.loadId !== plan.toLoadId) {
+      mix = null;
+      return;
+    }
+    if (!mix.running) {
+      const startFrame = plan.startMs === null ? from.totalFrames : (plan.startMs / 1000) * SAMPLE_RATE;
+      if (from.frames < startFrame) return;
+      mix = { plan, running: true, fadeFrom: crossfade };
+      into.playing = true;
+      into.startsAt = performance.now();
+    }
+    const gone = headMs(otherDeck(plan.from)) - plan.entryMs;
+    const share = plan.fadeMs > 0 ? Math.min(Math.max(gone / plan.fadeMs, 0), 1) : 1;
+    crossfade = mix.fadeFrom + ((plan.from === "a" ? 1 : 0) - mix.fadeFrom) * share;
+    if (share < 1) return;
+    from.playing = false;
+    mix = null;
+  };
   const loadedSources: Partial<Record<DeckId, { path: string; track: string; request: number }>> = {};
   /** The beat of the track on each deck, in seconds, or 0 for none. */
   const deckBeat = { a: 0, b: 0 };
@@ -2303,8 +2383,11 @@ export function createMockBackend(options: MockOptions = {}): Backend {
   const ended = (deck: typeof deckA): boolean =>
     !deck.playing && deck.loaded && deck.totalFrames > 0 && deck.frames >= deck.totalFrames;
   const tick = (): Tick => ({
-    a: { ...deckA, ended: ended(deckA) },
-    b: { ...deckB, ended: ended(deckB) },
+    a: { ...deckA, ended: ended(deckA), ramping: tempoCurves.a.length > 0 },
+    b: { ...deckB, ended: ended(deckB), ramping: tempoCurves.b.length > 0 },
+    crossfade,
+    automixId: mix?.plan.id ?? 0,
+    automixRunning: mix?.running ?? false,
     sampleRate: SAMPLE_RATE,
     // A browser has no audio callback, so there is nothing to meter. Zero is
     // the truth here rather than a placeholder: nothing is coming out.
@@ -2354,6 +2437,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
         if (deck.frames >= deck.totalFrames) deck.playing = false;
       }
       clockAt = now;
+      runMix();
+      followTempoCurves();
       sendTick();
       if (deckA.playing || deckB.playing) clock = setTimeout(step, TICK_MS);
     };
@@ -3000,6 +3085,7 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       d.autoLooping = false;
       d.loaded = row !== undefined;
       d.loadId = row === undefined ? 0 : loadId;
+      tempoCurves[deck] = [];
       loadedSources[deck] = { path: String(row?.extra?.location ?? ""), track: trackId, request: loadId };
       d.generation += 1;
       if (!deckA.playing && !deckB.playing) stopClock();
@@ -3281,6 +3367,7 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     deckTempo: (deck, tempo) => {
       const on = deck === "b" ? deckB : deckA;
       on.tempo = Math.min(Math.max(tempo, 0.5), 2);
+      tempoCurves[deck] = [];
       sendTick();
       return wait(undefined);
     },
@@ -3301,7 +3388,39 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     setChannelBand: () => wait(undefined),
     setChannelKill: () => wait(undefined),
     setChannelTrim: () => wait(undefined),
-    setCrossfade: () => wait(undefined),
+    setCrossfade: (position) => {
+      crossfade = Math.min(Math.max(position, 0), 1);
+      // The hand on the crossfader ends the fade, and the pause at its end.
+      if (mix?.running) mix = null;
+      return wait(undefined);
+    },
+    automixArm: (plan) => {
+      const into = otherDeck(plan.from);
+      if (deckOf(plan.from).loadId !== plan.fromLoadId || deckOf(into).loadId !== plan.toLoadId) {
+        return Promise.reject(new Error("A deck holds another track than the mix was planned for."));
+      }
+      if (mix?.running) return Promise.reject(new Error("A mix is running."));
+      const d = deckOf(into);
+      d.frames = Math.round((plan.entryMs / 1000) * SAMPLE_RATE);
+      d.generation += 1;
+      tempoCurves[into] = plan.toCurve;
+      if (plan.fromCurve.length > 0) tempoCurves[plan.from] = plan.fromCurve;
+      mix = { plan, running: false, fadeFrom: crossfade };
+      followTempoCurves();
+      sendTick();
+      return wait(undefined);
+    },
+    automixCancel: () => {
+      if (mix?.running === false) {
+        // The outgoing deck goes no further than it did without the mix.
+        const { from, startMs, fromCurve } = mix.plan;
+        if (startMs !== null && tempoCurves[from] === fromCurve) {
+          tempoCurves[from] = [...fromCurve.filter(({ ms }) => ms < startMs), { ms: startMs, tempo: tempoAt(fromCurve, startMs) }];
+        }
+        mix = null;
+      }
+      return wait(undefined);
+    },
     setEqCurve: () => wait(undefined),
     deckScrubEnd: (deck) => {
       deckOf(deck).generation += 1;

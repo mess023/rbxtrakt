@@ -2099,5 +2099,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 ficheiro fica no disco porque outra faixa da coleção ainda o utiliza. Não é contado no tamanho.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "{count} ficheiros ficam no disco porque outra faixa da coleção ainda os utiliza. Não são contados no tamanho.",
   "Another track in the collection still uses this file, so it was kept.": "Outra faixa da coleção ainda utiliza este ficheiro, por isso foi mantido.",
-  "The run then failed; the error follows on the status line.": "A operação falhou a seguir; o erro aparece depois na linha de estado."
+  "The run then failed; the error follows on the status line.": "A operação falhou a seguir; o erro aparece depois na linha de estado.",
+  "AUTOMIX": "AUTOMIX",
+  "Automix": "Automix",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "Automix: mistura a próxima faixa não tocada do painel Fila nas últimas 32 batidas da faixa que está a tocar, no ritmo, enquanto o crossfader e o tempo passam gradualmente para ela.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "O Automix precisa de dois leitores: escolha a disposição 2 JOGADORES.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "SINCRONIZAÇÃO DE BATIDA está desativada enquanto o AUTOMIX está ativado: o próprio AUTOMIX mantém os dois leitores na mesma batida.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "As listas de reprodução e os cues passam para a cópia que fica, desde que haja espaço para eles.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Se todas as cópias de um grupo estiverem marcadas, não fica nenhuma cópia e as suas listas de reprodução e cues perdem-se."
 }

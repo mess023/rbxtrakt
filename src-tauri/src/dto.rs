@@ -876,3 +876,28 @@ pub struct DevicePlaylistNodeDto {
     pub name: String,
     pub folder: bool,
 }
+
+/// One mix from a deck into the other, as the interface planned it. What each
+/// place means is on `rbl_deck::AutomixPlan`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutomixPlanDto {
+    pub id: u64,
+    /// `a` or `b`; the other deck is mixed in.
+    pub from: String,
+    pub from_load_id: u64,
+    pub to_load_id: u64,
+    pub start_ms: Option<f64>,
+    pub entry_ms: f64,
+    pub fade_ms: f64,
+    pub from_curve: Vec<TempoPointDto>,
+    pub to_curve: Vec<TempoPointDto>,
+}
+
+/// The tempo a deck has at a place in its track.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TempoPointDto {
+    pub ms: f64,
+    pub tempo: f32,
+}

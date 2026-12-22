@@ -55,8 +55,18 @@ describe("sanitiseSession", () => {
       queueOpen: false,
       queue: [{ id: "q-1", row: { id: "100", title: "One", artist: "A" }, played: true }],
       playQueue: true,
+      automix: false,
     };
     expect(sanitiseSession(session)).toEqual(session);
+  });
+
+  it("brings AUTOMIX back only with two decks and without Play queue", () => {
+    expect(DEFAULT_SESSION.automix).toBe(false);
+    expect(sanitiseSession({ layout: "two", automix: true }).automix).toBe(true);
+    expect(sanitiseSession({ layout: "one", automix: true }).automix).toBe(false);
+    expect(sanitiseSession({ layout: "simple", automix: true }).automix).toBe(false);
+    expect(sanitiseSession({ layout: "two", automix: true, playQueue: true })).toMatchObject({ automix: false, playQueue: true });
+    expect(sanitiseSession({ layout: "two", automix: "yes" }).automix).toBe(false);
   });
 
   it("opens on the upper part of the artwork unless the whole was chosen", () => {

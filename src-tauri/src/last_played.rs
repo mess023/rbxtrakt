@@ -778,6 +778,7 @@ mod tests {
             loaded: true,
             load_id,
             tempo: 1.0,
+            ramping: false,
             master_tempo: false,
             key_shift: 0,
             start_in_frames: 0,
@@ -790,7 +791,14 @@ mod tests {
         let wall = 1_800_000_000_000;
         let mut found = Vec::new();
         for step in 0..=1_000_u64 {
-            let snapshot = rbl_deck::Snapshot { a: deck(7, step * STEP_FRAMES), b: deck(6, step * STEP_FRAMES), sample_rate: RATE };
+            let snapshot = rbl_deck::Snapshot {
+                a: deck(7, step * STEP_FRAMES),
+                b: deck(6, step * STEP_FRAMES),
+                sample_rate: RATE,
+                crossfade: 0.5,
+                automix_id: 0,
+                automix_running: false,
+            };
             found.extend(due(&player, &snapshot, start + Duration::from_millis(step * 100), wall + step * 100));
         }
         assert_eq!(found, vec![Due { deck: "a", track: "42".to_owned(), path: PathBuf::from("/music/a.mp3"), at: wall }]);

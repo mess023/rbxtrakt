@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use rtrb::Producer;
 
+use crate::automix::TempoCurve;
 use crate::block::{Block, BLOCK_FRAMES, RING_BLOCKS, RING_SLOTS, SEEK_HEADROOM_BLOCKS};
 use crate::clock::{DeckClock, SeekRequest};
 use crate::decode::Streamer;
@@ -46,12 +47,24 @@ pub enum Command {
     ScrubEnd,
     /// How fast to play, as a multiple of the file's own speed.
     SetTempo(f32),
+    /// The tempo as a function of the place in the track, as points in
+    /// device-rate frames. Stays through a seek; a tempo, a load and an unload
+    /// end it.
+    SetTempoCurve(Vec<(f64, f32)>),
+    /// Ends the curve at a frame, at the tempo it has there: what comes after
+    /// belonged to a mix that will not happen.
+    CutTempoCurve(f64),
     /// Master Tempo: whether the pitch is held while the speed changes.
     SetMasterTempo(bool),
     /// The key, in semitones from the track's own.
     SetKeyShift(i8),
     Unload,
     Quit,
+    /// Answered once every command before it is done. A second one is answered
+    /// after the ring has been topped up as well, so a test can go through a
+    /// track in step with the thread instead of racing it.
+    #[cfg(test)]
+    Sync(Sender<()>),
 }
 
 /// How far the key can be shifted either way, in semitones: an octave.
@@ -77,6 +90,13 @@ const SCRUB_BLOCKS: usize = 3;
 /// start; so a short loop is read from memory instead. A longer one is sought
 /// once a pass, as before.
 const LOOP_AUDIO_FRAMES: u64 = 1 << 18;
+
+/// How a stretcher is held to its curve: the ratio is off by the distance over
+/// this many frames, about half a second of them, and by no more than the
+/// limit. A distance that builds up is a fraction of a millisecond, so what
+/// this does to the pitch is far under what can be heard.
+const STEER_FRAMES: f64 = 22_050.0;
+const STEER_LIMIT: f64 = 0.005;
 
 pub struct DeckHandle {
     commands: Sender<Command>,
@@ -152,6 +172,11 @@ struct Worker {
     keylock: Box<dyn Stretcher>,
     varispeed: Varispeed,
     tempo: f32,
+    /// What the tempo follows, until its last point is passed.
+    curve: Option<TempoCurve>,
+    /// The stretcher holds the audio around the head, so taking it out of the
+    /// path, or changing it for the other one, would skip what it holds.
+    running: bool,
     master_tempo: bool,
     /// Semitones from the track's own key. Any shift puts the key-lock
     /// stretcher in the path, since only it can move the pitch on its own;
@@ -221,6 +246,8 @@ impl Worker {
             keylock: key_lock(device_rate),
             varispeed: Varispeed::new(device_rate),
             tempo: 1.0,
+            curve: None,
+            running: false,
             master_tempo: false,
             key_shift: 0,
             head: 0.0,
@@ -252,8 +279,12 @@ impl Worker {
                 produced = true;
             }
 
-            let waiting = if produced || self.clock.sounding() {
-                // Playing: top up as the callback drains, without spinning.
+            // Read before `sounding`: the callback that starts a mix says
+            // that the deck plays first, and then that nothing is armed.
+            let armed = self.clock.armed();
+            let waiting = if produced || armed || self.clock.sounding() {
+                // Playing, or about to be started by the callback, which
+                // cannot send: top up as it drains, without spinning.
                 match commands.recv_timeout(TOP_UP_WAIT) {
                     Ok(command) => Some(command),
                     Err(RecvTimeoutError::Timeout) => None,
@@ -285,6 +316,16 @@ impl Worker {
             Command::ScrubTo(frame, pre_roll, at) => self.scrub_to(frame, pre_roll, at),
             Command::ScrubEnd => self.scrub_end(),
             Command::SetTempo(tempo) => self.set_tempo(tempo),
+            Command::SetTempoCurve(points) => {
+                self.curve = TempoCurve::new(points);
+                self.clock.set_ramping(self.curve.as_ref().is_some_and(TempoCurve::moves));
+            }
+            Command::CutTempoCurve(frame) => {
+                // Not behind the head, or the tempo would go back.
+                if let Some(curve) = self.curve.as_mut() {
+                    curve.cut(frame.max(self.head));
+                }
+            }
             Command::SetMasterTempo(on) => {
                 // The two hold different audio, so switching between them
                 // starts the new one from where the old one had reached
@@ -292,22 +333,22 @@ impl Worker {
                 let was = self.keylock_in_path();
                 self.master_tempo = on;
                 self.apply_pitch();
-                if was != self.keylock_in_path() {
-                    self.restart_stretch();
-                }
+                self.settle_path(was);
             }
             Command::SetKeyShift(semitones) => {
                 let was = self.keylock_in_path();
                 self.key_shift = semitones.clamp(-KEY_SHIFT_RANGE, KEY_SHIFT_RANGE);
                 self.clock.set_key_shift(self.key_shift);
                 self.apply_pitch();
-                if was != self.keylock_in_path() {
-                    self.restart_stretch();
-                }
+                self.settle_path(was);
             }
             Command::Unload => self.unload(),
             Command::Wake => {}
             Command::Quit => return false,
+            #[cfg(test)]
+            Command::Sync(reply) => {
+                let _ = reply.send(());
+            }
         }
         true
     }
@@ -321,6 +362,7 @@ impl Worker {
         self.clock.set_start_in(0);
         self.clock.set_loop(None);
         self.clock.set_playing(false);
+        self.drop_curve();
         self.streamer = None;
         self.seek_request = None;
         self.forget_loop_audio();
@@ -377,14 +419,14 @@ impl Worker {
         if self.clock.looping() { self.clock.loop_range() } else { None }
     }
 
-    /// Back to the loop's in point with the stretcher emptied, quietly: no
-    /// generation change, so the callback plays straight on with nothing
-    /// faded.
+    /// To `frame` with the stretcher emptied, quietly: no generation change,
+    /// so the callback plays straight on with nothing faded.
     ///
-    /// Only for a stretched head that reached the out point without the input
+    /// For a stretched head that reached the out point without the input
     /// going round first, which is a loop set behind what the stretcher had
     /// already been fed. Every other pass goes round in the input, where
-    /// nothing is reset; see `wrap_input`.
+    /// nothing is reset; see `wrap_input`. And for a stretcher that leaves
+    /// the path, to where the head already is; see `settle_path`.
     fn loop_jump(&mut self, frame: u64) {
         self.forget_input();
         let Some(streamer) = self.streamer.as_mut() else { return };
@@ -619,11 +661,61 @@ impl Worker {
         } else {
             1.0
         };
-        self.tempo = safe;
-        self.keylock.set_ratio(safe);
-        self.varispeed.set_ratio(safe);
-        self.clock.set_tempo(safe);
+        self.drop_curve();
+        self.put_tempo(safe, 0.0);
+        self.settle_path(self.keylock_in_path());
+    }
+
+    /// Plays at `tempo`, with the stretchers `steer` off it.
+    fn put_tempo(&mut self, tempo: f32, steer: f32) {
+        self.tempo = tempo;
+        self.keylock.set_ratio(tempo + steer);
+        self.varispeed.set_ratio(tempo + steer);
+        self.clock.set_tempo(tempo);
         self.apply_pitch();
+    }
+
+    /// Nothing to follow: the tempo stays what it is.
+    fn drop_curve(&mut self) {
+        self.curve = None;
+        self.clock.set_ramping(false);
+    }
+
+    /// Sets the tempo of the next block: the curve's in the middle of what
+    /// the block will cover. Past the last point the curve has done its work.
+    fn follow_curve(&mut self) {
+        let Some(curve) = self.curve.as_ref() else { return };
+        let ended = self.head >= curve.end();
+        let to_step = curve.next_step(self.head).map_or(f64::INFINITY, |step| step - self.head);
+        let covers = to_step.min(BLOCK_FRAMES as f64 * f64::from(curve.at(self.head)));
+        let tempo = curve.at(self.head + covers / 2.0);
+        if ended {
+            self.drop_curve();
+        }
+        let steer = if ended { 0.0 } else { self.steer(tempo) };
+        self.put_tempo(tempo, steer);
+    }
+
+    /// How much faster than the curve the stretcher has to go for what is
+    /// heard to be where the head is.
+    ///
+    /// The head is the curve's sum over the track; a stretcher rounds, and
+    /// Rubber Band to whole frames at every change of ratio. Over the beats of
+    /// a mix that came to 7 ms between two decks, and this leaves under one.
+    fn steer(&mut self, tempo: f32) -> f32 {
+        // With a pass of a loop still to go round, the input is not behind
+        // the head but a loop ahead of it.
+        if !self.running || !self.wraps.is_empty() {
+            return 0.0;
+        }
+        // Resampling at the file's own speed is on whole frames and adds up
+        // exactly; steering would take it off them.
+        if !self.keylock_in_path() && (tempo - 1.0).abs() <= f32::EPSILON {
+            return 0.0;
+        }
+        let Some(held) = self.stretcher().held() else { return 0.0 };
+        let heard = self.input_at() as f64 - self.fed as f64 - held;
+        ((self.head - heard) / STEER_FRAMES).clamp(-STEER_LIMIT, STEER_LIMIT) as f32
     }
 
     /// Whether the key-lock stretcher, rather than plain resampling, is
@@ -652,6 +744,94 @@ impl Worker {
         self.varispeed.reset();
         self.fed = 0;
         self.feed.fill(0.0);
+        self.running = false;
+    }
+
+    /// After a change that may have put another path in use: what the
+    /// stretcher still held is read again from the head, or it would be
+    /// skipped.
+    ///
+    /// That is a seek in the file, so only when the key lock comes in or has
+    /// to go. Resampling stays at the file's own speed, where it is the file.
+    fn settle_path(&mut self, was_keylock: bool) {
+        let same = was_keylock == self.keylock_in_path();
+        if !self.running || (same && (self.needs_stretch() || !was_keylock)) {
+            return;
+        }
+        if self.streamer.is_none() || self.clock.end_of_stream() {
+            // Everything there is has been queued, and going back would start
+            // a deck that has stopped at its end.
+            self.restart_stretch();
+        } else {
+            self.loop_jump(self.head as u64);
+        }
+    }
+
+    /// Fills the key-lock stretcher with the audio from before the head, and
+    /// takes out what comes before the head's own.
+    ///
+    /// Started empty it comes up out of silence over some 45 ms with the audio
+    /// milliseconds from where it should be, which a mix that starts on the
+    /// beat cannot have.
+    // ponytail: a seek back at the start of a mix, which for an MP3 may read
+    // the file from its top. Keep the last window of input if that shows up as
+    // a gap in the audio.
+    fn prime(&mut self) {
+        let Some((window, delay)) = self.keylock.lead() else { return };
+        let settle = (delay / 2.0).round();
+        let before = (window + settle * f64::from(self.tempo)).round() as usize;
+        let at = self.input_at();
+        let mut feed = std::mem::take(&mut self.feed);
+        feed.resize(feed.len().max(before * 2), 0.0);
+        if let Some(history) = feed.get_mut(..before * 2) {
+            history.fill(0.0);
+            // A loop read from memory has the streamer waiting past its end.
+            if self.from_loop_audio.is_none() {
+                self.read_before(at, history);
+            }
+        }
+        self.feed = feed;
+        self.fed = before;
+        let mut spare = [0.0_f32; BLOCK_FRAMES * 2];
+        let mut left = (delay + settle).round() as usize;
+        while left > 0 && self.top_up_stretcher() {
+            let Some(out) = spare.get_mut(..left.min(BLOCK_FRAMES) * 2) else { return };
+            let got = self.stretcher().pull(out);
+            if got == 0 {
+                return;
+            }
+            left -= got;
+        }
+    }
+
+    /// The audio up to `at`, at the end of `out`, with the streamer at `at`
+    /// again after it. What lies before the track is left as it is.
+    fn read_before(&mut self, at: u64, out: &mut [f32]) {
+        let Some(streamer) = self.streamer.as_mut() else { return };
+        let wanted = at.min(out.len() as u64 / 2);
+        let mut failed = None;
+        match streamer.seek(at - wanted) {
+            Ok(landed) => {
+                let mut left = at.saturating_sub(landed).min(wanted) as usize;
+                while left > 0 {
+                    let from = out.len() - left * 2;
+                    let Some(rest) = out.get_mut(from..) else { break };
+                    match streamer.fill(rest) {
+                        Ok(0) => break,
+                        Ok(frames) => left -= frames,
+                        Err(e) => {
+                            failed = Some(e);
+                            break;
+                        }
+                    }
+                }
+            }
+            Err(e) => failed = Some(e),
+        }
+        if let Some(e) = failed {
+            self.end_stream(true);
+            self.report(&e);
+        }
     }
 
     fn unload(&mut self) {
@@ -661,6 +841,7 @@ impl Worker {
         self.clock.set_start_in(0);
         self.clock.set_loop(None);
         self.clock.set_playing(false);
+        self.drop_curve();
         self.streamer = None;
         self.seek_request = None;
         self.forget_loop_audio();
@@ -803,6 +984,7 @@ impl Worker {
             return false;
         }
         let generation = self.generation;
+        self.follow_curve();
         let stretching = self.stretching();
         if stretching {
             // A head at or past the out point with no pass of the loop fed
@@ -836,10 +1018,12 @@ impl Worker {
             return self.produce_stretched(generation);
         }
         let mut block = Block::empty(generation, 0);
+        let limit = self.frames_to_step(1.0);
+        let Some(space) = block.samples.get_mut(..limit * 2) else { return false };
         // Only up to the out point, so the next block is the in point: a
         // block that ran past it would play the audio beyond the loop first,
         // and a loop shorter than a block would play a block long.
-        let Some((start, frames)) = self.read_input(&mut block.samples) else { return false };
+        let Some((start, frames)) = self.read_input(space) else { return false };
         if frames == 0 {
             if self.input_finished() {
                 self.end_stream(true);
@@ -868,10 +1052,17 @@ impl Worker {
         pushed
     }
 
-    /// Whether the audio goes through a stretcher rather than straight: the
-    /// speed or the key is not the file's own.
-    fn stretching(&self) -> bool {
+    /// Whether the speed or the key is not the file's own.
+    fn needs_stretch(&self) -> bool {
         (self.tempo - 1.0).abs() > f32::EPSILON || self.key_shift != 0
+    }
+
+    /// Whether the audio goes through a stretcher rather than straight: it
+    /// has to, or it came back to the file's own speed with audio in it,
+    /// which taking it out would skip. A seek or a load takes it out; for the
+    /// key lock a tempo set by hand does too, see `settle_path`.
+    fn stretching(&self) -> bool {
+        self.running || self.needs_stretch()
     }
 
     /// The same, with the tempo control in the path.
@@ -882,8 +1073,20 @@ impl Worker {
     /// place. It is counted forward instead, by what each block of output
     /// consumed at the speed it was played at.
     fn produce_stretched(&mut self, generation: u32) -> bool {
+        if !self.running {
+            if self.curve.is_some() {
+                // From its first frame at the curve's tempo and in its place.
+                self.restart_stretch();
+                if self.keylock_in_path() {
+                    self.prime();
+                }
+            }
+            self.running = true;
+        }
         let tempo = f64::from(self.tempo);
         let mut block = Block::empty(generation, self.head as u64);
+        block.fraction = self.head.fract() as f32;
+        block.tempo = self.tempo;
         let mut frames = 0;
         let limit = self.block_limit(tempo);
 
@@ -915,22 +1118,35 @@ impl Worker {
         pushed
     }
 
-    /// Output frames this block may hold before the head reaches the next out
-    /// point, so that no block runs across a seam and the playhead never reads
-    /// past the out point. The head is counted in input frames, so the block
-    /// ends on the first output frame that takes it to or over the out point:
-    /// over by less than one frame's worth of tempo, which `wrap_head` carries
-    /// into the next pass rather than dropping.
-    fn block_limit(&self, tempo: f64) -> usize {
-        let out = self.wraps.front().map(|&(_, to)| to).or_else(|| self.active_loop().map(|(_, to)| to));
-        let Some(to) = out else { return BLOCK_FRAMES };
-        let left = to as f64 - self.head;
+    /// Output frames that take the head over `left` frames of the track, at
+    /// most a block; a whole block when they are behind it.
+    fn frames_over(left: f64, tempo: f64) -> usize {
         if left <= 0.0 || tempo <= 0.0 {
             return BLOCK_FRAMES;
         }
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "positive, and clamped to a block")]
         let frames = (left / tempo).ceil().min(BLOCK_FRAMES as f64) as usize;
         frames.clamp(1, BLOCK_FRAMES)
+    }
+
+    /// Output frames up to the curve's next step, so that a block is made at
+    /// one side of it.
+    fn frames_to_step(&self, tempo: f64) -> usize {
+        let step = self.curve.as_ref().and_then(|curve| curve.next_step(self.head));
+        step.map_or(BLOCK_FRAMES, |at| Self::frames_over(at - self.head, tempo))
+    }
+
+    /// Output frames this block may hold before the head reaches the next out
+    /// point, so that no block runs across a seam and the playhead never reads
+    /// past the out point. The head is counted in input frames, so the block
+    /// ends on the first output frame that takes it to or over the out point:
+    /// over by less than one frame's worth of tempo, which `wrap_head` carries
+    /// into the next pass rather than dropping. A step of the tempo curve ends
+    /// a block the same way.
+    fn block_limit(&self, tempo: f64) -> usize {
+        let out = self.wraps.front().map(|&(_, to)| to).or_else(|| self.active_loop().map(|(_, to)| to));
+        let seam = out.map_or(BLOCK_FRAMES, |to| Self::frames_over(to as f64 - self.head, tempo));
+        seam.min(self.frames_to_step(tempo))
     }
 
     /// Takes the head round when it reaches the out point of the oldest pass
@@ -972,7 +1188,7 @@ impl Worker {
                 }
                 // Lent out and put back, so reading into it allocates nothing.
                 let mut feed = std::mem::take(&mut self.feed);
-                let read = self.read_input(&mut feed);
+                let read = feed.get_mut(..BLOCK_FRAMES * 2).and_then(|space| self.read_input(space));
                 self.feed = feed;
                 let Some((_, frames)) = read else { return false };
                 if frames == 0 {
@@ -1047,9 +1263,13 @@ mod tests {
 
     const FROM: u64 = 10_000;
 
-    /// A 16-bit stereo WAV of `total` frames whose sample at frame `n` is
-    /// `n - 32768`, wrapping every 65,536 frames.
-    fn staircase(path: &std::path::Path, total: u64) {
+    /// The sample at frame `n` is `n - 32768`, wrapping every 65,536 frames.
+    fn staircase(frame: u64) -> i16 {
+        ((frame % STEPS) as i32 - 32_768) as i16
+    }
+
+    /// A 16-bit stereo WAV of `total` frames, the same on both channels.
+    fn wav(path: &std::path::Path, total: u64, wave: fn(u64) -> i16) {
         let data_len = u32::try_from(total * 4).unwrap();
         let mut out = Vec::new();
         out.extend_from_slice(b"RIFF");
@@ -1065,7 +1285,7 @@ mod tests {
         out.extend_from_slice(b"data");
         out.extend_from_slice(&data_len.to_le_bytes());
         for frame in 0..total {
-            let sample = ((frame % STEPS) as i32 - 32_768) as i16;
+            let sample = wave(frame);
             out.extend_from_slice(&sample.to_le_bytes());
             out.extend_from_slice(&sample.to_le_bytes());
         }
@@ -1098,9 +1318,13 @@ mod tests {
         }
 
         fn with_length(tempo: f32, master_tempo: bool, total: u64) -> Self {
+            Self::with_wave(tempo, master_tempo, total, staircase)
+        }
+
+        fn with_wave(tempo: f32, master_tempo: bool, total: u64, wave: fn(u64) -> i16) -> Self {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join("staircase.wav");
-            staircase(&path, total);
+            wav(&path, total, wave);
             let clock = Arc::new(DeckClock::default());
             let (producer, ring) = rtrb::RingBuffer::<Block>::new(RING_SLOTS);
             let events: EventSink = Arc::new(|event| {
@@ -1586,5 +1810,131 @@ mod tests {
             let after: Vec<f64> = render.frames.iter().copied().skip_while(|&f| f < (FROM + length) as f64 - 1.0).collect();
             assert!(after.windows(2).all(|pair| pair[1] > pair[0] && pair[1] - pair[0] < 2.0), "at {tempo} the audio jumped after EXIT");
         }
+    }
+
+    /// Up from the file's own speed and back to it, in frames of the fixture:
+    /// some hundred times as steep as a mix.
+    fn there_and_back() -> Command {
+        Command::SetTempoCurve(vec![(4_000.0, 1.0), (12_000.0, 1.05), (20_000.0, 1.0)])
+    }
+
+    /// Straight from the file, into the stretcher as the curve sets off, and
+    /// on through it when the curve is back at 1.0: every frame of output is
+    /// one step of the fixture past the last, at the tempo of the moment.
+    #[test]
+    fn a_tempo_curve_starts_and_ends_without_a_jump() {
+        let mut rig = Rig::new(1.0, false);
+        rig.worker.handle(there_and_back());
+        assert!(rig.clock.snapshot().ramping);
+        let render = rig.render(27_000);
+        for (at, pair) in render.frames.windows(2).enumerate() {
+            let step = pair[1] - pair[0];
+            assert!(step > 0.98 && step < 1.07, "output frame {at} moved {step} frames");
+        }
+        let mut heard = 0;
+        for &(position, frames) in &render.blocks {
+            let audio = render.frames[heard];
+            // Varispeed eases every change of ratio over 10 ms, which on a
+            // ramp this steep puts it some 17 frames behind at the top.
+            assert!((audio - position as f64).abs() < 25.0, "a block at {position} holds the audio of {audio}");
+            heard += frames;
+        }
+        assert_eq!((rig.clock.tempo(), rig.clock.snapshot().ramping), (1.0, false));
+        assert!(rig.worker.stretching(), "the stretcher left the path with audio in it");
+        // Back at 1.0 it is the file again, and not a blend of two frames.
+        for (at, frame) in render.frames.iter().enumerate().skip(26_000) {
+            assert!((frame - frame.round()).abs() < 1e-3, "output frame {at} is between two frames: {frame}");
+        }
+
+        // A tempo set by hand leaves it there: nothing is read again.
+        rig.worker.handle(Command::SetTempo(1.0));
+        assert!(rig.worker.stretching());
+        let last = *render.frames.last().unwrap();
+        let on = rig.render(BLOCK_FRAMES).frames;
+        assert!((on[0] - last - 1.0).abs() < 1e-3, "from {last} to {} at a tempo set by hand", on[0]);
+
+        // The key lock takes it out, from where the head is.
+        rig.worker.handle(Command::SetMasterTempo(true));
+        assert!(!rig.worker.stretching());
+        let last = *on.last().unwrap();
+        let next = rig.render(BLOCK_FRAMES).frames;
+        assert!((next[0] - last).abs() < 12.0, "from {last} to {} when the stretcher left", next[0]);
+    }
+
+    /// The same with the pitch held, on a tone, where a jump is a step in the
+    /// waveform. It is at its top on frame 4,096, where the stretcher comes
+    /// in, and one that started empty would come in from silence.
+    #[cfg(feature = "rubberband")]
+    #[test]
+    fn a_tempo_curve_starts_and_ends_without_a_jump_with_the_pitch_held() {
+        fn tone(frame: u64) -> i16 {
+            ((frame as f64 * 218.03 * std::f64::consts::TAU / f64::from(RATE)).sin() * 16_384.0) as i16
+        }
+        let mut rig = Rig::with_wave(1.0, true, 65_536, tone);
+        rig.worker.handle(there_and_back());
+        let heard = rig.render(27_000).frames;
+        assert!(!rig.clock.snapshot().ramping && rig.worker.stretching());
+        let worst = heard.windows(2).map(|pair| (pair[1] - pair[0]).abs() / 32_768.0).fold(0.0, f64::max);
+        assert!(worst < 0.1, "the output jumped by {worst} of full scale");
+    }
+
+    /// What `steer` is for, over seven seconds of a ramp. In a model of Rubber
+    /// Band the audio stays within 27 frames of the head, and without the
+    /// steering this ramp takes it some 130 away.
+    #[cfg(feature = "rubberband")]
+    #[test]
+    fn the_key_lock_keeps_the_audio_with_the_head_along_a_tempo_curve() {
+        let mut rig = Rig::with_length(1.0, true, 330_000);
+        rig.worker.handle(Command::SetTempoCurve(vec![(4_000.0, 1.0), (304_000.0, 1.06)]));
+        let mut measured = 0;
+        while rig.clock.snapshot().ramping {
+            rig.render(1);
+            if !rig.worker.running {
+                continue;
+            }
+            let Some(held) = rig.worker.stretcher().held() else { continue };
+            let head = rig.worker.head;
+            let heard = rig.worker.input_at() as f64 - rig.worker.fed as f64 - held;
+            assert!((head - heard).abs() < 60.0, "at {head} the audio was at {heard}");
+            measured += 1;
+        }
+        assert!(measured > 300, "only {measured} blocks came through the stretcher");
+    }
+
+    #[test]
+    fn a_step_in_a_tempo_curve_falls_on_its_frame() {
+        let mut rig = Rig::new(1.0, false);
+        rig.worker.handle(Command::SetTempoCurve(vec![(0.0, 1.0), (1_000.0, 1.0), (1_000.0, 1.2), (9_000.0, 1.2)]));
+        let render = rig.render(4_000);
+        assert!(render.blocks.iter().any(|&(at, _)| at == 1_000), "no block starts on the step: {:?}", render.blocks);
+        for pair in render.blocks.windows(2) {
+            let [(at, frames), (next, _)] = pair else { continue };
+            let tempo = if *at < 1_000 { 1.0 } else { 1.2 };
+            assert!((*next as f64 - *at as f64 - *frames as f64 * tempo).abs() < 1.01, "a block from {at} to {next}");
+        }
+    }
+
+    #[test]
+    fn a_seek_keeps_the_tempo_curve_and_a_tempo_ends_it() {
+        let mut rig = Rig::new(1.0, false);
+        rig.worker.handle(there_and_back());
+        { let c = rig.request_seek(12_000); rig.worker.handle(c); }
+        let render = rig.render(BLOCK_FRAMES);
+        assert!((render.frames[0] - 12_000.0).abs() < 0.5, "the seek landed on {}", render.frames[0]);
+        assert!((rig.clock.tempo() - 1.048).abs() < 0.002, "after the seek the tempo was {}", rig.clock.tempo());
+        assert!(rig.clock.snapshot().ramping);
+
+        rig.worker.handle(Command::SetTempo(1.02));
+        rig.render(8 * BLOCK_FRAMES);
+        assert_eq!((rig.clock.tempo(), rig.clock.snapshot().ramping), (1.02, false));
+    }
+
+    #[test]
+    fn a_curve_that_is_cut_leaves_the_tempo_as_it_was_there() {
+        let mut rig = Rig::new(1.0, false);
+        rig.worker.handle(there_and_back());
+        rig.worker.handle(Command::CutTempoCurve(8_000.0));
+        rig.render(12_000);
+        assert_eq!((rig.clock.tempo(), rig.clock.snapshot().ramping), (1.025, false));
     }
 }

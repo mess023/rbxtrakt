@@ -2103,5 +2103,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 個のファイルは、コレクション内の別のトラックがまだ使用しているため、ディスクに残ります。このファイルはサイズに含まれていません。",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "{count} 個のファイルは、コレクション内の別のトラックがまだ使用しているため、ディスクに残ります。これらのファイルはサイズに含まれていません。",
   "Another track in the collection still uses this file, so it was kept.": "コレクション内の別のトラックがまだこのファイルを使用しているため、残されました。",
-  "The run then failed; the error follows on the status line.": "その後、処理は失敗しました。エラーはステータス行に続けて表示されます。"
+  "The run then failed; the error follows on the status line.": "その後、処理は失敗しました。エラーはステータス行に続けて表示されます。",
+  "AUTOMIX": "オートミックス",
+  "Automix": "オートミックス",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "オートミックス：キューパネルにある次の未再生トラックを、再生中のトラックの最後の 32 ビートにビートを合わせてミックスします。その間にクロスフェーダーとテンポが次のトラックへ移ります。",
+  "Automix needs two players: choose the 2 PLAYER layout.": "オートミックスには 2 つのプレーヤーが必要です。2人プレイのレイアウトを選択してください。",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "オートミックスがオンの間、ビートシンクはオフになります。オートミックス自体が両方のプレーヤーのビートを合わせます。",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "プレイリストとキューは、空きがある限り、残るコピーに移ります。",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "グループ内のすべてのコピーにチェックが付いている場合、コピーは残らず、そのプレイリストとキューは失われます。"
 }

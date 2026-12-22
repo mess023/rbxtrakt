@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import type { Tick } from "@/ipc/types";
 import { runCommand } from "@/lib/commands";
 import { DEFAULT_PREFERENCES } from "@/lib/preferences";
 import { PreferencesProvider } from "@/store/usePreferences";
@@ -13,8 +14,13 @@ declare global { var IS_REACT_ACT_ENVIRONMENT: boolean; }
 const setChannelKill = vi.fn((_deck: string, _band: string, _killed: boolean) => Promise.resolve());
 const setChannelTrim = vi.fn((_deck: string, _trim: number) => Promise.resolve());
 const setCrossfade = vi.fn((_position: number) => Promise.resolve());
+const tickListeners = new Set<(tick: Tick) => void>();
+const onDeckTick = (listener: (tick: Tick) => void) => {
+  tickListeners.add(listener);
+  return () => { tickListeners.delete(listener); };
+};
 vi.mock("@/ipc/client", () => ({
-  getBackend: () => Promise.resolve({ setChannelKill, setChannelTrim, setCrossfade }),
+  getBackend: () => Promise.resolve({ setChannelKill, setChannelTrim, setCrossfade, onDeckTick }),
 }));
 
 let host: HTMLDivElement;
@@ -173,6 +179,77 @@ it("reports rounded crossfader endpoints, the delay, a second move and teardown"
   } finally {
     vi.useRealTimers();
   }
+});
+
+/** A deck tick with the crossfader where the engine has it. */
+const engineAt = (crossfade?: number) => act(() => {
+  for (const listener of tickListeners) listener((crossfade === undefined ? {} : { crossfade }) as Tick);
+});
+const fader = () => host.querySelector<HTMLElement>('[aria-label="Crossfader"]')!;
+
+it("follows a crossfader the engine moves, and sends none of it back", async () => {
+  const onCrossfade = vi.fn();
+  render({}, true, { onCrossfade });
+  await act(async () => {});
+  engineAt(0.5);
+  setCrossfade.mockClear();
+
+  engineAt(0.75);
+  expect(fader().getAttribute("aria-valuenow")).toBe("0.75");
+  expect(onCrossfade).toHaveBeenLastCalledWith(0.75);
+  engineAt(1);
+  expect(fader().getAttribute("aria-valuenow")).toBe("1");
+  // An engine that does not say leaves the handle where it is.
+  engineAt();
+  expect(fader().getAttribute("aria-valuenow")).toBe("1");
+  await act(async () => {});
+  expect(setCrossfade).not.toHaveBeenCalled();
+});
+
+it("keeps a move by hand while ticks from before it still come in", async () => {
+  render({});
+  await act(async () => {});
+  engineAt(0.5);
+  engineAt(0.75);
+  act(() => { fader().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); });
+  await act(async () => {});
+  expect(setCrossfade).toHaveBeenLastCalledWith(0.7);
+  engineAt(0.76);
+  expect(fader().getAttribute("aria-valuenow")).toBe("0.7");
+  // The engine keeps it as an f32.
+  engineAt(Math.fround(0.7));
+  engineAt(0.72);
+  expect(fader().getAttribute("aria-valuenow")).toBe("0.72");
+});
+
+it("follows the engine again when a sent position is never reported back", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const onOffAirChange = vi.fn();
+    render({}, true, { onOffAirChange });
+    await act(async () => {});
+    engineAt(0.5);
+    act(() => { fader().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); });
+    await act(async () => {});
+    // A mix put it at deck B before a tick could say 0.45.
+    engineAt(1);
+    engineAt(1);
+    expect(fader().getAttribute("aria-valuenow")).toBe("0.45");
+    engineAt(1);
+    expect(fader().getAttribute("aria-valuenow")).toBe("1");
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(onOffAirChange).toHaveBeenLastCalledWith("a");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("stops listening with the strip", async () => {
+  render({});
+  await act(async () => {});
+  expect(tickListeners.size).toBe(1);
+  render({}, false);
+  expect(tickListeners.size).toBe(0);
 });
 
 it("reports hard trim mute and clears it when the strip goes away", async () => {

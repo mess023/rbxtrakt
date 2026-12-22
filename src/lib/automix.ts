@@ -1,0 +1,283 @@
+/**
+ * AUTOMIX: the next track of the queue, mixed into the last 32 beats of the
+ * one that plays.
+ *
+ * Nothing here is timed. A deck gets its tempo as a function of its own track
+ * position (a tempo curve), so two decks whose curves follow the same BPM, and
+ * that start on the same beat, stay on the same beat whatever the commands
+ * did on their way: see `automix_arm` in `crates/rbl-deck`.
+ *
+ * With `n` counting the outgoing track's beats from the start of the mix, both
+ * decks follow BPM(n) = B0 + (B1 - B0) * n / 64. B0 is what the outgoing track
+ * plays at when the mix starts and B1 is the incoming track's own BPM. The
+ * outgoing deck stops at n = 32, halfway between the two, and the incoming one
+ * goes on to n = 64, where it plays at its own speed.
+ *
+ * Pure functions only, so the arithmetic is testable without a deck. The
+ * controller that sends the plans is `useAutomix`.
+ */
+import type { AutomixPlan, DeckId, TempoPoint } from "@/ipc/types";
+import { NO_BEATS, type BeatGrid } from "./player";
+import { nextUnplayed, type QueueEntry } from "./playQueue";
+import { MAX_TEMPO, MIN_TEMPO, tempoFor } from "./sync";
+
+/** The outgoing track's beats the two tracks sound together for. */
+export const MIX_BEATS = 32;
+/** The outgoing track's beats the tempo takes to reach the new track's own. */
+export const RAMP_BEATS = 64;
+
+/**
+ * How far a beat may be off a straight line for the line to be used, in ms.
+ * A grid stores whole milliseconds, so the beats of a constant tempo sit up
+ * to half a millisecond off it, and a hand-corrected grid a little more.
+ */
+const STRAIGHT_MS = 2.5;
+
+export function otherDeck(deck: DeckId): DeckId {
+  return deck === "a" ? "b" : "a";
+}
+
+/** Where a track is mixed in: its first downbeat, or its start without a grid. */
+export function entryMsOf(grid: BeatGrid): number {
+  return grid.times[grid.numbers.indexOf(1)] ?? 0;
+}
+
+/** A curve's tempo at a place in the track, read as the engine reads it. */
+export function tempoAt(curve: readonly TempoPoint[], ms: number): number {
+  let before: TempoPoint | null = null;
+  for (const point of curve) {
+    if (point.ms > ms) {
+      if (before === null) return point.tempo;
+      return before.tempo + ((point.tempo - before.tempo) * (ms - before.ms)) / (point.ms - before.ms);
+    }
+    before = point;
+  }
+  return before?.tempo ?? 1;
+}
+
+/** The least-squares line through evenly counted beats, or null when one is off it. */
+function straightLine(times: readonly number[]): { start: number; length: number } | null {
+  if (times.length < 2) return null;
+  const middle = (times.length - 1) / 2;
+  const mean = times.reduce((sum, time) => sum + time, 0) / times.length;
+  let above = 0;
+  let below = 0;
+  times.forEach((time, n) => {
+    above += (n - middle) * (time - mean);
+    below += (n - middle) ** 2;
+  });
+  const length = above / below;
+  const start = mean - length * middle;
+  return times.every((time, n) => Math.abs(time - (start + n * length)) <= STRAIGHT_MS) ? { start, length } : null;
+}
+
+/**
+ * Where beat `first` and the `count` beats after it fall, in ms: `count + 1`
+ * places. On a line where the grid is one, or a grid's whole milliseconds
+ * would be heard as a tempo that shivers. Past the grid's end the beats go on
+ * at the length they had.
+ */
+function beatTimes(grid: Beats, first: number, count: number): number[] {
+  const times = Array.from(grid.times.subarray(first, first + count + 1));
+  const line = straightLine(times);
+  if (line) return Array.from({ length: count + 1 }, (_, n) => line.start + n * line.length);
+  while (times.length <= count) {
+    const last = times.at(-1) ?? 0;
+    times.push(last + last - (times.at(-2) ?? last));
+  }
+  return times;
+}
+
+/** The tempo that plays each of these beats at `bpmAt` its number. */
+function curveOver(beats: readonly number[], bpmAt: (beat: number) => number): TempoPoint[] {
+  const curve: TempoPoint[] = [];
+  const add = (ms: number, tempo: number) => {
+    const last = curve.at(-1);
+    // Beats of one length join up; a change of length is a step on the beat.
+    if (last?.ms !== ms || Math.abs(last.tempo - tempo) > 1e-9) curve.push({ ms, tempo });
+  };
+  for (let n = 1; n < beats.length; n++) {
+    const from = beats[n - 1] ?? 0;
+    const to = beats[n] ?? 0;
+    const minutes = (to - from) / 60_000;
+    add(from, bpmAt(n - 1) * minutes);
+    add(to, bpmAt(n) * minutes);
+  }
+  return curve;
+}
+
+/** The shortest beat a grid is continued with, in ms. Anything under it is no tempo. */
+const SHORTEST_BEAT_MS = 100;
+
+/** The part of a grid that says where the beats are. */
+type Beats = Pick<BeatGrid, "times" | "numbers">;
+
+/**
+ * A grid that stops before the track does, carried on to the track's end with
+ * its last beat length and its bar count, as `extend_to` in
+ * `crates/rbl-analysis` does. Only when its last 32 beats are on a line: where
+ * the next beat of an uneven tail falls is anyone's guess.
+ */
+function toTheEnd(grid: BeatGrid, durationMs: number): Beats {
+  const { times, numbers } = grid;
+  const line = times.length > MIX_BEATS ? straightLine(Array.from(times.subarray(-MIX_BEATS - 1))) : null;
+  if (line === null || line.length < SHORTEST_BEAT_MS) return grid;
+  const missing = Math.ceil((durationMs - line.start) / line.length) - 1 - MIX_BEATS;
+  if (missing <= 0) return grid;
+  const last = numbers.at(-1) ?? 1;
+  return {
+    times: Uint32Array.from({ length: times.length + missing }, (_, n) =>
+      times[n] ?? Math.round(line.start + (n - times.length + 1 + MIX_BEATS) * line.length)),
+    numbers: Uint8Array.from({ length: times.length + missing }, (_, n) =>
+      numbers[n] ?? ((last + n - times.length) % 4) + 1),
+  };
+}
+
+/**
+ * The beat the mix starts on: the latest downbeat with 32 beats after it
+ * before the track's end, half a beat over allowed. Only the beat that closes
+ * the 32 may lie past the grid's own end. -1 when there is none.
+ */
+export function mixStartBeat(grid: Beats, durationMs: number): number {
+  const { times, numbers } = grid;
+  const last = times.length - 1;
+  const lastTime = times[last] ?? 0;
+  const beat = lastTime - (times[last - 1] ?? lastTime);
+  const end = durationMs > 0 ? durationMs : Infinity;
+  for (let at = last + 1 - MIX_BEATS; at >= 0; at--) {
+    if (numbers[at] === 1 && (times[at + MIX_BEATS] ?? lastTime + beat) <= end + beat / 2) return at;
+  }
+  return -1;
+}
+
+/** A deck as the planner sees it. */
+export interface MixDeck {
+  loadId: number;
+  grid: BeatGrid;
+  /** Hundredths of a BPM, the file's own tempo; 0 when it is not known. */
+  bpmX100: number;
+  /** 0 when it is not known. */
+  durationMs: number;
+}
+
+export interface OutgoingDeck extends MixDeck {
+  positionMs: number;
+  /** The tempo it plays at from here to its end: one point for a constant one. */
+  curve: readonly TempoPoint[];
+}
+
+export type Mix = Omit<AutomixPlan, "id">;
+
+/** The part of a mix that keeps the two on the beat, or null when they cannot be. */
+function syncedMix(
+  out: OutgoingDeck, into: MixDeck, doubleHalf: boolean,
+): Pick<Mix, "startMs" | "entryMs" | "fadeMs" | "fromCurve" | "toCurve"> | null {
+  if (out.bpmX100 <= 0 || into.bpmX100 <= 0) return null;
+  const beats = toTheEnd(out.grid, out.durationMs);
+  const first = mixStartBeat(beats, out.durationMs);
+  const entry = into.grid.numbers.indexOf(1);
+  if (first < 0 || entry < 0) return null;
+
+  const leaving = beatTimes(beats, first, MIX_BEATS);
+  const startMs = leaving[0] ?? 0;
+  if (out.positionMs >= startMs) return null;
+  const startTempo = tempoAt(out.curve, startMs);
+  const startBpm = (startTempo * MIX_BEATS * 60_000) / ((leaving[MIX_BEATS] ?? 0) - startMs);
+
+  // Beats of the new track per beat of the old one, chosen as BEAT SYNC does.
+  const ratio = tempoFor(
+    { bpmX100: startBpm * 100, position: 0, grid: NO_BEATS },
+    { bpmX100: into.bpmX100, position: 0, grid: NO_BEATS },
+    { doubleHalf },
+  );
+  const factor = [1, 2, 0.5].find((f) => Math.abs((ratio * into.bpmX100) / (startBpm * 100) - f) < 1e-6);
+  // None of them: the tempo was cut off at what the deck can play.
+  if (factor === undefined) return null;
+
+  const entering = beatTimes(into.grid, entry, RAMP_BEATS * factor);
+  const entryMs = entering[0] ?? 0;
+  const rampEndMs = entering.at(-1) ?? 0;
+  const fadeEndMs = entering[MIX_BEATS * factor] ?? 0;
+  if (into.durationMs > 0 && fadeEndMs > into.durationMs) return null;
+  const endBpm = (RAMP_BEATS * 60_000) / (rampEndMs - entryMs);
+
+  const bpmAt = (n: number) => startBpm + ((endBpm - startBpm) * n) / RAMP_BEATS;
+  const leave = curveOver(leaving, bpmAt);
+  const toCurve = curveOver(entering, (beat) => factor * bpmAt(beat / factor));
+  if ([...leave, ...toCurve].some(({ tempo }) => !(tempo >= MIN_TEMPO && tempo <= MAX_TEMPO))) return null;
+
+  // The file's own speed, to the last bit. On an uneven grid the last beat is
+  // not quite the average one, and this is a step off it.
+  const last = toCurve.at(-1);
+  if (last && Math.abs(last.tempo - 1) < 1e-6) last.tempo = 1;
+  else toCurve.push({ ms: rampEndMs, tempo: 1 });
+
+  // Up to the mix the outgoing deck keeps the curve it was on.
+  const kept = out.curve.filter(({ ms }) => ms < startMs);
+  if (Math.abs((leave[0]?.tempo ?? 0) - startTempo) > 1e-9) kept.push({ ms: startMs, tempo: startTempo });
+  return {
+    startMs,
+    entryMs: Math.max(0, entryMs),
+    fadeMs: fadeEndMs - entryMs,
+    fromCurve: [...kept, ...leave],
+    toCurve,
+  };
+}
+
+/**
+ * How the track on `from` goes over into the one on the other deck: on the
+ * beat, or, when that cannot be done, one after the other at its own speed.
+ */
+export function planMix(from: DeckId, out: OutgoingDeck, into: MixDeck, doubleHalf: boolean): Mix {
+  const entryMs = entryMsOf(into.grid);
+  return {
+    from,
+    fromLoadId: out.loadId,
+    toLoadId: into.loadId,
+    ...(syncedMix(out, into, doubleHalf) ?? {
+      startMs: null, entryMs, fadeMs: 0, fromCurve: [], toCurve: [{ ms: entryMs, tempo: 1 }],
+    }),
+  };
+}
+
+/** What the choice of the next step is made from. */
+export interface AutomixState {
+  playing: Readonly<Record<DeckId, boolean>>;
+  /** The engine is fading from one deck to the other. */
+  mixing: boolean;
+  /** A deck whose track is over, or skipped: the next one starts now. */
+  handover: DeckId | null;
+  /** What each deck holds, one name per load; null for an empty deck. */
+  loads: Readonly<Record<DeckId, string | null>>;
+  /** The load each deck held when AUTOMIX went on, or has played since. */
+  spent: Readonly<Record<DeckId, string | null>>;
+  /** The queue entry AUTOMIX put on a deck, `byHand` when the user dropped it there. */
+  cued: { deck: DeckId; load: string; entryId: string; byHand: boolean } | null;
+  queue: readonly QueueEntry[];
+}
+
+export type AutomixStep =
+  | { kind: "wait" }
+  | { kind: "load"; deck: DeckId; entry: QueueEntry }
+  | { kind: "mix"; from: DeckId };
+
+/**
+ * What AUTOMIX does next. It needs one deck that plays and one that does not.
+ * A track loaded by hand on the silent deck since AUTOMIX went on is mixed in
+ * before the queue goes on. One AUTOMIX loaded itself stays only while it is
+ * still the first of the queue.
+ */
+export function chooseAutomix(state: AutomixState): AutomixStep {
+  const { playing, loads, cued } = state;
+  if (state.mixing || (playing.a && playing.b)) return { kind: "wait" };
+  const from = playing.a ? "a" : playing.b ? "b" : state.handover;
+  if (from === null) return { kind: "wait" };
+  const to = otherDeck(from);
+  const next = nextUnplayed(state.queue);
+  const load = loads[to];
+  if (load !== null && load !== state.spent[to]) {
+    const own = cued?.deck === to && cued.load === load && !cued.byHand;
+    if (!own || cued.entryId === next?.id) return { kind: "mix", from };
+  }
+  return next === null ? { kind: "wait" } : { kind: "load", deck: to, entry: next };
+}

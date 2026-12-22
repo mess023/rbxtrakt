@@ -6,7 +6,8 @@ File › All Duplicates… lists every group of tracks that share a title and
 an artist and are less than three seconds apart in length, the best copy of
 each group first. `select all lowest quality` ticks every track but the
 first of each group; `DELETE SELECTED PERMANENTLY` removes the ticked
-tracks from the collection and deletes their files for good. The list is
+tracks from the collection and deletes their files for good, after the copy
+that stays has taken over their playlists and cues. The list is
 made from the library index and one look at each listed file for its
 size: no audio is decoded and nothing is written. The Duplicated File
 Manager (`find_duplicates`, `merge_duplicates`) is a separate screen and is
@@ -16,10 +17,11 @@ unchanged.
 | --- | --- |
 | Detection, quality order, exact copies, `all_duplicates`, `duplicate_exact_copies` | `src-tauri/src/all_duplicates.rs` |
 | `duplicates_delete_preview`, `remove_duplicates_and_delete_files`, the code shared with `remove_from_collection_and_delete_files` | `src-tauri/src/delete_files.rs` |
+| Hand-over of playlists and cues, `Writer::delete_tracks_handing_over` | `crates/rbl-db/src/write.rs` |
 | Command registration | `src-tauri/src/lib.rs` |
 | Menu item `all-duplicates`, label key `All Duplicates…` | `src-tauri/src/menu.rs`; `src/lib/menu.ts`, `src/lib/nativeMenu.ts` |
 | Screen | `src/views/library/AllDuplicates.tsx`, opened from `src/app/App.tsx` |
-| Ticks, size format, confirmation text, report over slices | `src/lib/allDuplicates.ts` |
+| Ticks, the copy that stays (`removalsOf`), size format, confirmation text, report over slices | `src/lib/allDuplicates.ts` |
 | Slices and the report's wording | `removeInSlices`, `removedFilesReport` in `src/lib/bulkJobs.ts` |
 | Wire types and calls | `src/ipc/types.ts`, `src/ipc/client.ts`, `src/ipc/backend-mock.ts` |
 
@@ -207,8 +209,9 @@ or more whose files are identical byte for byte (`exact_copies`).
 1. **The write.** `permanent_edit` with `Touched::Tracks`, under the edit
    gate. Inside the write, `removal` settles the plan: the live tracks
    among the ids, and each distinct file of this machine (an absolute
-   path) they are on. Then `delete_tracks` soft-deletes the tracks and
-   every playlist membership, as Remove from Collection does.
+   path) they are on. Then `delete_tracks_handing_over` hands playlists and
+   cues over where a copy stays, and soft-deletes the tracks and every
+   playlist membership, as Remove from Collection does.
 2. **If the write fails,** the command returns the error and no file is
    touched.
 3. **No undo.** `permanent_edit` clears the edit history, Undo and Redo,
@@ -233,6 +236,7 @@ elsewhere the path itself) and are the same text or open as the same file
 | | `remove_from_collection_and_delete_files` | `remove_duplicates_and_delete_files` |
 | --- | --- | --- |
 | Tracks removed | The named ones and every other live track on one of their files (`extra`) | Only the named ones |
+| Playlists and cues | Go with the track | Go to the copy that stays, where one is named; see [below](#hand-over-to-the-copy-that-stays) |
 | A file a track still in the collection is on | `failed`, with a reason | `kept` |
 | How "still on it" is tested | `Live::has_key`: the folded key | `Live::standing`: the folded key, then the file's identity against every path that may be another spelling of it |
 | When that cannot be tested | Does not arise | The file stays; `failed` with a reason |
@@ -241,6 +245,65 @@ elsewhere the path itself) and are the same text or open as the same file
 The first row is the reason for the second command: the existing one
 would remove the unticked best copy when one file is in the collection
 under two tracks.
+
+### Hand-over to the copy that stays
+
+`remove_duplicates_and_delete_files` names, for each track, the copy that
+stays (`keep`). That copy takes over the track's playlists and cues before
+the track goes. `remove_from_collection_and_delete_files` hands nothing over.
+
+| Step | Where |
+| --- | --- |
+| `keep` is the first track of the group that is not ticked, or `null` when every one is | `removalsOf` in `src/lib/allDuplicates.ts` |
+| Tracks with a `keep` become pairs (track, kept copy) | `remove_duplicates_and_delete_files` |
+| The pairs are checked, then worked off in order | `hand_over` in `crates/rbl-db/src/write.rs`, called by `Writer::delete_tracks_handing_over` |
+| Playlists, then cues, of one pair | `hand_over_playlists`, `hand_over_cues` |
+
+It all happens in the transaction that deletes the tracks, so the library
+never holds one without the other. Before anything is written every `keep`
+is checked. One that is among the tracks to delete, or that is no live track,
+refuses the whole call with `DbError::Conflict`: no track is removed and no
+file is deleted. A track that is not live hands nothing over and is no error.
+
+Pairs are worked off in the order they were sent, best copy first. Of two
+copies that hand over to one track, the first one's place and cues win,
+because the second one finds them there.
+
+**Playlists.** For each live playlist that holds the deleted copy and not the
+kept one, a new `djmdSongPlaylist` row for the kept copy gets the `TrackNo`
+of the deleted copy's row, the lowest one when it is there more than once.
+The delete then removes the old row and renumbers the playlist. Intelligent
+playlists and folders are passed over. A playlist the kept copy is already in
+does not change, apart from the gap that closes.
+
+**Cues.** Live cues of the deleted copy, in track order:
+
+| Cue | Handed over when |
+| --- | --- |
+| Hot cue or hot cue loop | The kept copy has no live cue on that pad. |
+| Memory cue | The kept copy has no plain memory cue within `SAME_MEMORY_CUE_MS` (50) of it, and fewer than `MEMORY_CUE_LIMIT` (10) memory cues and loops. |
+| Memory loop | The same, compared with memory loops only, and only one with both ends within 50 ms counts as the same. |
+| Active Loop | As a memory loop. It stays the Active Loop when the kept copy has none; else it goes over as a plain memory loop. |
+
+- **What a cue is compared with:** the memory cues the kept copy had before
+  this pair. Two cues of one deleted copy that are close together both go.
+- **The end of the track:** the kept copy's `Length` is whole seconds with
+  the rest cut off, so a cue is past the end from `(Length + 1) * 1000` ms.
+  Such a cue is left out. A loop that only ends there is cut to `Length *
+  1000` ms and loses its beat length (`BeatLoopSize` 0); if it starts at or
+  after that point it is left out. With `Length` 0 nothing is past the end.
+- **What is copied:** start, end, colour, comment, `ActiveLoop`,
+  `BeatLoopSize`, `CueMicrosec`. The row has its own ID and UUID and the kept
+  copy's `ContentUUID`. The MPEG frame and seek columns say where the cue is
+  in the other copy's file, so they are not copied.
+- **Times are not shifted.** Nothing compares the audio of the two copies.
+- **The kept copy's own cues** are never changed. The deleted copy's rows stay
+  as they are, as every delete leaves them.
+
+Everything else about the deleted copy, such as rating, colour, comment, My
+Tag, play count, history and beat grid, is not handed over. The library is
+read again as a whole after the write (`Touched::Tracks`), so every view
+shows the new playlist places and cues.
 
 ### Whether a track that stays is on a file
 
@@ -341,7 +404,14 @@ run inside `blocking`. Errors are the existing `AppError` JSON
 | `all_duplicates` | none | `AllDuplicates` | `allDuplicates()` |
 | `duplicate_exact_copies` | `tracks: string[]` | `string[][]` | `duplicateExactCopies(tracks)` |
 | `duplicates_delete_preview` | `tracks: string[]` | `DuplicatesDeletePreview` | `edits.duplicatesDeletePreview(tracks)` |
-| `remove_duplicates_and_delete_files` | `tracks: string[]` | `RemovedDuplicates` | `edits.removeDuplicatesAndDeleteFiles(tracks)` |
+| `remove_duplicates_and_delete_files` | `tracks: DuplicateRemoval[]` | `RemovedDuplicates` | `edits.removeDuplicatesAndDeleteFiles(tracks)` |
+
+`DuplicateRemoval` (`DuplicateRemovalDto` in Rust):
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `track` | `string` | The track to delete. |
+| `keep` | `string \| null` | The copy that stays and takes over its playlists and cues, or `null` when none stays. |
 
 `AllDuplicates`:
 
@@ -402,6 +472,8 @@ Errors:
 | --- | --- |
 | `all_duplicates` or `duplicate_exact_copies` before the library has loaded | `notFound`: "The library has not finished loading yet." |
 | `remove_duplicates_and_delete_files` while edits are refused | The write's own error, for example `readOnly`. No track is removed and no file is deleted. |
+| `remove_duplicates_and_delete_files` with a `keep` that is one of the `tracks` | `conflict`: "The copy that should stay is itself marked for deletion, so its duplicates were not deleted." Nothing is written or deleted. |
+| The same with a `keep` that is no live track | `conflict`: "The copy that should stay is no longer in the collection, so its duplicates were not deleted." Nothing is written or deleted. |
 | A file that cannot be deleted | Not an error: an entry in `failed`. |
 | An id that is not live | Not an error: left out. |
 
@@ -448,10 +520,13 @@ The comparison never changes a tick.
 3. One `backend.confirm` with the title "All Duplicates" and the buttons
    "Delete" and "Cancel". `deleteQuestion` builds the text: "Delete {count}
    tracks permanently ({size})?" (or the singular for one track), what
-   that means, and, when `kept > 0`, how many files stay. `{count}` is
-   `preview.tracks`, `{size}` is `preview.bytes` formatted.
+   that means, what becomes of the playlists and cues, and, when
+   `kept > 0`, how many files stay. `{count}` is `preview.tracks`, `{size}`
+   is `preview.bytes` formatted. That playlists and cues move is said when a
+   removal has a `keep`, that they are lost when one has `null`; both can
+   appear.
 4. The delete waits until a running comparison has let go of its files.
-5. `removeInSlices` sends the ids in slices of `REMOVE_SLICE` (100), one
+5. `removeInSlices` sends the removals in slices of `REMOVE_SLICE` (100), one
    `removeDuplicatesAndDeleteFiles` call per slice, with "Deleting {done}
    of {total}…" after each. Closing the screen aborts between two slices;
    slices already sent stay done.
@@ -504,15 +579,21 @@ All test data is synthetic. Files are made in `tempfile::tempdir()`.
 | | `the_commands_read_the_loaded_library` | Both commands through the app state, the wire field names, an id that names no track. |
 | `delete_files::all_duplicates_tests` | `only_the_named_duplicates_leave_and_a_file_another_track_is_on_stays` | The preview numbers, a refused removal, only the named tracks leaving, a file kept under another spelling and under another path to the same file, a folder never deleted, the `failed` reasons. |
 | | `a_file_stays_when_a_live_track_is_on_it_or_when_that_cannot_be_checked` | Every branch of `Live::standing`, the short-name rules and the ceiling of another file name that is no short name. |
+| | `playlists_and_cues_go_to_the_copy_that_stays_or_nothing_is_deleted` | The command from its JSON to the reloaded index: the kept copy in the deleted copy's place with its cues, a `keep` that is gone or ticked refused with nothing deleted, `keep: null`. |
 | | `nothing_is_deleted_when_the_collection_cannot_be_read_and_only_a_file_of_this_machine_is_touched` | `delete_unshared` without a read of the collection; relative, empty and streaming paths passed over. |
 | | `a_file_several_ticked_tracks_are_on_goes_once_and_only_when_the_last_of_them_leaves` | One delete for two tracks on one file; a file kept until its last track leaves in a second call. |
 | `delete_files::tests` | `removal_takes_every_track_on_a_selected_file_and_deletes_the_files_but_never_a_folder` | The existing command, unchanged. |
+| `crates/rbl-db/tests/writes.rs` | `hand_over_puts_the_kept_copy_in_the_place_of_the_deleted_one` | Playlist places with two deleted copies, a kept copy that is a member already, a copy held twice, intelligent playlists and folders, the shape and update number of the new row. |
+| | `hand_over_copies_the_cues_the_kept_copy_has_room_for` | Pads, the 50 ms rule, the Active Loop, the end of the track, what of a cue is copied, the kept copy's own cues unchanged. |
+| | `hand_over_tells_a_memory_loop_from_a_plain_cue_at_the_same_place` | Loops and plain cues compared apart. |
+| | `hand_over_fills_a_track_up_to_ten_memory_cues` | The limit, in track order, and a length that is not known. |
+| | `hand_over_to_a_copy_that_does_not_stay_is_refused_and_writes_nothing` | Both refusals, with a good pair before the bad one. |
 
 Frontend, with vitest:
 
 | File | Covers |
 | --- | --- |
-| `src/lib/allDuplicates.test.ts` | `allButBest`, `keepListed` (a group ranked anew included), `needsByteComparison`, `groupKey`, `tickedTotals`, `formatSize`, `qualityOf`, `deleteQuestion`, the report over several slices and its path folding. |
+| `src/lib/allDuplicates.test.ts` | `allButBest`, `removalsOf`, `keepListed` (a group ranked anew included), `needsByteComparison`, `groupKey`, `tickedTotals`, `formatSize`, `qualityOf`, `deleteQuestion`, the report over several slices and its path folding. |
 | `src/views/library/AllDuplicates.test.tsx` | The list and its hover texts, ticks across a re-render without the row count growing, ticks dropped when a re-read ranks a group anew, `select all lowest quality` and the comparison, the disabled states, the confirmation with count and size, the delete flow, a run against the app's mock backend. |
 | `src/lib/menu.test.ts`, `src/lib/nativeMenu.test.ts` | The `all-duplicates` action on a read-only library, the menu label. |
 | `src/ipc/backend-mock.test.ts` | The mock's four methods. |
@@ -536,9 +617,9 @@ One behaviour is as the code has it now and has not been decided as final.
 - **Missing files are listed and ticked.** A track whose file is not found
   is in its group, ranks after every copy that is there, and is ticked by
   `select all lowest quality`. With a drive that is only not connected,
-  the delete removes those tracks from the collection, with their cues,
-  grids and playlist memberships; their files are not touched. The user
-  guide tells the reader to connect every drive first.
+  the delete removes those tracks from the collection, with their grids;
+  their playlists and cues go to the copy that stays, and their files are
+  not touched. The user guide tells the reader to connect every drive first.
 
 ## Known limits
 
@@ -555,6 +636,10 @@ One behaviour is as the code has it now and has not been decided as final.
 - **Cut-off test:** apart from an empty file, only `WAV` and `AIFF`, and only when the index has a
   bit depth, a sample rate and a bitrate that fits a whole number of
   channels. The channel count is derived, not read.
+- **Cue times are copied as they are:** copies of one group can start at a
+  different point of the audio, and then every cue that is handed over is off
+  by that difference. The 50 ms rule is on the times too, so such a cue is
+  not recognised as one the kept copy has.
 - **Sizes on record:** criterion 8, the footer and `needsByteComparison`
   use the index's `file_size`. A group whose recorded sizes differ is not
   compared, even if the files on the disk are identical.

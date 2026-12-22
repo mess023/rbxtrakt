@@ -2094,5 +2094,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 fájl a lemezen marad, mert a gyűjtemény egy másik száma még használja. Ez nem számít bele a méretbe.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "{count} fájl a lemezen marad, mert a gyűjtemény egy másik száma még használja őket. Ezek nem számítanak bele a méretbe.",
   "Another track in the collection still uses this file, so it was kept.": "A gyűjtemény egy másik száma még használja ezt a fájlt, ezért megmaradt.",
-  "The run then failed; the error follows on the status line.": "A futás ezután meghiúsult; a hiba az állapotsorban következik."
+  "The run then failed; the error follows on the status line.": "A futás ezután meghiúsult; a hiba az állapotsorban következik.",
+  "AUTOMIX": "AUTOMIX",
+  "Automix": "Automix",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "Automix: a következő, még le nem játszott számot a Várólista panelről ütemre belekeveri a szóló szám utolsó 32 ütemébe, miközben a crossfader és a tempó fokozatosan átáll rá.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "Az Automixhoz két lejátszó kell: válassza a 2 JÁTÉKOS elrendezést.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "A BEAT SYNC ki van kapcsolva, amíg az AUTOMIX be van kapcsolva: az AUTOMIX maga tartja mindkét lejátszót ugyanazon az ütemen.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "A lejátszási listák és a jelzések átkerülnek a megmaradó példányra, ha van rajta hely számukra.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Ha egy csoportban minden példány be van jelölve, egy példány sem marad meg, és a csoport lejátszási listái és jelzései elvesznek."
 }

@@ -4,9 +4,9 @@
 
 Choose **File › All Duplicates…** to list every group of duplicate tracks
 in the collection, the best copy of each group first. Tick the copies you
-do not want and delete them: the tracks leave the collection and their
-files are deleted from the disk. rekordbox has no such screen; it is
-RBXport's own.
+do not want and delete them: their playlists and cues go to the copy that
+stays, the tracks leave the collection and their files are deleted from the
+disk. rekordbox has no such screen; it is RBXport's own.
 
 > **Warning:** **DELETE SELECTED PERMANENTLY** deletes files for good. They
 > do not go to the Recycle Bin or Trash, and there is no undo. Check the
@@ -15,9 +15,9 @@ RBXport's own.
 > **Connect every drive that holds your music before you use this screen.**
 > A track whose file is not found is listed as **Missing**, ranks last in
 > its group and is ticked by **select all lowest quality**. Deleting it
-> removes the track from the collection with its cues, its beat grid and
-> its places in playlists, even when the file is only on a drive that is
-> not connected right now.
+> removes the track from the collection, even when the file is only on a
+> drive that is not connected right now. Its playlists and cues go to the
+> copy that stays; its beat grid and everything else about it do not.
 
 The app's window and menus show the name rbxtrakt. This documentation calls
 it RBXport on every page.
@@ -203,6 +203,8 @@ reads no file.
 | --- | --- |
 | The number of tracks | The ticked tracks that are still in the collection. |
 | The size | The disk space of the files that will be deleted, measured on the disk at that moment. |
+| "Playlists and cues move to the copy that stays, where it has room for them." | Shown when at least one ticked track has a copy in its group that you did not tick. See [playlists and cues](#playlists-and-cues-go-to-the-copy-that-stays). |
+| "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost." | A warning, shown when you ticked every copy of at least one group. |
 | "… files stay on the disk because another track in the collection still uses them. They are not counted in the size." | Only shown when it applies. The number includes files for which that could not be checked. |
 
 The size is in GB with one decimal from 1 GB up (`1.8 GB`), in whole MB
@@ -213,6 +215,7 @@ below that (`512 MB`), and with one decimal below 10 MB (`0.4 MB`). 1 GB is
 
 | It does | It does not |
 | --- | --- |
+| Give the playlists and cues of each ticked track to the copy that stays. | Change a cue or a place in a playlist that the copy that stays already has. |
 | Remove the ticked tracks from the collection and from every playlist. | Remove a track you did not tick. |
 | Delete their audio files from the disk for good. | Move a file to the Recycle Bin or Trash. |
 | Leave a file on the disk when another track in the collection still uses it, or when that cannot be checked. | Count such a file in the size. |
@@ -229,6 +232,44 @@ names it.
 A ticked track whose file is **Missing** leaves the collection as well.
 There is no file to delete, so it adds nothing to the size, and the
 message afterwards lists it as already gone.
+
+### Playlists and cues go to the copy that stays
+
+The copy that stays is the first track of the group that you did not tick:
+the best one left. It takes over what it has room for, before the ticked
+copies are deleted.
+
+| From the ticked copy | Goes to the copy that stays |
+| --- | --- |
+| A place in a playlist | When that copy is not in the playlist yet. It takes the same place in the order. |
+| A hot cue | When that pad is empty there. |
+| A memory cue | When there is no memory cue within 50 ms of it there, up to ten memory cues and memory loops in all. |
+| A loop | A hot cue loop goes by its pad and a memory loop by the rule above, but then both ends must be within 50 ms of a loop that is there to count as the same one. |
+
+A cue goes over whole, with its loop, colour and comment. If you delete
+several copies of one group, the one highest in the list goes first: its
+place and its cues win.
+
+> **Cue times are copied as they are.** They are not matched to the audio. If
+> the copy that stays starts a little later or earlier than the deleted one,
+> for example because it has more silence at the start, the cues that came
+> over are off by that much. Check them after the delete.
+
+This is not handed over and is gone with the deleted copy:
+
+| Not handed over | Detail |
+| --- | --- |
+| My Tag, rating, colour, comment | The copy that stays keeps its own. This is the track's colour and comment, not a cue's. |
+| Play count and history | Plays of the deleted copy are not added to the copy that stays. |
+| Beat grid | The copy that stays keeps its own. |
+| Cues on an occupied pad | The hot cue that is there stays. |
+| Memory cues within 50 ms of one that is there | They count as the same cue. |
+| Memory cues above ten | Taken in track order, so the last ones are left out. |
+| Cues past the end | A cue that starts past the end of the copy that stays is left out. A loop that only ends past it is cut to the end. |
+| Everything of a group with all copies ticked | No copy stays to take it over. The confirmation warns you. |
+
+Intelligent playlists are filled by their rules, so nothing is handed over
+there.
 
 ### Afterwards
 
@@ -251,6 +292,11 @@ each one with the reason:
 | The collection could not be read to check that no other track uses this file, so it was kept. | Nothing is deleted without that check. |
 
 When every file was deleted there is no message box, only the status line.
+
+The delete stops with an error if the copy that should stay is no longer in
+the collection, for example because it was removed while the confirmation was
+open. The batch of up to 100 tracks it was working on is then left as it was:
+no track of it is removed and no file of it is deleted.
 
 If you close the screen while a delete is running, it stops after the
 batch of 100 tracks it is working on. What was deleted stays deleted, and
@@ -281,6 +327,7 @@ Manager. It is unchanged and works as before. The two screens differ:
 | Groups listed | The first 100 | Every group |
 | Order in a group | Not ranked | Best first, by the quality order |
 | Action | **Merge**: one copy stays as the representative, the others leave the collection | **DELETE SELECTED PERMANENTLY**: the ticked tracks leave the collection |
+| Playlists and cues of the copies that go | Not handed over | Go to the copy that stays |
 | Music files | Stay on the disk | Deleted for good |
 | Undo | **Edit › Undo** puts the copies back | None |
 

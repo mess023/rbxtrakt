@@ -9,8 +9,9 @@
  *
  * DELETE SELECTED PERMANENTLY asks once, with the number of tracks and the
  * disk space their files take, then removes the ticked tracks from the
- * collection and deletes their files for good. A file a track that stays is
- * still on is kept, and the report afterwards names it.
+ * collection and deletes their files for good. The best unticked copy of
+ * each group takes over their playlists and cues. A file a track that stays
+ * is still on is kept, and the report afterwards names it.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -19,7 +20,7 @@ import type { AllDuplicateGroup, AllDuplicates as DuplicateList } from "@/ipc/ty
 import { useTranslation } from "@/i18n";
 import {
   addRemovedDuplicates, allButBest, deleteQuestion, formatSize, groupKey, keepListed, needsByteComparison,
-  qualityOf, removedDuplicatesFiles, tickedTotals, type RemovedDuplicatesSofar,
+  qualityOf, removalsOf, removedDuplicatesFiles, tickedTotals, type RemovedDuplicatesSofar,
 } from "@/lib/allDuplicates";
 import { removedFilesReport, removeInSlices } from "@/lib/bulkJobs";
 import { errorMessage } from "@/lib/errorMessage";
@@ -221,11 +222,9 @@ export function AllDuplicates({ readOnly, generation, onWrote, onFailed, onClose
   const remove = async () => {
     // A newer read that is not drawn yet may rank a group anew: a click on the old list does nothing.
     if (readOnly || busy || deleting.current || found === null || found.groups !== shown.current) return;
-    const ids: string[] = [];
-    for (const group of found.groups) {
-      for (const track of group.tracks) if (ticked.has(track.id)) ids.push(track.id);
-    }
-    if (ids.length === 0) return;
+    const removals = removalsOf(found.groups, ticked);
+    if (removals.length === 0) return;
+    const ids = removals.map((removal) => removal.track);
     const title = t("All Duplicates");
     deleting.current = true;
     setBusy(true);
@@ -237,7 +236,7 @@ export function AllDuplicates({ readOnly, generation, onWrote, onFailed, onClose
         refuse(t("The ticked tracks are no longer in the collection."));
         return;
       }
-      const sure = await backend.confirm(deleteQuestion(preview, t), { yes: t("Delete"), no: t("Cancel"), title });
+      const sure = await backend.confirm(deleteQuestion(preview, removals, t), { yes: t("Delete"), no: t("Cancel"), title });
       if (!sure || !open.current) return;
       const progress = (done: number) => {
         if (open.current) setSaid(t("Deleting {done} of {total}…", { done, total: ids.length }));
@@ -256,7 +255,7 @@ export function AllDuplicates({ readOnly, generation, onWrote, onFailed, onClose
       let failure: string | null = null;
       try {
         await removeInSlices(
-          ids,
+          removals,
           async (slice) => {
             addRemovedDuplicates(files, await backend.edits.removeDuplicatesAndDeleteFiles(slice));
           },

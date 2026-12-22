@@ -43,9 +43,11 @@ export interface DualHeadProps {
   onBeatSync: () => void;
   /** BEAT SYNC is lit. */
   synced: boolean;
+  /** AUTOMIX keeps the two decks together, so BEAT SYNC cannot be pressed. */
+  syncLocked?: boolean;
   isMaster: boolean;
   onMaster: (() => void) | undefined;
-  /** Deck 1's Play queue button, in the free cell above the readouts. */
+  /** Deck 1's Play queue and AUTOMIX buttons, in the free cell above the readouts. */
   queueToggle?: ReactNode;
 }
 
@@ -58,7 +60,7 @@ export interface DualHeadProps {
  * it there, and the row itself is the same either way up.
  */
 export const DualHead = memo(function DualHead({
-  track, positionSource, total, sleeve, keyControl, bpmX100, baseBpmX100, onBpmChange, onBeatSync, synced, isMaster, onMaster, queueToggle,
+  track, positionSource, total, sleeve, keyControl, bpmX100, baseBpmX100, onBpmChange, onBeatSync, synced, syncLocked = false, isMaster, onMaster, queueToggle,
 }: DualHeadProps) {
   const tip = useTooltip();
   return (
@@ -108,13 +110,15 @@ export const DualHead = memo(function DualHead({
           aria-label="Beat sync"
           aria-pressed={synced}
           data-on={synced ? "" : undefined}
-          disabled={!track}
+          disabled={!track || syncLocked}
           title={tip(
-            isMaster
-              ? "This deck is the master; sync the other one to it."
-              : synced
-                ? "Following the master's tempo; press to stop."
-                : "Match this deck to the master's tempo and bar, and keep its tempo.",
+            syncLocked
+              ? "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat."
+              : isMaster
+                ? "This deck is the master; sync the other one to it."
+                : synced
+                  ? "Following the master's tempo; press to stop."
+                  : "Match this deck to the master's tempo and bar, and keep its tempo.",
           )}
           onClick={onBeatSync}
         >

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { AllDuplicateGroup, AllDuplicateTrack } from "@/ipc/types";
+import type { AllDuplicateGroup, AllDuplicateTrack, DuplicateRemoval } from "@/ipc/types";
 import {
   addRemovedDuplicates, allButBest, deleteQuestion, formatSize, groupKey, keepListed, needsByteComparison, qualityOf,
-  removedDuplicatesFiles, tickedTotals, type RemovedDuplicatesSofar,
+  removalsOf, removedDuplicatesFiles, tickedTotals, type RemovedDuplicatesSofar,
 } from "./allDuplicates";
 import { removedFilesReport } from "./bulkJobs";
 
@@ -87,6 +87,28 @@ describe("keepListed", () => {
   });
 });
 
+describe("removalsOf", () => {
+  const groups = [group(track("a1"), track("a2"), track("a3")), group(track("b1"), track("b2"))];
+
+  it("names the best copy left in the same group as the one that stays", () => {
+    expect(removalsOf(groups, allButBest(groups))).toEqual([
+      { track: "a2", keep: "a1" }, { track: "a3", keep: "a1" }, { track: "b2", keep: "b1" },
+    ]);
+    // The best one is ticked by hand: the next one that is not ticked stays.
+    expect(removalsOf(groups, new Set(["a1", "a3"]))).toEqual([{ track: "a1", keep: "a2" }, { track: "a3", keep: "a2" }]);
+  });
+
+  it("names no copy for a group that is ticked whole", () => {
+    expect(removalsOf(groups, new Set(["a3", "b1", "b2"]))).toEqual([
+      { track: "a3", keep: "a1" }, { track: "b1", keep: null }, { track: "b2", keep: null },
+    ]);
+  });
+
+  it("sends nothing for a tick that is not listed", () => {
+    expect(removalsOf(groups, new Set(["gone"]))).toEqual([]);
+  });
+});
+
 describe("needsByteComparison", () => {
   it("is for a group with two files of the same size on the disk", () => {
     expect(needsByteComparison(group(track("a"), track("b")))).toBe(true);
@@ -165,29 +187,40 @@ describe("qualityOf", () => {
 });
 
 describe("deleteQuestion", () => {
-  const MEANS = "The tracks leave the collection and every playlist. Their files are deleted from the disk for good and do not go to the Recycle Bin or Trash. This can’t be undone.";
+  const GO = "The tracks leave the collection and every playlist. Their files are deleted from the disk for good and do not go to the Recycle Bin or Trash. This can’t be undone.";
+  const MOVE = "Playlists and cues move to the copy that stays, where it has room for them.";
+  const LOST = "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.";
+  const MEANS = `${GO} ${MOVE}`;
+  /** Every ticked track has a copy that stays. */
+  const stays: DuplicateRemoval[] = [{ track: "a2", keep: "a1" }];
 
   it("asks with the number of tracks and the size in GB", () => {
-    expect(deleteQuestion({ tracks: 37, files: 37, bytes: Math.round(1.8 * GB), kept: 0 }, t))
+    expect(deleteQuestion({ tracks: 37, files: 37, bytes: Math.round(1.8 * GB), kept: 0 }, stays, t))
       .toBe(`Delete 37 tracks permanently (1.8 GB)? ${MEANS}`);
   });
 
   it("asks with the size in MB below 1 GB", () => {
-    expect(deleteQuestion({ tracks: 2, files: 2, bytes: 512 * MB, kept: 0 }, t))
+    expect(deleteQuestion({ tracks: 2, files: 2, bytes: 512 * MB, kept: 0 }, stays, t))
       .toBe(`Delete 2 tracks permanently (512 MB)? ${MEANS}`);
   });
 
   it("asks about one track in the singular", () => {
-    expect(deleteQuestion({ tracks: 1, files: 1, bytes: 12 * MB, kept: 0 }, t)).toBe(
-      "Delete 1 track permanently (12 MB)? The track leaves the collection and every playlist. Its file is deleted from the disk for good and does not go to the Recycle Bin or Trash. This can’t be undone.",
+    expect(deleteQuestion({ tracks: 1, files: 1, bytes: 12 * MB, kept: 0 }, stays, t)).toBe(
+      "Delete 1 track permanently (12 MB)? The track leaves the collection and every playlist. Its file is deleted from the disk for good and does not go to the Recycle Bin or Trash. This can’t be undone. Playlists and cues move to the copy that stays, where it has room for them.",
     );
   });
 
+  it("says so when no copy of a group stays to take over its playlists and cues", () => {
+    const asked = (removals: DuplicateRemoval[]) => deleteQuestion({ tracks: 2, files: 2, bytes: 512 * MB, kept: 0 }, removals, t);
+    expect(asked([{ track: "a1", keep: null }, { track: "a2", keep: null }])).toBe(`Delete 2 tracks permanently (512 MB)? ${GO} ${LOST}`);
+    expect(asked([...stays, { track: "b1", keep: null }])).toBe(`Delete 2 tracks permanently (512 MB)? ${GO} ${MOVE} ${LOST}`);
+  });
+
   it("says how many files stay because another track still uses them", () => {
-    expect(deleteQuestion({ tracks: 3, files: 2, bytes: 20 * MB, kept: 1 }, t)).toBe(
+    expect(deleteQuestion({ tracks: 3, files: 2, bytes: 20 * MB, kept: 1 }, stays, t)).toBe(
       `Delete 3 tracks permanently (20 MB)? ${MEANS} 1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.`,
     );
-    expect(deleteQuestion({ tracks: 9, files: 5, bytes: 20 * MB, kept: 4 }, t)).toBe(
+    expect(deleteQuestion({ tracks: 9, files: 5, bytes: 20 * MB, kept: 4 }, stays, t)).toBe(
       `Delete 9 tracks permanently (20 MB)? ${MEANS} 4 files stay on the disk because another track in the collection still uses them. They are not counted in the size.`,
     );
   });

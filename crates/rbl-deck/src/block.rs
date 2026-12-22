@@ -36,6 +36,12 @@ pub struct Block {
     pub generation: u32,
     /// Where its first frame sits in the track, in device-rate frames.
     pub position: u64,
+    /// The part of a frame past `position` it really starts at. Zero unless a
+    /// stretcher made it.
+    pub fraction: f32,
+    /// The tempo it was made at: how much of the track one of its frames
+    /// covers. 1.0 straight from the file.
+    pub tempo: f32,
     /// How many of `samples` are real. The last block of a track is short.
     pub frames: u16,
     /// Stereo, interleaved, at the device rate.
@@ -44,7 +50,12 @@ pub struct Block {
 
 impl Block {
     pub fn empty(generation: u32, position: u64) -> Self {
-        Self { generation, position, frames: 0, samples: [0.0; BLOCK_FRAMES * 2] }
+        Self { generation, position, fraction: 0.0, tempo: 1.0, frames: 0, samples: [0.0; BLOCK_FRAMES * 2] }
+    }
+
+    /// Where the edge before frame `offset` sits in the track.
+    pub fn place(&self, offset: usize) -> f64 {
+        self.position as f64 + f64::from(self.fraction) + offset as f64 * f64::from(self.tempo)
     }
 
     /// The interleaved samples that are real.
@@ -82,5 +93,14 @@ mod tests {
         let mut block = Block::empty(1, 0);
         block.frames = u16::MAX;
         assert_eq!(block.filled().len(), BLOCK_FRAMES * 2);
+    }
+
+    #[test]
+    fn a_place_in_a_block_is_counted_at_the_tempo_it_was_made_at() {
+        let mut block = Block::empty(1, 1_000);
+        assert!((block.place(256) - 1_256.0).abs() < 1e-9);
+        block.fraction = 0.5;
+        block.tempo = 1.25;
+        assert!((block.place(256) - 1_320.5).abs() < 1e-9);
     }
 }

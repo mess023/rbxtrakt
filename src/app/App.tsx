@@ -90,6 +90,7 @@ import { QueuePanel } from "@/views/browser/QueuePanel";
 import { markPlayed, nextUnplayed, QUEUE_LIMIT, queueRows, type QueueEntry } from "@/lib/playQueue";
 import { PAGE_SIZE } from "@/lib/rowCache";
 import { columnContextFor, useColumns, type ColumnContext } from "@/store/useColumns";
+import { useAutomix, type AutomixLoad } from "@/store/useAutomix";
 import { useExplorer } from "@/store/useExplorer";
 import { explorerPath, hasLooseId, importLoose, isLooseId } from "@/lib/explorer";
 import { childrenOf, containerOf, createdNode, HISTORY_EXPORT_PREFIX, insertionFor, isHistorySession, subtreeIds, withSources } from "@/lib/tree";
@@ -304,7 +305,12 @@ function AppBody() {
   const [queueOpen, setQueueOpen] = useState(restored.queueOpen);
   const [queue, setQueue] = useState<QueueEntry[]>(restored.queue);
   const [playQueue, setPlayQueue] = useState(restored.playQueue);
-  const togglePlayQueue = useCallback(() => setPlayQueue((on) => !on), []);
+  // One of the two at most: both decide what the queue's next track does.
+  const [automix, setAutomix] = useState(restored.automix);
+  const togglePlayQueue = useCallback(() => {
+    setPlayQueue(!playQueue);
+    if (!playQueue) setAutomix(false);
+  }, [playQueue]);
   // The queue row being dragged, which PLAYER 1 takes as a drop.
   const [queueDrag, setQueueDrag] = useState<string | null>(null);
   // Closed unless it was open at exit; browseSetting.xml records
@@ -426,6 +432,14 @@ function AppBody() {
     }),
     [],
   );
+  // BEAT SYNC goes out with AUTOMIX on, rather than wait behind it: a deck that
+  // followed again when AUTOMIX goes off would jump off its tempo ramp.
+  const toggleAutomix = useCallback(() => {
+    setAutomix(!automix);
+    if (automix) return;
+    setPlayQueue(false);
+    setSync((s) => ({ ...s, on: { a: false, b: false } }));
+  }, [automix]);
   const startedPlayingA = useCallback(() => setSync((s) => deckStartedPlaying(s, "a")), []);
   const [masterPlaybackA, setMasterPlaybackA] = useState<MasterPlayback | null>(null);
   const [masterPlaybackB, setMasterPlaybackB] = useState<MasterPlayback | null>(null);
@@ -832,6 +846,7 @@ function AppBody() {
       void getBackend().then(backend => backend.deckPause("b")).catch(error => refuse(errorMessage(error)));
     }
     setLayout(next);
+    if (deckCount(next) < 2) setAutomix(false);
   }, [layout, refuse]);
   const deviceLibraryError = useEventCallback((text: string) => refuse(t(text)));
   const deviceLibraries = useDeviceLibraries(devices, deviceLibraryError);
@@ -1814,8 +1829,11 @@ function AppBody() {
    * PLAYER 1, or Play queue at the end of a track. The entry is marked played
    * as it starts, so Play queue never picks the playing one again; one that
    * will not load is marked too, and the deck says why. True once it plays.
+   *
+   * With AUTOMIX on, a mix may have left the crossfader at deck 2. It comes
+   * back when that deck is silent, or is to stop for this track (`alone`).
    */
-  const playFromQueue = useEventCallback(async (entry: QueueEntry, play = true): Promise<boolean> => {
+  const playFromQueue = useEventCallback(async (entry: QueueEntry, play = true, alone = false): Promise<boolean> => {
     // FULL BROWSER draws no deck to load into; nothing is marked.
     if (deckCount(layout) === 0) {
       refuse(t("Choose a layout with PLAYER 1 to play from the queue."));
@@ -1834,6 +1852,9 @@ function AppBody() {
       if (again) await freshLoadA(prior, entry.row.id);
       await whenLoaded("a", entry.row.id);
       setPlaying("a", true);
+      if (automix && (alone || deckControls("b")?.playing() !== true)) {
+        void getBackend().then((backend) => Promise.all([backend.setCrossfade(0), backend.deckPause("b")])).catch(() => undefined);
+      }
       return true;
     } catch {
       // The deck shows why the file would not open.
@@ -1860,21 +1881,41 @@ function AppBody() {
   // With Play queue on, the queue replaces the list's own continuation. FULL
   // BROWSER has no deck on screen, so the queue waits there.
   const trackEndedA = useEventCallback(async () => {
+    // AUTOMIX has its own next track, on the other deck: see `useAutomix`.
+    if (automix) return;
     if (playQueue) {
       if (deckCount(layout) > 0) await playNextInQueue();
     } else await continuePlaylist();
   });
 
-  // A queue row dropped on PLAYER 1 plays from the queue; a track from a
-  // list loads as it always has.
+  const loadForAutomix = useEventCallback(async (deck: DeckId, row: RowDto): Promise<AutomixLoad> => {
+    const before = loadRequest.current[deck];
+    if (deck === "a" ? await openInDeckA(row) : await loadOnto("b", setPlayerTrackB, row)) return "loaded";
+    // `loadOnto` counts one load; more means another load took over.
+    return loadRequest.current[deck] === before + 1 ? "refused" : "other";
+  });
+  const { skipNext: skipAutomix, cueNext: cueAutomix } = useAutomix({
+    on: automix,
+    queue,
+    tracks: { a: playerTrack, b: playerTrackB },
+    intents: loadIntents,
+    doubleHalf: prefs.preferences.advanced.syncDoubleHalf,
+    deck: (deck) => (deck === "a" ? syncA : syncB).current(),
+    load: loadForAutomix,
+    onPlayed: (id) => setQueue((list) => markPlayed(list, [id])),
+  });
+
+  // A queue row dropped on PLAYER 1 plays from the queue, or with AUTOMIX on
+  // is mixed in next when only PLAYER 2 plays; a track from a list loads as it
+  // always has.
   const dropOnDeckA = useMemo(() => {
     if (queueDrag === null) return loadDroppedInto.a;
     return () => {
       const entry = queue.find((item) => item.id === queueDrag);
       setQueueDrag(null);
-      if (entry) void playFromQueue(entry);
+      if (entry && !cueAutomix("a", entry)) void playFromQueue(entry);
     };
-  }, [queueDrag, queue, loadDroppedInto.a, playFromQueue]);
+  }, [queueDrag, queue, loadDroppedInto.a, playFromQueue, cueAutomix]);
 
   // Tracks dragged from a list into the queue, before row `at`. Nothing is
   // written: the queue is not part of the library.
@@ -1895,7 +1936,7 @@ function AppBody() {
       (error: unknown) => refuse(error instanceof Error ? error.message : t("Those tracks could not be added to the queue.")),
     );
   }, [draggedTracks, queue.length, refuse, t]);
-  const playQueueEntry = useCallback((entry: QueueEntry) => { void playFromQueue(entry); }, [playFromQueue]);
+  const playQueueEntry = useCallback((entry: QueueEntry) => { void playFromQueue(entry, true, true); }, [playFromQueue]);
 
   /**
    * The track skip buttons on deck 1. rekordbox loads the row with the deck's
@@ -1904,10 +1945,12 @@ function AppBody() {
    * always plays [OBS rekordbox 7.2.19 static].
    */
   const skipTrackA = useCallback((direction: "previous" | "next", playing: boolean) => {
-    // With Play queue on, next goes to the queue, as the end of a track does.
-    if (direction === "next" && playQueue && deckCount(layout) > 0) void playNextInQueue(playing);
+    // With Play queue or AUTOMIX on, next goes to the queue, as the end of a
+    // track does. AUTOMIX starts it on the other deck, without a mix.
+    if (direction === "next" && automix && skipAutomix("a")) return;
+    if (direction === "next" && (playQueue || automix) && deckCount(layout) > 0) void playNextInQueue(playing);
     else void loadAdjacentRow(direction, playing);
-  }, [loadAdjacentRow, playNextInQueue, playQueue, layout]);
+  }, [loadAdjacentRow, playNextInQueue, playQueue, automix, skipAutomix, layout]);
 
   useEffect(() => {
     let live = true;
@@ -3787,8 +3830,9 @@ function AppBody() {
       queueOpen,
       queue,
       playQueue,
+      automix,
     });
-  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queue, playQueue]);
+  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queue, playQueue, automix]);
 
   // The last screen, handed to the table until the backend answers. Dropped as
   // soon as the library is up, so a stale row cannot outlive its replacement —
@@ -3958,6 +4002,9 @@ function AppBody() {
             onSkipTrack={skipTrackA}
             playQueue={playQueue}
             onPlayQueue={togglePlayQueue}
+            automix={automix}
+            onAutomix={toggleAutomix}
+            syncLocked={automix}
             selectedTrackId={selectedRow?.id ?? null}
             transportSlot={deckCount(layout) > 1 ? transportA : null}
             dual={deckCount(layout) > 1}
@@ -4019,6 +4066,7 @@ function AppBody() {
               onLoadedTrack={reportLoaded.b}
               onMasterPlayback={setMasterPlaybackB}
               onSyncToggle={toggleSync.b}
+              syncLocked={automix}
               leaderBpmX100={syncMaster === "b" ? null : leaderBpmX100}
               onPlayingBpm={reportPlayingBpm.b}
               publishGridFollow={publishGridFollow.b}

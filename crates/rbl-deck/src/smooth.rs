@@ -46,12 +46,17 @@ impl Smoothed {
     /// The gain for one frame, having moved it towards `target`.
     pub fn step(&mut self, target: f32) -> f32 {
         let gap = target - self.at;
-        if gap.abs() < ARRIVED {
-            self.at = target;
-        } else {
-            self.at = target - gap * self.keep;
-        }
+        let next = target - gap * self.keep;
+        // Near 1.0 a step gets too small for a float long before `ARRIVED`:
+        // one that goes nowhere has arrived as well.
+        let stuck = next.to_bits() == self.at.to_bits();
+        self.at = if stuck || gap.abs() < ARRIVED { target } else { next };
         self.at
+    }
+
+    /// To `to` at once, where there is no sound yet for a step to be heard in.
+    pub fn jump(&mut self, to: f32) {
+        self.at = to;
     }
 
     /// Where it is now, without moving it.
@@ -111,6 +116,17 @@ mod tests {
             gain.step(0.0);
         }
         assert_eq!(gain.value(), 0.0);
+    }
+
+    #[test]
+    fn it_settles_exactly_on_one_from_either_side() {
+        for from in [0.95, 1.05] {
+            let mut gain = Smoothed::new(from, RATE);
+            for _ in 0..RATE as usize / 5 {
+                gain.step(1.0);
+            }
+            assert_eq!(gain.value(), 1.0, "from {from}");
+        }
     }
 
     #[test]

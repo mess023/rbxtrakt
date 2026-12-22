@@ -51,6 +51,8 @@ pub struct DeckTickDto {
     pub load_id: u64,
     /// How fast the deck is playing, as a multiple of the file's own speed.
     pub tempo: f32,
+    /// Whether that speed is on its way along a tempo curve.
+    pub ramping: bool,
     /// Whether the pitch is held while that speed changes.
     pub master_tempo: bool,
     /// Semitones from the track's own key.
@@ -67,8 +69,8 @@ pub struct DeckTickDto {
     pub ended: bool,
 }
 
-/// Both decks, which is what one tick carries: about 200 bytes, well inside
-/// the 1 KB event cap.
+/// Both decks, which is what one tick carries: about 750 bytes, inside the
+/// 1 KB event cap.
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TickDto {
@@ -85,6 +87,12 @@ pub struct TickDto {
     pub reduction: f32,
     /// Whether this build can shift a key: the Rubber Band backend is in.
     pub shifts_key: bool,
+    /// The crossfader, 0 at deck A and 1 at deck B, where it was last put: by
+    /// hand or by an automatic mix.
+    pub crossfade: f32,
+    /// The automatic mix the engine holds, or 0; see `automix_arm`.
+    pub automix_id: u64,
+    pub automix_running: bool,
 }
 
 impl TickDto {
@@ -99,6 +107,7 @@ impl TickDto {
             loaded: false,
             load_id: 0,
             tempo: 1.0,
+            ramping: false,
             master_tempo: false,
             key_shift: 0,
             start_in_frames: 0,
@@ -116,6 +125,9 @@ impl TickDto {
             master: 1.0,
             reduction: 0.0,
             shifts_key: Engine::shifts_key(),
+            crossfade: 0.5,
+            automix_id: 0,
+            automix_running: false,
         }
     }
 }
@@ -533,6 +545,7 @@ pub fn tick_of(snapshot: &rbl_deck::Snapshot, master: &rbl_deck::Master) -> Tick
         loaded: s.loaded,
         load_id: s.load_id,
         tempo: s.tempo,
+        ramping: s.ramping,
         master_tempo: s.master_tempo,
         key_shift: s.key_shift,
         start_in_frames: s.start_in_frames,
@@ -551,6 +564,9 @@ pub fn tick_of(snapshot: &rbl_deck::Snapshot, master: &rbl_deck::Master) -> Tick
         master: master.gain(),
         reduction: master.reduction_db(),
         shifts_key: Engine::shifts_key(),
+        crossfade: snapshot.crossfade,
+        automix_id: snapshot.automix_id,
+        automix_running: snapshot.automix_running,
     }
 }
 
@@ -561,6 +577,30 @@ pub fn deck_of(name: &str) -> Deck {
         "b" | "B" => Deck::B,
         _ => Deck::A,
     }
+}
+
+/// The interface's plan for a mix as the engine takes it, or what is wrong
+/// with it. Not `deck_of`: a name it does not know would mix the wrong way.
+pub fn mix_of(plan: crate::dto::AutomixPlanDto) -> Result<rbl_deck::AutomixPlan, &'static str> {
+    let from = match plan.from.as_str() {
+        "a" => Deck::A,
+        "b" => Deck::B,
+        _ => return Err("there is no such deck"),
+    };
+    let curve = |points: Vec<crate::dto::TempoPointDto>| points.into_iter().map(|p| (p.ms, p.tempo)).collect::<Vec<_>>();
+    let plan = rbl_deck::AutomixPlan {
+        id: plan.id,
+        from,
+        from_load: plan.from_load_id,
+        to_load: plan.to_load_id,
+        start_ms: plan.start_ms,
+        entry_ms: plan.entry_ms,
+        fade_ms: plan.fade_ms,
+        from_curve: curve(plan.from_curve),
+        to_curve: curve(plan.to_curve),
+    };
+    plan.check()?;
+    Ok(plan)
 }
 
 #[cfg(test)]
@@ -632,6 +672,60 @@ mod tests {
         assert_eq!(held.ceiling_db, rbl_deck::MIN_CEILING_DB);
         assert_eq!(held.release_ms, 250.0);
         assert_eq!(held.input_gain_db, 6.0);
+    }
+
+    /// The plan as it comes over IPC, with one of its fields changed.
+    fn sent(name: &str, value: serde_json::Value) -> Result<rbl_deck::AutomixPlan, &'static str> {
+        let mut plan = serde_json::json!({
+            "id": 5, "from": "b", "fromLoadId": 3, "toLoadId": 4,
+            "startMs": null, "entryMs": 100.5, "fadeMs": 0,
+            "fromCurve": [], "toCurve": [{ "ms": 100.5, "tempo": 1 }],
+        });
+        plan[name] = value;
+        mix_of(serde_json::from_value(plan).unwrap())
+    }
+
+    #[test]
+    fn an_automix_plan_arrives_as_it_was_sent() {
+        let plan = sent("startMs", serde_json::json!(2_000.25)).unwrap();
+        assert_eq!((plan.id, plan.from, plan.from_load, plan.to_load), (5, Deck::B, 3, 4));
+        assert_eq!((plan.start_ms, plan.entry_ms, plan.fade_ms), (Some(2_000.25), 100.5, 0.0));
+        assert_eq!((plan.from_curve, plan.to_curve), (Vec::new(), vec![(100.5, 1.0)]));
+        assert_eq!(sent("id", serde_json::json!(6)).unwrap().start_ms, None, "a mix for when the track has played out");
+    }
+
+    #[test]
+    fn an_automix_plan_that_makes_no_sense_is_refused() {
+        for (name, value) in [
+            ("id", serde_json::json!(0)),
+            ("from", serde_json::json!("c")),
+            ("toLoadId", serde_json::json!(0)),
+            ("entryMs", serde_json::json!(-1)),
+            ("toCurve", serde_json::json!([])),
+            ("toCurve", serde_json::json!([{ "ms": 0, "tempo": 3 }])),
+            ("toCurve", serde_json::json!([{ "ms": 9, "tempo": 1 }, { "ms": 8, "tempo": 1 }])),
+        ] {
+            assert!(sent(name, value).is_err(), "a wrong {name} was let through");
+        }
+    }
+
+    #[test]
+    fn a_tick_says_which_automix_is_held_and_where_the_crossfader_is() {
+        let engine = Engine::with_sink(
+            |render| Ok(Arc::new(rbl_deck::NullSink::new(44_100, render)) as Arc<dyn Sink>),
+            &(Arc::new(|_: DeckEvent| {}) as rbl_deck::EventSink),
+        )
+        .unwrap();
+        engine.mixer().set_crossfade(0.25);
+        let mut snapshot = engine.snapshot();
+        let tick = tick_of(&snapshot, engine.master());
+        assert_eq!((tick.crossfade, tick.automix_id, tick.automix_running, tick.a.ramping), (0.25, 0, false, false));
+        (snapshot.automix_id, snapshot.automix_running, snapshot.b.ramping) = (9, true, true);
+        let tick = serde_json::to_value(tick_of(&snapshot, engine.master())).unwrap();
+        assert_eq!(tick["automixId"], 9);
+        assert_eq!(tick["automixRunning"], true);
+        assert_eq!(tick["b"]["ramping"], true);
+        assert_eq!(tick["crossfade"], 0.25);
     }
 
     #[test]

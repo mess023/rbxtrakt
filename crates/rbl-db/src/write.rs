@@ -99,6 +99,14 @@ use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 
 use crate::{is_rekordbox_running, DbError, Library, OpenMode, Result};
 
+/// How close to a memory cue of the kept copy a deleted copy's memory cue
+/// counts as the same one, in milliseconds; for two loops, both ends.
+const SAME_MEMORY_CUE_MS: u64 = 50;
+
+/// The memory cues and loops a track can have; the app's own cue commands
+/// refuse one more.
+const MEMORY_CUE_LIMIT: usize = 10;
+
 /// Tables whose `rb_local_usn` participates in the shared counter.
 const USN_TABLES: &[&str] = &[
     "djmdMixerParam",
@@ -1088,6 +1096,11 @@ impl CueRow {
         CUE_STATE.iter().position(|c| *c == name).and_then(|i| self.values.get(i))
     }
 
+    /// A column as the index reads it: NULL and text that is no number are 0.
+    fn number(&self, name: &str) -> i64 {
+        crate::details::number_value(self.column(name).unwrap_or(&Value::Null))
+    }
+
     fn live(&self) -> bool {
         !matches!(self.column("rb_local_deleted"), Some(Value::Integer(1)))
     }
@@ -1115,13 +1128,12 @@ impl CueRow {
     /// NULL and unrepresentable points read as zero, as the cue display does;
     /// the snapshot's stored values are never changed by this interpretation.
     pub fn memory_entry(&self) -> Option<(&str, u32, u32)> {
-        let number = |name| crate::details::number_value(self.column(name).unwrap_or(&Value::Null));
-        let kind = u8::try_from(number("Kind")).unwrap_or(0);
+        let kind = u8::try_from(self.number("Kind")).unwrap_or(0);
         if !matches!(self.column("rb_local_deleted"), Some(Value::Integer(0)))
             || !matches!(kind, 0 | 4) {
             return None;
         }
-        let point = |name| u32::try_from(number(name).max(0)).unwrap_or(0);
+        let point = |name| u32::try_from(self.number(name).max(0)).unwrap_or(0);
         Some((&self.id, point("InMsec"), point("OutMsec")))
     }
 
@@ -6462,17 +6474,47 @@ impl Writer {
     /// affected playlist closes its gaps once, and the USN is counted up from
     /// one read. A track that is not live is skipped, as it is there.
     pub fn delete_tracks(&mut self, contents: &[String]) -> Result<Changed> {
-        self.delete_tracks_expected(contents, None)
+        self.delete_tracks_expected(contents, None, &[])
+    }
+
+    /// [`Writer::delete_tracks`] for copies of tracks that stay: each pair in
+    /// `handovers` is a track of `contents` and the copy that takes over its
+    /// playlists and cues. That happens in the same transaction, before the
+    /// tracks go, so the library never holds one without the other.
+    ///
+    /// - In every ordinary playlist the deleted copy is in and the kept one
+    ///   is not, the kept copy takes its place, the first one when it is
+    ///   there more than once. An intelligent playlist holds what its rule
+    ///   admits, so nothing is written to one.
+    /// - A hot cue goes to the kept copy when that pad is empty there. A
+    ///   memory cue goes when the kept copy has none within 50 ms of it, and
+    ///   a memory loop when it has no loop with both ends that close, in
+    ///   track order up to the ten a track can have. A cue past the kept
+    ///   copy's end is left out; a loop that only ends past it is cut to it.
+    /// - Nothing the kept copy already has is changed.
+    ///
+    /// Pairs are worked off in order: of two copies that hand over to the
+    /// same track, the first one's place and cues win. A copy that is not
+    /// live hands over nothing. Refused with [`DbError::Conflict`], writing
+    /// nothing, when a copy that should stay is not live or is itself in
+    /// `contents`.
+    pub fn delete_tracks_handing_over(&mut self, contents: &[String], handovers: &[(String, String)]) -> Result<Changed> {
+        self.delete_tracks_expected(contents, None, handovers)
     }
 
     /// Companion removal verifies library identity and exact paths inside the
     /// deletion transaction. Retrying already tombstoned tracks is safe.
     pub fn delete_tracks_checked(&mut self, library_id: &str, tracks: &[(String, String)]) -> Result<Changed> {
         let ids: Vec<_> = tracks.iter().map(|(id, _)| id.clone()).collect();
-        self.delete_tracks_expected(&ids, Some((library_id, tracks)))
+        self.delete_tracks_expected(&ids, Some((library_id, tracks)), &[])
     }
 
-    fn delete_tracks_expected(&mut self, contents: &[String], expected: Option<(&str, &[(String, String)])>) -> Result<Changed> {
+    fn delete_tracks_expected(
+        &mut self,
+        contents: &[String],
+        expected: Option<(&str, &[(String, String)])>,
+        handovers: &[(String, String)],
+    ) -> Result<Changed> {
         use std::collections::BTreeSet;
 
         self.prepare()?;
@@ -6499,6 +6541,8 @@ impl Writer {
             }
         }
 
+        let handed_over = hand_over(&tx, &mut self.rng, contents, handovers, &stamp)?;
+
         let mut memberships: Vec<String> = Vec::new();
         let mut playlists: BTreeSet<String> = BTreeSet::new();
         for chunk in contents.chunks(500) {
@@ -6518,7 +6562,7 @@ impl Writer {
 
         let start = next_usn(&tx)?;
         let mut next = start;
-        let mut rows = 0;
+        let mut rows = handed_over;
         let take = |next: &mut i64| -> Result<i64> {
             let used = *next;
             *next = used.checked_add(1).ok_or_else(|| DbError::WriteRefused("local update counter overflow".into()))?;
@@ -8247,6 +8291,183 @@ fn cue_rows_where(conn: &Connection, filter: &str, value: &str) -> Result<Vec<Cu
         Ok(CueRow { id: r.get(0)?, values })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// The hand-over of [`Writer::delete_tracks_handing_over`], inside its
+/// transaction. `leaving` is every track the call deletes. Answers how many
+/// rows it added.
+fn hand_over(
+    conn: &Connection,
+    rng: &mut Rng,
+    leaving: &[String],
+    handovers: &[(String, String)],
+    stamp: &str,
+) -> Result<usize> {
+    if handovers.is_empty() {
+        return Ok(0);
+    }
+    let leaving: std::collections::HashSet<&str> = leaving.iter().map(String::as_str).collect();
+    for (_, keep) in handovers {
+        if leaving.contains(keep.as_str()) {
+            return Err(DbError::Conflict(
+                "The copy that should stay is itself marked for deletion, so its duplicates were not deleted.".to_owned(),
+            ));
+        }
+        if !content_exists(conn, keep)? {
+            return Err(DbError::Conflict(
+                "The copy that should stay is no longer in the collection, so its duplicates were not deleted.".to_owned(),
+            ));
+        }
+    }
+    // Read once and counted up from there: this transaction is the only writer.
+    let start = next_usn(conn)?;
+    let mut next = start;
+    let mut rows = 0;
+    for (from, keep) in handovers {
+        if content_exists(conn, from)? {
+            rows += hand_over_playlists(conn, rng, from, keep, stamp, &mut next)?;
+            rows += hand_over_cues(conn, rng, from, keep, stamp, &mut next)?;
+        }
+    }
+    if next > start {
+        set_counter(conn, next - 1)?;
+    }
+    Ok(rows)
+}
+
+/// Puts `keep` in `from`'s place in every ordinary playlist that holds
+/// `from` and not `keep`. The new row has the `TrackNo` of `from`'s, whose
+/// own row the caller deletes before it renumbers the playlist.
+fn hand_over_playlists(
+    conn: &Connection,
+    rng: &mut Rng,
+    from: &str,
+    keep: &str,
+    stamp: &str,
+    next: &mut i64,
+) -> Result<usize> {
+    let mut stmt = conn.prepare(
+        "SELECT s.PlaylistID, MIN(s.TrackNo)
+         FROM djmdSongPlaylist s JOIN djmdPlaylist p ON p.ID = s.PlaylistID
+         WHERE s.ContentID = ?1 AND s.rb_local_deleted = 0 AND p.rb_local_deleted = 0
+           AND p.Attribute IS NOT ?3 AND p.Attribute IS NOT ?4
+           AND NOT EXISTS (SELECT 1 FROM djmdSongPlaylist k
+                           WHERE k.ContentID = ?2 AND k.PlaylistID = s.PlaylistID AND k.rb_local_deleted = 0)
+         GROUP BY s.PlaylistID",
+    )?;
+    let places: Vec<(String, i64)> = stmt
+        .query_map(params![from, keep, ATTRIBUTE_SMART, ATTRIBUTE_FOLDER], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut rows = 0;
+    for (playlist, track_no) in places {
+        let (row_id, uuid) = (rng.uuid4(), rng.uuid4());
+        rows += conn.execute(
+            "INSERT INTO djmdSongPlaylist
+                (ID, PlaylistID, ContentID, TrackNo, UUID,
+                 rb_data_status, rb_local_data_status, rb_local_deleted, rb_local_synced,
+                 usn, rb_local_usn, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 0, 0, 0, 0, NULL, ?6, ?7, ?7)",
+            params![row_id, playlist, keep, track_no, uuid, *next, stamp],
+        )?;
+        *next += 1;
+    }
+    Ok(rows)
+}
+
+/// Copies the cues of `from` that `keep` has room for; the rules are those
+/// of [`Writer::delete_tracks_handing_over`]. The new rows have the shape of
+/// [`Writer::add_cue`]'s: the MPEG frame and seek columns say where the cue
+/// is in the other copy's file, so they are not taken over. The rows of
+/// `from` stay as they are, as every delete leaves them.
+fn hand_over_cues(
+    conn: &Connection,
+    rng: &mut Rng,
+    from: &str,
+    keep: &str,
+    stamp: &str,
+    next: &mut i64,
+) -> Result<usize> {
+    const LIVE: &str = "ContentID = ?1 AND rb_local_deleted = 0";
+    let mut cues = cue_rows_where(conn, LIVE, from)?;
+    if cues.is_empty() {
+        return Ok(0);
+    }
+    // In track order, so that the limit leaves out the last ones.
+    cues.sort_by_key(|row| row.number("InMsec"));
+    let held = cue_rows_where(conn, LIVE, keep)?;
+    let (owner, length): (Option<String>, Value) =
+        conn.query_row("SELECT UUID, Length FROM djmdContent WHERE ID = ?1", [keep], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    // `Length` is whole seconds with the rest cut off, so only what lies past
+    // the next second is surely past the end, and only `Length` itself is
+    // surely not. Without a length nothing is past the end.
+    let seconds = crate::details::number_value(&length);
+    let end_ms = if seconds > 0 { seconds.saturating_add(1).saturating_mul(1000) } else { i64::MAX };
+    let mut pads: std::collections::HashSet<u8> = held.iter().filter_map(CueRow::hot_kind).collect();
+    // What `keep` had before this copy: two cues of one copy that are close
+    // together both go.
+    let memory: Vec<(i64, i64)> =
+        held.iter().filter_map(CueRow::memory_entry).map(|(_, from, to)| (i64::from(from), i64::from(to))).collect();
+    let mut room = MEMORY_CUE_LIMIT.saturating_sub(memory.len());
+    let mut active_loop = held.iter().any(|row| row.number("Kind") == 4);
+    let mut rows = 0;
+    for cue in cues {
+        let start = cue.number("InMsec").max(0);
+        // A deck plays a loop with its end past the file's to the end of the
+        // track and stops there, so such an end goes back to the last whole
+        // second. A loop that starts after that has nothing left to repeat.
+        let out = cue.number("OutMsec");
+        let shortened = (out >= end_ms).then_some(end_ms - 1_000);
+        if start >= end_ms || shortened.is_some_and(|end| end <= start) {
+            continue;
+        }
+        let end = shortened.unwrap_or(out);
+        let kind = if let Some(pad) = cue.hot_kind() {
+            if !pads.insert(pad) {
+                continue;
+            }
+            pad
+        } else if cue.memory_entry().is_some() {
+            // A plain cue and a loop at one place are two cues.
+            let there = memory.iter().any(|&(from, to)| {
+                from.abs_diff(start) <= SAME_MEMORY_CUE_MS
+                    && (to > from) == (end > start)
+                    && (to <= from || to.abs_diff(end) <= SAME_MEMORY_CUE_MS)
+            });
+            if room == 0 || there {
+                continue;
+            }
+            room -= 1;
+            // A track has one Active Loop: a second one goes as a plain loop.
+            if cue.number("Kind") == 4 && !active_loop {
+                active_loop = true;
+                4
+            } else {
+                0
+            }
+        } else {
+            continue;
+        };
+        let (id, uuid) = (unused_id_in(conn, rng, "djmdCue", MAX_CUE_ID)?, rng.uuid4());
+        rows += conn.execute(
+            "INSERT INTO djmdCue
+                (ID, ContentID, InMsec, InFrame, InMpegFrame, InMpegAbs,
+                 OutMsec, OutFrame, OutMpegFrame, OutMpegAbs,
+                 Kind, Color, ColorTableIndex, ActiveLoop, Comment, BeatLoopSize,
+                 CueMicrosec, ContentUUID, UUID,
+                 rb_data_status, rb_local_data_status, rb_local_deleted, rb_local_synced,
+                 usn, rb_local_usn, created_at, updated_at)
+             SELECT ?1, ?2, InMsec, 0, 0, 0,
+                    COALESCE(?9, OutMsec), NULL, NULL, NULL,
+                    ?3, Color, ColorTableIndex, ActiveLoop, Comment,
+                    CASE WHEN ?9 IS NULL THEN BeatLoopSize ELSE 0 END,
+                    CueMicrosec, ?4, ?5,
+                    0, 0, 0, 0, NULL, ?6, ?7, ?7
+             FROM djmdCue WHERE ID = ?8",
+            params![id, keep, kind, owner, uuid, *next, stamp, cue.id, shortened],
+        )?;
+        *next += 1;
+    }
+    Ok(rows)
 }
 
 /// See [`Writer::cue_revision_conflict`].

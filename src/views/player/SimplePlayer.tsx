@@ -68,7 +68,7 @@ export interface SimplePlayerProps {
   onLoadSelected?: (() => void) | undefined;
   /** Whether the track has a waveform to draw, finished or being drawn. */
   drawn: boolean;
-  /** Deck 1's Play queue button, drawn after the title in the readout row. */
+  /** Deck 1's Play queue and AUTOMIX buttons, drawn after the title in the readout row. */
   queueToggle?: React.ReactNode;
 }
 

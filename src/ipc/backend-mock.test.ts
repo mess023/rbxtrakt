@@ -892,7 +892,7 @@ describe("mock All Duplicates", () => {
   it("removes only the tracks named and keeps a file that is still in use", async () => {
     const backend = createMockBackend({ trackCount: 20 });
     const before = (await backend.allDuplicates()).generation;
-    const removed = await backend.edits.removeDuplicatesAndDeleteFiles(["100009"]);
+    const removed = await backend.edits.removeDuplicatesAndDeleteFiles([{ track: "100009", keep: null }]);
     expect(removed.removed).toBe(1);
     expect(removed.deleted).toEqual([]);
     expect(removed.kept).toEqual(["/Users/mock/Music/Kestrel Vane/Low Tide Signal.mp3"]);
@@ -901,9 +901,35 @@ describe("mock All Duplicates", () => {
     expect((await backend.allDuplicates()).groups[2]?.tracks.map((track) => track.id)).toEqual(["100007", "100008"]);
 
     // A group left with one track is no longer a group of duplicates.
-    const rest = await backend.edits.removeDuplicatesAndDeleteFiles(["100008"]);
+    const rest = await backend.edits.removeDuplicatesAndDeleteFiles([{ track: "100008", keep: null }]);
     expect(rest.deleted).toEqual(["/Users/mock/Music/Kestrel Vane/Low Tide Signal.mp3"]);
     expect(rest.kept).toEqual([]);
     expect((await backend.allDuplicates()).groups.map((group) => group.title)).toEqual(["Glass Harbour", "Paper Lanterns"]);
+  });
+
+  it("hands playlists and cues to the copy that stays, and refuses one that does not", async () => {
+    const backend = createMockBackend({ trackCount: 20 });
+    await backend.edits.createPlaylist("Synthetic Set", TREE_ROOT);
+    const playlist = (await backend.playlistTree()).find((node) => node.name === "Synthetic Set")!.id;
+    await backend.edits.addTracksToPlaylist(playlist, ["100010", "100009", "100011"]);
+    await backend.edits.addCue("100009", { hot: "P" }, 1_000);
+    for (let cue = 0; cue < 11; cue += 1) await backend.edits.addCue("100009", "memory", 100_000 + cue * 1_000);
+    const hot = async (track: string) => (await backend.trackCues(track)).filter((cue) => cue.letter === "P").map((cue) => cue.positionMs);
+
+    await expect(backend.edits.removeDuplicatesAndDeleteFiles([{ track: "100009", keep: "nowhere" }]))
+      .rejects.toThrow("The copy that should stay is no longer in the collection");
+    await expect(backend.edits.removeDuplicatesAndDeleteFiles([{ track: "100009", keep: "100007" }, { track: "100007", keep: null }]))
+      .rejects.toThrow("The copy that should stay is itself marked for deletion");
+    expect(await hot("100007")).toEqual([]);
+
+    await backend.edits.removeDuplicatesAndDeleteFiles([{ track: "100009", keep: "100007" }]);
+    const view = await backend.openView({ source: { kind: "playlist", id: playlist }, sort: "trackNo", descending: false, query: "" });
+    expect((await backend.fetchRows(view.viewId, 0, 10)).map((row) => row.id)).toEqual(["100010", "100007", "100011"]);
+    expect(await hot("100007")).toEqual([1_000]);
+    expect((await backend.trackCues("100007")).filter((cue) => cue.memory)).toHaveLength(10);
+
+    // A copy deleted before is no longer there to take anything over.
+    await expect(backend.edits.removeDuplicatesAndDeleteFiles([{ track: "100008", keep: "100009" }]))
+      .rejects.toThrow("The copy that should stay is no longer in the collection");
   });
 });

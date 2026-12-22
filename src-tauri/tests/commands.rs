@@ -2669,6 +2669,75 @@ fn an_imported_file_goes_into_a_playlist_and_plays_on_a_deck() {
     assert_eq!(empty.a.frames, 0);
 }
 
+fn automix_plan(changes: serde_json::Value) -> rbxport_lib::dto::AutomixPlanDto {
+    let mut plan = serde_json::json!({
+        "id": 5, "from": "a", "fromLoadId": 1, "toLoadId": 2,
+        "startMs": 500.0, "entryMs": 100.0, "fadeMs": 200.0,
+        "fromCurve": [], "toCurve": [{ "ms": 100.0, "tempo": 1 }, { "ms": 400.0, "tempo": 1.0 }],
+    });
+    for (name, value) in changes.as_object().unwrap() {
+        plan[name] = value.clone();
+    }
+    serde_json::from_value(plan).unwrap()
+}
+
+#[test]
+fn an_automatic_mix_is_armed_taken_back_and_carried_out() {
+    let s = shell();
+    let files: Vec<String> = [("One Quiet Tone", 2), ("Another Quiet Tone", 3)]
+        .iter()
+        .map(|&(name, seconds)| write_wav(&s._dir.path().join(format!("{name}.wav")), seconds).display().to_string())
+        .collect();
+    let report = run(commands::import_files(s.handle(), s.state(), files)).unwrap();
+    assert_eq!(report.imported, 2);
+
+    // Before anything is played there is no engine to hold a mix, and asking
+    // opens no device.
+    run(commands::automix_arm(s.player(), automix_plan(serde_json::json!({})))).unwrap();
+    run(commands::automix_cancel(s.player())).unwrap();
+    assert!(s.sink.lock().unwrap().is_none());
+    assert_eq!(s.deck_state().automix_id, 0);
+
+    for (deck, load) in [("a", 1), ("b", 2)] {
+        let id = report.tracks[load as usize - 1].id.clone();
+        run(commands::deck_load(s.handle(), s.state(), s.player(), s.preview(), deck.into(), id, load)).unwrap();
+    }
+    s.pull_until("the decks to load", |t| t.a.loaded && t.b.loaded);
+
+    // Held from the call on, and gone when it is taken back.
+    run(commands::automix_arm(s.player(), automix_plan(serde_json::json!({})))).unwrap();
+    let armed = s.deck_state();
+    assert_eq!((armed.automix_id, armed.automix_running), (5, false));
+    s.pull_until("the curve to be installed", |t| t.b.ramping);
+    run(commands::automix_cancel(s.player())).unwrap();
+    assert_eq!(s.deck_state().automix_id, 0);
+
+    // Carried out: the other deck plays, this one stops, and the crossfader
+    // is all the way over.
+    run(commands::automix_arm(s.player(), automix_plan(serde_json::json!({ "id": 6 })))).unwrap();
+    run(commands::deck_play(s.handle(), s.player(), s.preview(), "a".into())).unwrap();
+    s.pull_until("the mix to start", |t| t.automix_running);
+    let over = s.pull_until("the mix to end", |t| t.automix_id == 0);
+    assert!(over.b.playing && !over.a.playing);
+    assert_eq!(over.crossfade, 1.0);
+}
+
+#[test]
+fn an_automatic_mix_that_makes_no_sense_is_refused() {
+    let s = shell();
+    for changes in [
+        serde_json::json!({ "id": 0 }),
+        serde_json::json!({ "from": "c" }),
+        serde_json::json!({ "entryMs": -1.0 }),
+        serde_json::json!({ "toCurve": [] }),
+        serde_json::json!({ "toCurve": [{ "ms": 0.0, "tempo": 3.0 }] }),
+        serde_json::json!({ "toCurve": [{ "ms": 9.0, "tempo": 1.0 }, { "ms": 8.0, "tempo": 1.0 }] }),
+    ] {
+        let error = run(commands::automix_arm(s.player(), automix_plan(changes.clone()))).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Malformed, "{changes}");
+    }
+}
+
 /// A WAV with a click every half second, so the analysis finds a tempo and
 /// draws a waveform with something in it.
 fn write_click_wav(path: &Path, seconds: u32) {

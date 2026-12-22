@@ -56,20 +56,21 @@ export async function importInSlices(
 }
 
 /**
- * Removes `ids` from the collection a slice at a time, stopping between
- * slices once `signal` is aborted, and answers how many were removed.
- * `progress` hears the running count after each slice. A slice that fails
- * throws; the slices before it stay removed.
+ * Removes `tracks` from the collection a slice at a time, stopping between
+ * slices once `signal` is aborted, and answers how many were removed. A
+ * track is its id, or whatever else `removeSlice` takes one as. `progress`
+ * hears the running count after each slice. A slice that fails throws; the
+ * slices before it stay removed.
  */
-export async function removeInSlices(
-  ids: readonly string[],
-  removeSlice: (ids: string[]) => Promise<unknown>,
+export async function removeInSlices<T>(
+  tracks: readonly T[],
+  removeSlice: (tracks: T[]) => Promise<unknown>,
   signal: AbortSignal,
   progress: (removed: number) => void = () => undefined,
   size = REMOVE_SLICE,
 ): Promise<number> {
   let removed = 0;
-  for (const slice of slices(ids, size)) {
+  for (const slice of slices(tracks, size)) {
     if (signal.aborted) break;
     await removeSlice(slice);
     removed += slice.length;

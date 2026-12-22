@@ -292,7 +292,8 @@ export function usePlayback(trackId: string | null, DECK: DeckId = DEFAULT_DECK,
   const engineTempo = useRef(1);
   // Ticks still describe the audio clock while a new tempo is in flight.
   // Keep the requested tempo for the display and the next load until it lands.
-  const tempoIntent = useRef<{ value: number; sent: boolean } | null>(null);
+  // `overtaken` once a tick has said that a tempo curve moves the deck now.
+  const tempoIntent = useRef<{ value: number; sent: boolean; overtaken?: boolean } | null>(null);
   const desiredMasterTempo = useRef(false);
   const desiredKeyShift = useRef(0);
   const desiredLoop = useRef<DeckLoop | null>(null);
@@ -483,6 +484,13 @@ export function usePlayback(trackId: string | null, DECK: DeckId = DEFAULT_DECK,
       engineTempo.current = deck.tempo > 0 ? deck.tempo : 1;
       const intent = tempoIntent.current;
       if (intent?.sent && Math.fround(intent.value) === Math.fround(engineTempo.current)) tempoIntent.current = null;
+      // A manual tempo drops the deck's curve, so a deck still ramping got the
+      // curve after it, and that value is never reported. Two ticks, because
+      // the first can be from before the command.
+      else if (intent?.sent && deck.ramping === true) {
+        if (intent.overtaken) tempoIntent.current = null;
+        else intent.overtaken = true;
+      }
       setTempoState(tempoIntent.current?.value ?? engineTempo.current);
       setMasterTempoState(deck.masterTempo);
       desiredMasterTempo.current = deck.masterTempo;

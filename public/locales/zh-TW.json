@@ -2099,5 +2099,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "有 1 個檔案會保留在磁碟上，因為集合中的另一首曲目仍在使用它。它不計入大小。",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "有 {count} 個檔案會保留在磁碟上，因為集合中的另一首曲目仍在使用它們。它們不計入大小。",
   "Another track in the collection still uses this file, so it was kept.": "集合中的另一首曲目仍在使用此檔案，因此已保留。",
-  "The run then failed; the error follows on the status line.": "隨後執行失敗；錯誤將顯示在狀態列中。"
+  "The run then failed; the error follows on the status line.": "隨後執行失敗；錯誤將顯示在狀態列中。",
+  "AUTOMIX": "自動混音",
+  "Automix": "自動混音",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "自動混音：將「佇列」面板中下一首未播放的曲目對準節拍，混入正在播放曲目的最後 32 拍，同時交叉漸變器和節奏逐漸過渡到該曲目。",
+  "Automix needs two players: choose the 2 PLAYER layout.": "自動混音需要兩個播放機：請選擇「2人」配置。",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "自動混音開啟時，節拍同步會關閉：自動混音會自行讓兩個播放機保持在同一節拍上。",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "播放清單和 cue 點會轉移到保留的副本，前提是該副本有空位。",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "如果某個群組中的所有副本都已勾選，則不會保留任何副本，其播放清單和 cue 點將會遺失。"
 }

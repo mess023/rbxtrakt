@@ -2090,5 +2090,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 fil bliver på disken, fordi et andet nummer i samlingen stadig bruger den. Den tælles ikke med i størrelsen.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "{count} filer bliver på disken, fordi et andet nummer i samlingen stadig bruger dem. De tælles ikke med i størrelsen.",
   "Another track in the collection still uses this file, so it was kept.": "Et andet nummer i samlingen bruger stadig denne fil, så den blev bevaret.",
-  "The run then failed; the error follows on the status line.": "Kørslen mislykkedes derefter; fejlen følger på statuslinjen."
+  "The run then failed; the error follows on the status line.": "Kørslen mislykkedes derefter; fejlen følger på statuslinjen.",
+  "AUTOMIX": "AUTOMIX",
+  "Automix": "Automix",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "Automix: mikser det næste ikke-afspillede nummer fra panelet Kø ind i de sidste 32 beats af det nummer, der spiller, i takt, mens crossfaderen og tempoet går over til det.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "Automix kræver to afspillere: vælg layoutet 2 SPILLER.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "BEAT SYNC er slået fra, mens AUTOMIX er slået til: AUTOMIX holder selv begge afspillere på samme beat.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "Afspilningslister og cues flyttes til den kopi, der bliver, i det omfang der er plads til dem.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Hvis alle kopier i en gruppe er afkrydset, bliver der ingen kopi tilbage, og gruppens afspilningslister og cues går tabt."
 }

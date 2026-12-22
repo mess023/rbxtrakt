@@ -27,6 +27,7 @@
     reason = "frame counts and sample rates convert between integers and f64 throughout"
 )]
 
+mod automix;
 mod block;
 mod clock;
 mod deck;
@@ -48,10 +49,11 @@ mod stretch;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use rtrb::Consumer;
 
+pub use automix::AutomixPlan;
 pub use clock::{DeckClock, DeckGaps, DeckSnapshot};
 pub use fade::FADE_FRAMES;
 pub use sink::{
@@ -132,6 +134,15 @@ impl Deck {
         }
     }
 
+    /// The deck this one is mixed with.
+    #[must_use]
+    pub fn other(self) -> Self {
+        match self {
+            Deck::A => Deck::B,
+            Deck::B => Deck::A,
+        }
+    }
+
     pub const ALL: [Deck; 2] = [Deck::A, Deck::B];
 }
 
@@ -151,6 +162,14 @@ pub struct Snapshot {
     pub a: DeckSnapshot,
     pub b: DeckSnapshot,
     pub sample_rate: u32,
+    /// The crossfader, 0 at deck A and 1 at deck B, wherever it was last put
+    /// by hand or by an automatic mix.
+    pub crossfade: f32,
+    /// The automatic mix that is held, or 0: from arming it until its fade is
+    /// over or it is let go.
+    pub automix_id: u64,
+    /// Whether it is under way.
+    pub automix_running: bool,
 }
 
 impl Snapshot {
@@ -298,6 +317,9 @@ pub struct Engine {
     limiter: Arc<LimiterSettings>,
     metronome: Arc<MetronomeSettings>,
     metronomes: [Arc<Metronome>; 2],
+    /// The control side of the automatic mix. The callback has the other end
+    /// and never sees this lock.
+    automix: Mutex<automix::Control>,
 }
 
 impl Engine {
@@ -333,17 +355,9 @@ impl Engine {
         for clock in &clocks {
             let (producer, consumer) = rtrb::RingBuffer::<Block>::new(RING_SLOTS);
             producers.push(producer);
-            readers.push(DeckReader {
-                consumer,
-                clock: Arc::clone(clock),
-                current: None,
-                offset: 0,
-                ramp: Ramp::silent(),
-                last: (0.0, 0.0),
-                generation: 0,
-                after_seek: false,
-            });
+            readers.push(DeckReader::new(consumer, Arc::clone(clock)));
         }
+        let (automix, mut mixing_over) = automix::queue();
 
         // The callback owns the readers outright: nothing else touches them,
         // so it never has to take a lock to read one.
@@ -386,7 +400,6 @@ impl Engine {
             let channels =
                 channels.get_or_insert_with(|| [Channel::new(rate), Channel::new(rate)]);
             let curve = strip.curve();
-            let (fade_a, fade_b) = strip.fader();
             // Each deck through its own strip and then summed, which is what a
             // mixer is: a per-channel EQ applied to the sum would be one EQ.
             let target = mixing.gain();
@@ -395,13 +408,18 @@ impl Engine {
                 let Some(buffer) = scratch.get_mut(..chunk.len()) else { continue };
                 let Some(click_buffer) = click_scratch.get_mut(..chunk.len()) else { continue };
                 click_buffer.fill(0.0);
-                for (i, (reader, channel)) in
-                    readers.iter_mut().zip(channels.iter_mut()).enumerate()
-                {
+                mixing_over.begin(&mut readers, &strip);
+                for i in mixing_over.order() {
+                    let (Some(reader), Some(channel)) = (readers.get_mut(i), channels.get_mut(i)) else {
+                        continue;
+                    };
                     buffer.fill(0.0);
                     let before = reader.clock.position();
                     reader.mix_into(buffer);
                     let after = reader.clock.position();
+                    // Read for every chunk, as a mix moves it between them.
+                    // `Channel` smooths it, so the steps are not heard.
+                    let (fade_a, fade_b) = strip.fader();
                     let fader = if i == 0 { fade_a } else { fade_b };
                     let Some(settings) = strip.channels.get(i) else { continue };
                     channel.process(buffer, settings, curve, fader);
@@ -416,6 +434,7 @@ impl Engine {
                     for (sample, add) in chunk.iter_mut().zip(buffer.iter()) {
                         *sample += *add;
                     }
+                    mixing_over.after(i, &mut readers, &strip);
                 }
                 // The master level over the music, then the clicks on top at
                 // their own volume, whatever the knob says.
@@ -480,7 +499,8 @@ impl Engine {
         let decks: [deck::DeckHandle; 2] = handles
             .try_into()
             .map_err(|_| DeckError::Device("could not start both decks".to_owned()))?;
-        Ok(Self { decks, sink, sample_rate, master, mixer, limiter, metronome, metronomes })
+        let automix = Mutex::new(automix);
+        Ok(Self { decks, sink, sample_rate, master, mixer, limiter, metronome, metronomes, automix })
     }
 
     /// Device callback deadlines, without opening or polling the device.
@@ -533,10 +553,95 @@ impl Engine {
     ///
     /// 1.0 is the track as recorded, 1.06 is six percent fast. Clamped to what
     /// a deck offers rather than refused.
+    ///
+    /// Takes the deck off its tempo curve. A mix that has not started counted
+    /// on that curve and is taken back; one that runs goes on.
     pub fn set_tempo(&self, deck: Deck, tempo: f32) {
+        let mut automix = self.automix.lock().unwrap_or_else(PoisonError::into_inner);
+        self.withdraw_mix(&mut automix);
         if let Some(handle) = self.decks.get(deck.index()) {
             handle.send(deck::Command::SetTempo(tempo));
         }
+    }
+
+    /// Gives both decks their tempo curves, puts the incoming one on its entry
+    /// and leaves its start, the crossfader and the outgoing deck's stop to
+    /// the callback. Replaces a mix that has not started.
+    ///
+    /// Only a plan that makes no sense is an error. One that came too late, for
+    /// a track that is gone or a deck that plays by now, is not held, and
+    /// neither is any while a mix runs: the snapshot says what is.
+    pub fn arm_mix(&self, plan: &AutomixPlan) -> std::result::Result<(), &'static str> {
+        plan.check()?;
+        let mut automix = self.automix.lock().unwrap_or_else(PoisonError::into_inner);
+        if !self.withdraw_mix(&mut automix) && automix.state().1 {
+            return Ok(());
+        }
+        let (Some(from), Some(to)) = (self.deck(plan.from), self.deck(plan.from.other())) else {
+            return Ok(());
+        };
+        let entering = to.clock();
+        if from.clock().load_id() != plan.from_load || entering.load_id() != plan.to_load || entering.sounding() {
+            return Ok(());
+        }
+        let frames = |ms: f64| ms * f64::from(self.sample_rate) / 1000.0;
+        let curve = |points: &[(f64, f32)]| points.iter().map(|&(ms, tempo)| (frames(ms), tempo)).collect::<Vec<_>>();
+        let entry = frames(plan.entry_ms).round();
+        // The seek is announced first: until it is handled the decode thread
+        // makes nothing, so no block is made at the new tempo in the old place.
+        let Some(request) = entering.request_seek(entry as u64, 0) else { return Ok(()) };
+        let generation = entering.generation();
+        to.send(deck::Command::SetTempoCurve(curve(&plan.to_curve)));
+        to.send(deck::Command::Seek { frame: entry as u64, request });
+        if !entering.seek_current(request) {
+            // Sent somewhere else already, and `generation` may be that one's.
+            return Ok(());
+        }
+        let bends = !plan.from_curve.is_empty();
+        if bends {
+            from.send(deck::Command::SetTempoCurve(curve(&plan.from_curve)));
+        }
+        let ticket = automix.next_ticket();
+        let mix = automix::Mix {
+            ticket,
+            from: plan.from,
+            from_load: plan.from_load,
+            to_load: plan.to_load,
+            start: plan.start_ms.map(frames),
+            entry,
+            fade: frames(plan.fade_ms),
+            generation,
+        };
+        // Before the callback can have it, as it ends this wait; and a command
+        // after it, for a decode thread that is already waiting for one.
+        entering.arm(ticket);
+        to.send(deck::Command::Wake);
+        if !automix.arm(plan.id, mix, bends) {
+            entering.disarm(ticket);
+        }
+        Ok(())
+    }
+
+    /// Takes back a mix that has not started. One that runs is finished.
+    pub fn cancel_mix(&self) {
+        self.withdraw_mix(&mut self.automix.lock().unwrap_or_else(PoisonError::into_inner));
+    }
+
+    /// Whether no mix has the decks: there was none, or it is taken back. The
+    /// outgoing deck then plays on as it did before the mix was asked for.
+    fn withdraw_mix(&self, automix: &mut automix::Control) -> bool {
+        if !automix.withdraw() {
+            return false;
+        }
+        for handle in &self.decks {
+            handle.clock().disarm(automix.ticket());
+        }
+        if let Some((deck, load, start)) = automix.take_tail() {
+            if let Some(handle) = self.deck(deck).filter(|handle| handle.clock().load_id() == load) {
+                handle.send(deck::Command::CutTempoCurve(start));
+            }
+        }
+        true
     }
 
     /// Master Tempo: whether the pitch is held while the speed changes.
@@ -835,7 +940,16 @@ impl Engine {
     pub fn snapshot(&self) -> Snapshot {
         let a = self.decks.first().map(|d| d.clock().snapshot()).unwrap_or_default_snapshot();
         let b = self.decks.get(1).map(|d| d.clock().snapshot()).unwrap_or_default_snapshot();
-        Snapshot { a, b, sample_rate: self.sample_rate }
+        let (automix_id, automix_running) =
+            self.automix.lock().unwrap_or_else(PoisonError::into_inner).state();
+        Snapshot {
+            a,
+            b,
+            sample_rate: self.sample_rate,
+            crossfade: self.mixer.crossfade(),
+            automix_id,
+            automix_running,
+        }
     }
 
     pub fn any_playing(&self) -> bool {
@@ -927,6 +1041,7 @@ impl OrEmptySnapshot for Option<DeckSnapshot> {
             loaded: false,
             load_id: 0,
             tempo: 1.0,
+            ramping: false,
             master_tempo: false,
             key_shift: 0,
             start_in_frames: 0,
@@ -967,10 +1082,65 @@ struct DeckReader {
     /// A seek has been adopted and no audio from it has played yet; silence
     /// until then is the seek's latency, not a steady-playback underrun.
     after_seek: bool,
+    /// The place in the track an automatic mix waits for, in frames.
+    watch: Option<f64>,
+    /// Which frame of the last chunk was the first at or past `watch`, and
+    /// how far past it was.
+    crossed: Option<(usize, f64)>,
+    /// How far into the last chunk there was audio to play.
+    rendered: usize,
+}
+
+/// One frame of a deck, and where the playhead is after it.
+struct Frame {
+    left: f32,
+    right: f32,
+    after: f64,
+    /// How much of the track it covers.
+    step: f64,
 }
 
 impl DeckReader {
+    fn new(consumer: Consumer<Block>, clock: Arc<DeckClock>) -> Self {
+        Self {
+            consumer,
+            clock,
+            current: None,
+            offset: 0,
+            ramp: Ramp::silent(),
+            last: (0.0, 0.0),
+            generation: 0,
+            after_seek: false,
+            watch: None,
+            crossed: None,
+            rendered: 0,
+        }
+    }
+
+    /// Whether a silent deck has the first of its audio in hand. Drops what a
+    /// seek left in the ring in front of it, which makes room for more.
+    fn ready(&mut self) -> bool {
+        if !self.ramp.silent_now() {
+            return false;
+        }
+        self.adopt(self.clock.generation());
+        while self.current.is_none() {
+            match self.consumer.pop() {
+                Ok(block) if block.generation >= self.generation => {
+                    self.current = Some(block);
+                    self.offset = 0;
+                }
+                Ok(_) => {}
+                Err(_) => return false,
+            }
+        }
+        true
+    }
+
     fn mix_into(&mut self, out: &mut [f32]) {
+        let chunk = out.len() / 2;
+        self.crossed = None;
+        self.rendered = 0;
         // A start held for the beat: the frames of the wait pass in silence
         // — nothing is added to `out` — and the rest of the callback, if
         // any, is played as usual. The wait is counted here, in the output's
@@ -1023,6 +1193,9 @@ impl DeckReader {
         }
 
         let frames = out.len() / 2;
+        // Frames of the chunk that went by in silence above.
+        let skipped = chunk - frames;
+        let watching = self.clock.playing() && !self.clock.scrubbing();
         let mut position = self.clock.position();
         let mut done = 0;
         // Frames of audio that was due and not there, for `DeckGaps`.
@@ -1043,7 +1216,7 @@ impl DeckReader {
             // Mid-changeover the ring holds where the deck is *going*, so only
             // what is already in hand may be faded out; taking a new block
             // would fade out audio from the seek target and lose it.
-            let Some((left, right, at)) = self.next_frame(!changing) else {
+            let Some(Frame { left, right, after, step }) = self.next_frame(!changing) else {
                 // Nothing to play: the decode thread has not kept up, or the
                 // file has ended somewhere the fade did not see coming. The
                 // last frame is held and faded down rather than cut — two
@@ -1105,7 +1278,12 @@ impl DeckReader {
             // where the deck is going was played, so the playhead does not
             // move for it.
             if !changing {
-                position = at;
+                position = after as u64;
+                // The frame nearest to the place, on either side of it.
+                if let Some(start) = self.watch.filter(|start| watching && after - step / 2.0 >= *start) {
+                    self.crossed = Some((skipped + done, after - step - start));
+                    self.watch = None;
+                }
             }
             done += 1;
             // A stop that has finished fading stops consuming: the frames past
@@ -1115,6 +1293,7 @@ impl DeckReader {
             }
         }
 
+        self.rendered = skipped + done;
         self.clock.set_position(position);
         self.clock.add_gaps(starved, seek_gap);
 
@@ -1148,7 +1327,7 @@ impl DeckReader {
     /// `pop` says whether the ring may be drawn on. Blocks decoded before the
     /// last seek are dropped rather than played: that is what makes a seek
     /// exact.
-    fn next_frame(&mut self, pop: bool) -> Option<(f32, f32, u64)> {
+    fn next_frame(&mut self, pop: bool) -> Option<Frame> {
         loop {
             if let Some(block) = self.current.as_ref() {
                 if self.offset < block.frames as usize {
@@ -1157,7 +1336,8 @@ impl DeckReader {
                     let left = filled.get(i).copied().unwrap_or(0.0);
                     let right = filled.get(i + 1).copied().unwrap_or(0.0);
                     self.offset += 1;
-                    return Some((left, right, block.position + self.offset as u64));
+                    let step = f64::from(block.tempo);
+                    return Some(Frame { left, right, after: block.place(self.offset), step });
                 }
                 self.current = None;
                 self.offset = 0;
@@ -1300,16 +1480,7 @@ mod gap_tests {
     fn reader() -> (DeckReader, rtrb::Producer<Block>, Arc<DeckClock>) {
         let clock = Arc::new(DeckClock::default());
         let (producer, consumer) = rtrb::RingBuffer::<Block>::new(RING_SLOTS);
-        let reader = DeckReader {
-            consumer,
-            clock: Arc::clone(&clock),
-            current: None,
-            offset: 0,
-            ramp: Ramp::silent(),
-            last: (0.0, 0.0),
-            generation: 0,
-            after_seek: false,
-        };
+        let reader = DeckReader::new(consumer, Arc::clone(&clock));
         clock.set_loaded(true);
         clock.set_playing(true);
         (reader, producer, clock)

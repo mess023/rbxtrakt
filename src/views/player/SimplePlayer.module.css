@@ -249,10 +249,11 @@
 .key { width: var(--s-player-simple-key-w); }
 .bpm { width: var(--s-player-simple-bpm-w); }
 
-/* Deck 1's Play queue button, between the title and the measured cells. Not
-   in the capture. */
+/* Deck 1's Play queue and AUTOMIX buttons, between the title and the measured
+   cells. Not in the capture. */
 .queue {
   flex: none;
+  gap: 4px;
   box-sizing: border-box;
   height: 100%;
   padding: 0 6px;

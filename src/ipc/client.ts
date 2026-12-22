@@ -567,6 +567,8 @@ async function realBackend(): Promise<Backend> {
       invoke<void>("set_channel_kill", { deck, band, killed }),
     setChannelTrim: (deck, trim) => invoke<void>("set_channel_trim", { deck, trim }),
     setCrossfade: (position) => invoke<void>("set_crossfade", { position }),
+    automixArm: (plan) => invoke<void>("automix_arm", { plan }),
+    automixCancel: () => invoke<void>("automix_cancel"),
     setEqCurve: (isolator) => invoke<void>("set_eq_curve", { isolator }),
     appDiagnostics: () => invoke<Diagnostics>("app_diagnostics"),
     appVersion: () => invoke<string>("app_version"),

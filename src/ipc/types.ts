@@ -890,6 +890,14 @@ export interface Backend {
   setChannelTrim(deck: DeckId, trim: number): Promise<void>;
   /** The crossfader: 0 is deck A alone, 1 is deck B alone, 0.5 is both. */
   setCrossfade(position: number): Promise<void>;
+  /**
+   * AUTOMIX: hands the engine a mix to start by itself, on the frame. It puts
+   * the incoming deck on `entryMs` and gives both decks their tempo curves.
+   * One that has not started is replaced by the next.
+   */
+  automixArm(plan: AutomixPlan): Promise<void>;
+  /** Takes back a mix that has not started. One that runs is left alone. */
+  automixCancel(): Promise<void>;
   /** EQ or ISOLATOR — the bottom of each band's travel, and nothing else. */
   setEqCurve(isolator: boolean): Promise<void>;
   /** Both decks now, to anchor the interface when it starts. */
@@ -1397,9 +1405,41 @@ export interface DeckTick {
    * does not say.
    */
   ended?: boolean;
+  /** A tempo curve is moving this deck's tempo, or will. See `AutomixPlan`. */
+  ramping?: boolean;
 }
 
-/** Both decks at one instant. About 200 bytes, well inside the event cap. */
+/** A point of a tempo curve: the tempo a deck has at a place in its track. */
+export interface TempoPoint {
+  ms: number;
+  tempo: number;
+}
+
+/**
+ * One mix from a deck to the other, as the engine carries it out.
+ *
+ * Between a curve's points the tempo goes in a straight line, outside them it
+ * holds the first or the last one, and two points on one place are a step.
+ */
+export interface AutomixPlan {
+  /** Not zero. The tick names the plan the engine holds by it. */
+  id: number;
+  /** The outgoing deck; the other one is the incoming. */
+  from: DeckId;
+  fromLoadId: number;
+  toLoadId: number;
+  /** Where in the outgoing track the incoming one starts; null once it has played out. */
+  startMs: number | null;
+  /** Where in the incoming track it starts. */
+  entryMs: number;
+  /** How long the crossfader takes, in the incoming track's own time; 0 jumps. */
+  fadeMs: number;
+  /** Empty to leave the outgoing deck's tempo alone. */
+  fromCurve: TempoPoint[];
+  toCurve: TempoPoint[];
+}
+
+/** Both decks at one instant. About 750 bytes, inside the event cap. */
 export interface Tick {
   a: DeckTick;
   b: DeckTick;
@@ -1418,6 +1458,12 @@ export interface Tick {
    * semitone buttons are drawn greyed rather than offer a wrong key.
    */
   shiftsKey: boolean;
+  /** Where the crossfader is, 0 at deck A and 1 at deck B: a mix moves it by itself. */
+  crossfade?: number;
+  /** The mix the engine holds, waiting or running; 0 for none. */
+  automixId?: number;
+  /** Whether that mix has started and is still fading. */
+  automixRunning?: boolean;
 }
 
 /** The master's meters and level, on their own faster beat. */
@@ -2179,6 +2225,13 @@ export interface DuplicatesDeletePreview {
   kept: number;
 }
 
+/** One track All Duplicates' delete takes out of the collection. */
+export interface DuplicateRemoval {
+  track: string;
+  /** The copy that stays and takes over its playlists and cues, or null when none stays. */
+  keep: string | null;
+}
+
 /** What one call of All Duplicates' delete removed and deleted. */
 export interface RemovedDuplicates {
   generation: number;
@@ -2321,16 +2374,19 @@ export interface Edits {
   /**
    * All Duplicates' delete: only `tracks` leave the collection and every
    * playlist, and their files are deleted from the disk for good. A file a
-   * track still in the collection uses stays, and is listed in `kept`.
+   * track still in the collection uses stays, and is listed in `kept`. Each
+   * track's `keep` first takes its place in the playlists it is not in yet,
+   * and the cues it has room for. Refused as a whole, with nothing deleted,
+   * when a `keep` is not in the collection or is one of `tracks` itself.
    */
-  removeDuplicatesAndDeleteFiles(tracks: string[]): Promise<RemovedDuplicates>;
+  removeDuplicatesAndDeleteFiles(tracks: DuplicateRemoval[]): Promise<RemovedDuplicates>;
   /**
    * How many tracks beyond `tracks` Remove from Collection and Delete File
    * would remove now: the other tracks in the collection that use the file
    * of one of them. Reads only.
    */
   tracksSharingFiles(tracks: string[]): Promise<number>;
-  /** What `removeDuplicatesAndDeleteFiles(tracks)` would remove and delete now. Reads only. */
+  /** What `removeDuplicatesAndDeleteFiles` would remove and delete now for the tracks with these ids. Reads only. */
   duplicatesDeletePreview(tracks: string[]): Promise<DuplicatesDeletePreview>;
   /**
    * Merge in the Duplicated File Manager: `representative` stays, `others`

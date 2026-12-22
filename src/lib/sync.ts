@@ -28,6 +28,11 @@ export interface Deck {
   position: number;
   /** The analysed grid, or an empty one. */
   grid: BeatGrid;
+  /**
+   * The track the grid was read for. Just after a load that can still be the
+   * last track, so a reader that plans ahead checks it.
+   */
+  gridTrackId?: string | null;
 }
 
 /** What to do to the follower to bring it into line. */

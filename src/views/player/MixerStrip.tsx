@@ -12,7 +12,8 @@
  * touched a fader for plays at the level of its file.
  *
  * Nothing here holds audio state of its own. The engine owns the strip — see
- * `crates/rbl-deck/src/mixer.rs` — and these are the knobs that reach it.
+ * `crates/rbl-deck/src/mixer.rs` — and these are the knobs that reach it. The
+ * crossfader also moves by itself, in an AUTOMIX mix, and the strip follows.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -43,6 +44,12 @@ const KNOB_TRAVEL = 120;
  * fader, so it is a detent — three pixels of it, which is under a millimetre.
  */
 const DETENT = 3;
+
+/** Closer than this is one crossfader position: the engine keeps it as an f32. */
+const SAME_POSITION = 1e-4;
+
+/** Ticks that may still be from before a position was sent, about 0.3 s. */
+const STALE_TICKS = 3;
 
 /**
  * Puts a deck's channel back to flat in the engine: unity trim, no band
@@ -242,15 +249,23 @@ export function MixerStrip({ crossfade = 0.5, onCrossfade, onOffAirChange, onTri
   const [at, setAt] = useState(crossfade);
   const track = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const position = useRef(crossfade);
+  /** The last position sent, until a tick reports it back or enough others have come. */
+  const sent = useRef<{ position: number; ticks: number } | null>(null);
+  const send = useCallback((next: number) => {
+    const waiting = { position: next, ticks: 0 };
+    sent.current = waiting;
     void (async () => {
       const backend = await getBackend();
-      await backend.setCrossfade(at);
-    })().catch(() => {});
-    onCrossfade?.(at);
-  }, [at, onCrossfade]);
+      await backend.setCrossfade(next);
+    })().catch(() => {
+      if (sent.current === waiting) sent.current = null;
+    });
+  }, []);
+  // Where this strip starts, whatever an earlier one left.
+  useEffect(() => send(position.current), [send]);
+  useEffect(() => onCrossfade?.(at), [at, onCrossfade]);
 
-  const position = useRef(crossfade);
   const air = useMemo(() => onOffAirChange && crossfaderAirReporter(onOffAirChange), [onOffAirChange]);
   useEffect(() => {
     air?.move(position.current);
@@ -262,6 +277,37 @@ export function MixerStrip({ crossfade = 0.5, onCrossfade, onOffAirChange, onTri
     // A control move cancels an endpoint hold before React commits its repaint.
     air?.move(next);
     setAt(next);
+    send(next);
+  }, [air, send]);
+  // AUTOMIX moves the crossfader in the engine. Any position this strip did
+  // not send is such a move: the handle and the on-air report follow it, and
+  // nothing is sent back, because a sent position ends the engine's fade.
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void getBackend().then((backend) => {
+      const off = backend.onDeckTick(({ crossfade: reported }) => {
+        if (reported === undefined) return;
+        const waiting = sent.current;
+        if (waiting !== null) {
+          waiting.ticks += 1;
+          const landed = Math.abs(reported - waiting.position) < SAME_POSITION;
+          if (landed || waiting.ticks >= STALE_TICKS) sent.current = null;
+          // The engine can move on before any tick has said the position back.
+          if (landed || waiting.ticks < STALE_TICKS) return;
+        }
+        if (Math.abs(reported - position.current) < SAME_POSITION) return;
+        position.current = reported;
+        air?.move(reported);
+        setAt(reported);
+      });
+      if (live) stop = off;
+      else off();
+    }).catch(() => {});
+    return () => {
+      live = false;
+      stop?.();
+    };
   }, [air]);
 
   // Gone with the strip, for the same reason the channels flatten: a fader

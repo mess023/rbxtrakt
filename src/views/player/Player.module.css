@@ -1094,8 +1094,9 @@
 .chip[data-on] { border-color: var(--c-pad-active); background: var(--c-pad-active); color: var(--c-icon-on); }
 .chip:hover:not(:disabled) { background: #243062; border-color: #999EB5; color: #fff; }
 .chip[data-on]:hover:not(:disabled) { background: #4a82ed; border-color: #4a82ed; }
-/* PLAY QUEUE is longer than AU, MA or Q. A longer translation is cut short;
+/* PLAY QUEUE and AUTOMIX are longer than AU, MA or Q. A longer translation is cut short;
    the tooltip has the whole of it. */
+.queueChip:disabled { color: var(--c-icon-off); }
 .queueChip {
   width: auto;
   max-width: 96px;

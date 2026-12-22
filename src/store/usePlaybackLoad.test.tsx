@@ -193,6 +193,24 @@ it("continues to adopt native tempo changes after the local request lands", asyn
   expect(tempoWrites.at(-1)).toBe(0.75);
 });
 
+it("shows the deck's own tempo when a tempo curve overtakes a local request", async () => {
+  finish(loads[0]!);
+  await settle();
+  const report = (tempo: number, ramping: boolean) => tick({
+    ...emptyTick,
+    b: { ...emptyDeck, loadId: loads[0]!.id, loaded: true, totalFrames: RATE * 300, tempo, ramping },
+  });
+  act(() => deck.setTempo(0.5));
+  await settle();
+  // One tick can be from before the request; a second one is not.
+  act(() => report(1.01, true));
+  expect(deck.tempo).toBe(0.5);
+  act(() => report(1.02, true));
+  expect(deck.tempo).toBe(1.02);
+  act(() => report(1.03, true));
+  expect(deck.tempo).toBe(1.03);
+});
+
 it("does not acknowledge a matching tick while the newest request is still being sent", async () => {
   finish(loads[0]!);
   await settle();

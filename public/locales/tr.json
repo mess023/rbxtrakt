@@ -2095,5 +2095,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 dosya diskte kalır, çünkü koleksiyondaki başka bir parça onu hâlâ kullanıyor. Boyuta dahil edilmez.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "{count} dosya diskte kalır, çünkü koleksiyondaki başka bir parça onları hâlâ kullanıyor. Boyuta dahil edilmezler.",
   "Another track in the collection still uses this file, so it was kept.": "Koleksiyondaki başka bir parça bu dosyayı hâlâ kullandığı için dosya tutuldu.",
-  "The run then failed; the error follows on the status line.": "Çalışma ardından başarısız oldu; hata durum satırında gösterilir."
+  "The run then failed; the error follows on the status line.": "Çalışma ardından başarısız oldu; hata durum satırında gösterilir.",
+  "AUTOMIX": "AUTOMIX",
+  "Automix": "Automix",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "Automix: Sıra panelindeki çalınmamış sonraki parçayı, çalan parçanın son 32 vuruşuna tam vuruşunda miksler; bu sırada çapraz fader ve tempo yeni parçaya geçer.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "Automix için iki oynatıcı gerekir: 2 OYUNCU yerleşimini seçin.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "AUTOMIX açıkken BEAT SENKRONİZASYONU kapalıdır: iki oynatıcıyı aynı vuruşta AUTOMIX'in kendisi tutar.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "Çalma listeleri ve cue noktaları, yer olduğu ölçüde kalan kopyaya geçer.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Bir gruptaki tüm kopyalar işaretliyse hiçbir kopya kalmaz ve grubun çalma listeleri ile cue noktaları kaybolur."
 }

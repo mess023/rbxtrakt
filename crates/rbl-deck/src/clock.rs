@@ -64,6 +64,12 @@ pub struct DeckClock {
     /// in an `f32`'s bits. Read by the interface for the tempo readout, and by
     /// anything extrapolating the playhead between ticks.
     tempo: AtomicU32,
+    /// The tempo follows a curve whose last point has not been decoded yet.
+    ramping: AtomicBool,
+    /// The automatic mix that will start this deck, or 0. The callback starts
+    /// it and cannot send, so the decode thread looks instead of waiting for
+    /// a command while this is set.
+    armed: AtomicU64,
     master_tempo: AtomicBool,
     /// The key shift in semitones, as an `i8` widened: 0 is the track's own
     /// key. Read by the interface for its key readout.
@@ -134,6 +140,8 @@ pub struct DeckSnapshot {
     pub load_id: u64,
     /// A multiple of the file's own speed: 1.0 is the track as recorded.
     pub tempo: f32,
+    /// Whether the tempo is on its way along a curve.
+    pub ramping: bool,
     /// Whether the pitch is held while the speed changes.
     pub master_tempo: bool,
     /// Semitones the key is shifted by; 0 is the track's own.
@@ -182,6 +190,7 @@ impl DeckClock {
             loaded: self.loaded.load(Ordering::Relaxed),
             load_id: self.load_id(),
             tempo: self.tempo(),
+            ramping: self.ramping.load(Ordering::Relaxed),
             master_tempo: self.master_tempo(),
             key_shift: self.key_shift(),
             start_in_frames: self.start_in.load(Ordering::Relaxed),
@@ -299,6 +308,25 @@ impl DeckClock {
 
     pub fn set_tempo(&self, tempo: f32) {
         self.tempo.store(tempo.to_bits(), Ordering::Relaxed);
+    }
+
+    pub fn set_ramping(&self, ramping: bool) {
+        self.ramping.store(ramping, Ordering::Relaxed);
+    }
+
+    /// Whether an automatic mix is waiting to start this deck.
+    pub(crate) fn armed(&self) -> bool {
+        self.armed.load(Ordering::Acquire) != 0
+    }
+
+    pub(crate) fn arm(&self, ticket: u64) {
+        self.armed.store(ticket, Ordering::Release);
+    }
+
+    /// Ends the wait for mix `ticket`; a newer one stays. Release, so that a
+    /// decode thread that sees the wait over sees the deck playing as well.
+    pub(crate) fn disarm(&self, ticket: u64) {
+        let _ = self.armed.compare_exchange(ticket, 0, Ordering::AcqRel, Ordering::Relaxed);
     }
 
     pub fn master_tempo(&self) -> bool {

@@ -2096,5 +2096,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 αρχείο μένει στον δίσκο επειδή ένα άλλο κομμάτι της συλλογής το χρησιμοποιεί ακόμη. Δεν υπολογίζεται στο μέγεθος.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "{count} αρχεία μένουν στον δίσκο επειδή ένα άλλο κομμάτι της συλλογής τα χρησιμοποιεί ακόμη. Δεν υπολογίζονται στο μέγεθος.",
   "Another track in the collection still uses this file, so it was kept.": "Ένα άλλο κομμάτι της συλλογής χρησιμοποιεί ακόμη αυτό το αρχείο, οπότε διατηρήθηκε.",
-  "The run then failed; the error follows on the status line.": "Στη συνέχεια η εκτέλεση απέτυχε· το σφάλμα ακολουθεί στη γραμμή κατάστασης."
+  "The run then failed; the error follows on the status line.": "Στη συνέχεια η εκτέλεση απέτυχε· το σφάλμα ακολουθεί στη γραμμή κατάστασης.",
+  "AUTOMIX": "AUTOMIX",
+  "Automix": "Automix",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "Automix: μιξάρει το επόμενο μη αναπαραγμένο κομμάτι από το πλαίσιο Ουρά στα τελευταία 32 beat του κομματιού που παίζει, πάνω στο beat, ενώ το crossfader και το τέμπο περνούν σταδιακά σε αυτό.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "Το Automix χρειάζεται δύο συσκευές αναπαραγωγής: επιλέξτε τη διάταξη 2 ΠΑΙΚΤΗΣ.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "Το BEAT SYNC είναι ανενεργό όσο το AUTOMIX είναι ενεργό: το ίδιο το AUTOMIX κρατά και τις δύο συσκευές αναπαραγωγής στο ίδιο beat.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "Οι λίστες αναπαραγωγής και τα cue μεταφέρονται στο αντίγραφο που μένει, εφόσον υπάρχει χώρος για αυτά.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Αν σε μια ομάδα είναι σημειωμένα όλα τα αντίγραφα, δεν μένει κανένα αντίγραφο και οι λίστες αναπαραγωγής και τα cue της χάνονται."
 }

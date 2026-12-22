@@ -303,6 +303,15 @@ export interface PlayerProps {
   playQueue?: boolean;
   onPlayQueue?: (() => void) | undefined;
   /**
+   * The AUTOMIX switch, drawn next to Play queue: the next track of the Queue
+   * panel is mixed in on the other deck. Drawn only with `onAutomix`, and
+   * pressable only in the two-deck layout.
+   */
+  automix?: boolean;
+  onAutomix?: (() => void) | undefined;
+  /** AUTOMIX keeps the decks on the beat itself, so BEAT SYNC cannot be used. */
+  syncLocked?: boolean;
+  /**
    * The id of the highlighted browser row, so Enter can load it onto Player 1
    * and — when this deck is already playing — carry the sound straight into it.
    */
@@ -918,7 +927,7 @@ export const Player = memo(function Player({
   bars: linkedBars, onBars, jumpSize: linkedJump, onJumpSize,
   publishSync, peerSync, isMaster = false, onMaster, synced = false, syncOn = synced, onSyncToggle, onStartPlaying, onMasterPlayback, onLoadedTrack,
   leaderBpmX100 = null, onPlayingBpm, onKeyShift, onGridNudge, publishGridFollow, readOnly = false,
-  drawing = false, playQueue = false, onPlayQueue,
+  drawing = false, playQueue = false, onPlayQueue, automix = false, onAutomix, syncLocked = false,
 }: PlayerProps) {
   const playback = usePlayback(track?.id ?? null, deck, false, loadIntent);
   useEffect(() => { onLoadedTrack?.(playback.loadedTrack); }, [onLoadedTrack, playback.loadedTrack]);
@@ -1361,6 +1370,7 @@ export const Player = memo(function Player({
           playing: playback.playing,
           position: playback.positionNow(),
           grid,
+          gridTrackId,
         }
       : null;
   useEffect(() => {
@@ -2071,6 +2081,7 @@ export const Player = memo(function Player({
    * the bar is matched once, now, as a CDJ does on the press.
    */
   const beatSync = useCallback(() => {
+    if (syncLocked) return;
     if (!onSyncToggle) {
       matchLeader();
       return;
@@ -2079,7 +2090,7 @@ export const Player = memo(function Player({
     // master's own, or one pressed before either deck has played, only lights.
     if (!syncOn && !isMaster && leaderBpmX100 !== null) matchLeader();
     onSyncToggle();
-  }, [onSyncToggle, syncOn, isMaster, leaderBpmX100, matchLeader]);
+  }, [syncLocked, onSyncToggle, syncOn, isMaster, leaderBpmX100, matchLeader]);
 
   // The first deck to play takes MASTER [rekordbox 7.2.18 manual p.121].
   useEffect(() => {
@@ -2382,21 +2393,42 @@ export const Player = memo(function Player({
     onDropTrack?.();
   };
 
-  // Play queue: deck 1 only, in every layout that shows it. Memoized so the
-  // memoized simple player and two-deck head keep their props stable.
-  const queueToggle = useMemo(() => onPlayQueue ? (
-    <button
-      type="button"
-      className={`${styles.chip} ${styles.queueChip}`}
-      aria-label="Play queue"
-      aria-pressed={playQueue}
-      data-on={playQueue ? "" : undefined}
-      title={tip("Play queue: when a track ends, load and play the next unplayed track from the Queue panel.")}
-      onClick={onPlayQueue}
-    >
-      PLAY QUEUE
-    </button>
-  ) : null, [onPlayQueue, playQueue, tip]);
+  // Play queue and AUTOMIX: deck 1 only, in every layout that shows it.
+  // Memoized so the memoized simple player and two-deck head keep their props
+  // stable.
+  const queueToggle = useMemo(() => onPlayQueue || onAutomix ? (
+    <>
+      {onPlayQueue ? (
+        <button
+          type="button"
+          className={`${styles.chip} ${styles.queueChip}`}
+          aria-label="Play queue"
+          aria-pressed={playQueue}
+          data-on={playQueue ? "" : undefined}
+          title={tip("Play queue: when a track ends, load and play the next unplayed track from the Queue panel.")}
+          onClick={onPlayQueue}
+        >
+          PLAY QUEUE
+        </button>
+      ) : null}
+      {onAutomix ? (
+        <button
+          type="button"
+          className={`${styles.chip} ${styles.queueChip}`}
+          aria-label="Automix"
+          aria-pressed={automix}
+          data-on={automix ? "" : undefined}
+          disabled={!dual}
+          title={tip(dual
+            ? "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it."
+            : "Automix needs two players: choose the 2 PLAYER layout.")}
+          onClick={onAutomix}
+        >
+          AUTOMIX
+        </button>
+      ) : null}
+    </>
+  ) : null, [onPlayQueue, playQueue, onAutomix, automix, dual, tip]);
 
   // The simple player is this deck drawn as one strip. Everything above —
   // the engine, the cues, the frame loop, the keys — is still this
@@ -2685,6 +2717,7 @@ export const Player = memo(function Player({
             onBpmChange={setDisplayedBpm}
             onBeatSync={beatSync}
             synced={syncOn}
+            syncLocked={syncLocked}
             isMaster={isMaster}
             onMaster={onMaster}
             queueToggle={queueToggle}

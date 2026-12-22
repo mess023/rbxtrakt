@@ -2096,5 +2096,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 file resta sul disco perché un altro brano della collezione lo usa ancora. Non è conteggiato nella dimensione.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "{count} file restano sul disco perché un altro brano della collezione li usa ancora. Non sono conteggiati nella dimensione.",
   "Another track in the collection still uses this file, so it was kept.": "Un altro brano della collezione usa ancora questo file, quindi è stato conservato.",
-  "The run then failed; the error follows on the status line.": "L'operazione è poi fallita; l'errore segue nella riga di stato."
+  "The run then failed; the error follows on the status line.": "L'operazione è poi fallita; l'errore segue nella riga di stato.",
+  "AUTOMIX": "AUTOMIX",
+  "Automix": "Automix",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "Automix: mixa a tempo il brano successivo non ancora riprodotto dal pannello Coda negli ultimi 32 battiti di quello in riproduzione, mentre il crossfader e il tempo si spostano gradualmente su di esso.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "Automix richiede due lettori: scegli la disposizione 2 GIOCATORE.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "SINCRONIZZAZIONE DEL BATTITO è disattivata mentre AUTOMIX è attivo: è AUTOMIX a tenere entrambi i lettori sullo stesso battito.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "Le playlist e i cue passano alla copia che resta, se c'è spazio per loro.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Se in un gruppo sono spuntate tutte le copie, non ne resta nessuna e le sue playlist e i suoi cue vanno persi."
 }

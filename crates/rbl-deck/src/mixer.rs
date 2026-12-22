@@ -256,6 +256,15 @@ impl MixerSettings {
         f32::from_bits(self.position.load(Ordering::Relaxed))
     }
 
+    /// Moves the fader from where an automatic fade left it. False, with the
+    /// fader where it is, when somebody moved it since. Never waits, so the
+    /// callback may call it.
+    pub(crate) fn slide_crossfade(&self, last: f32, to: f32) -> bool {
+        self.position
+            .compare_exchange(last.to_bits(), to.to_bits(), Ordering::Relaxed, Ordering::Relaxed)
+            .is_ok()
+    }
+
     pub fn set_curve(&self, curve: Curve) {
         self.curve.store(curve.to_wire(), Ordering::Relaxed);
     }

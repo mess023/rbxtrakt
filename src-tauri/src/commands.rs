@@ -3628,6 +3628,36 @@ pub async fn set_crossfade<R: tauri::Runtime>(
     Ok(())
 }
 
+/// Hands the engine a mix from one deck into the other, in place of one that
+/// has not started. The engine times all of it: see `Engine::arm_mix`.
+///
+/// Not an error when the decks have moved on since the plan was made, or when
+/// nothing has been played yet: the tick says which mix is held.
+#[tauri::command]
+pub async fn automix_arm(
+    player: State<'_, Arc<crate::player::Player>>,
+    plan: crate::dto::AutomixPlanDto,
+) -> AppResult<()> {
+    let refused = |why: &str| {
+        AppError::new(ErrorKind::Malformed, "The mix could not be planned.").with_detail(why)
+    };
+    // Checked here as well, so that a wrong plan is refused with no engine.
+    let plan = crate::player::mix_of(plan).map_err(refused)?;
+    match player.opened() {
+        Some(engine) => engine.arm_mix(&plan).map_err(refused),
+        None => Ok(()),
+    }
+}
+
+/// Takes back a mix that has not started. One that runs is finished.
+#[tauri::command]
+pub async fn automix_cancel(player: State<'_, Arc<crate::player::Player>>) -> AppResult<()> {
+    if let Some(engine) = player.opened() {
+        engine.cancel_mix();
+    }
+    Ok(())
+}
+
 /// EQ or ISOLATOR, which is what the bottom of each band's travel means.
 #[tauri::command]
 pub async fn set_eq_curve<R: tauri::Runtime>(

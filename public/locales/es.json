@@ -2098,5 +2098,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 archivo se queda en el disco porque otra pista de la colección todavía lo usa. No se cuenta en el tamaño.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "{count} archivos se quedan en el disco porque otra pista de la colección todavía los usa. No se cuentan en el tamaño.",
   "Another track in the collection still uses this file, so it was kept.": "Otra pista de la colección todavía usa este archivo, así que se ha conservado.",
-  "The run then failed; the error follows on the status line.": "Después la operación falló; el error aparece a continuación en la línea de estado."
+  "The run then failed; the error follows on the status line.": "Después la operación falló; el error aparece a continuación en la línea de estado.",
+  "AUTOMIX": "AUTOMIX",
+  "Automix": "Automix",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "Automix: mezcla la siguiente pista no reproducida del panel Cola con los últimos 32 tiempos de la que está sonando, a tiempo, mientras el crossfader y el tempo pasan gradualmente a ella.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "Automix necesita dos reproductores: elija la disposición 2 JUGADORES.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "SINCRONIZACIÓN DEL RITMO está desactivada mientras AUTOMIX está activado: el propio AUTOMIX mantiene ambos reproductores en el mismo tiempo.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "Las listas de reproducción y los cues pasan a la copia que queda, siempre que haya espacio para ellos.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Si todas las copias de un grupo están marcadas, no queda ninguna copia y se pierden sus listas de reproducción y cues."
 }

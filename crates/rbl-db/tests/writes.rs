@@ -6578,3 +6578,237 @@ fn restore_ratings_leaves_a_row_edited_since_the_write() {
     let invalid = f.writer.restore_ratings(&[RatingRestore { id: b, stars: 9, written_stars: 4, written_usn: 0 }]);
     assert!(matches!(invalid, Err(DbError::WriteRefused(_))));
 }
+
+// ------------------------------------- deleting a copy, handing over to another
+
+/// A live cue as the hand-over tests compare it: `Kind`, `InMsec`, `OutMsec`.
+fn live_cues(f: &Fixture, track: &str) -> Vec<(i64, i64, Option<i64>)> {
+    let mut stmt = f
+        .conn()
+        .prepare(
+            "SELECT Kind, InMsec, OutMsec FROM djmdCue
+             WHERE ContentID = ?1 AND rb_local_deleted = 0 ORDER BY InMsec, Kind, OutMsec",
+        )
+        .unwrap();
+    stmt.query_map([track], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn hand_over_puts_the_kept_copy_in_the_place_of_the_deleted_one() {
+    // Playlist 0 holds tracks 0 to 4, 1 holds 5 to 9, 2 holds 10 to 14.
+    let mut f = fixture_with(Shape { tracks: 15, playlists: 3, history_sessions: 0, ..Shape::default() });
+    let (first, second, keep) = (track_id(1), track_id(3), track_id(7));
+    // The kept copy is in playlist 1 already; playlist 2 holds the deleted
+    // copy twice, with another track between the two.
+    f.writer.add_tracks(&playlist_id(1), std::slice::from_ref(&first)).unwrap();
+    f.writer.add_tracks(&playlist_id(2), std::slice::from_ref(&first)).unwrap();
+    f.writer.add_tracks_allowing(&playlist_id(2), &[track_id(0), first.clone()], true).unwrap();
+    // Rows under an intelligent playlist or a folder are no playlist's tracks.
+    let mut no_playlists = Vec::new();
+    for attribute in [4, ATTRIBUTE_FOLDER] {
+        let id = f.writer.create_playlist(&format!("Not a list {attribute}"), ROOT).unwrap();
+        f.writer.add_tracks(&id, std::slice::from_ref(&first)).unwrap();
+        f.conn().execute("UPDATE djmdPlaylist SET Attribute = ?1 WHERE ID = ?2", params![attribute, id]).unwrap();
+        no_playlists.push(id);
+    }
+
+    // `gone` names no track: it hands over nothing and is no error.
+    let gone = "999999".to_owned();
+    f.writer
+        .delete_tracks_handing_over(
+            &[gone.clone(), first.clone(), second.clone()],
+            &[(gone, keep.clone()), (first.clone(), keep.clone()), (second, keep.clone())],
+        )
+        .unwrap();
+
+    // Two deleted copies in one playlist: the first of them gives its place.
+    assert_eq!(f.order(&playlist_id(0)), [track_id(0), keep.clone(), track_id(2), track_id(4)]);
+    assert_eq!(f.order(&playlist_id(1)), [5, 6, 7, 8, 9].map(track_id), "already a member: nothing is added");
+    assert_eq!(
+        f.order(&playlist_id(2)),
+        [track_id(10), track_id(11), track_id(12), track_id(13), track_id(14), keep.clone(), track_id(0)],
+        "held twice: the first place, once",
+    );
+    for playlist in 0..3 {
+        let numbers = f.track_numbers(&playlist_id(playlist));
+        assert_eq!(numbers, (1..=numbers.len() as i64).collect::<Vec<_>>());
+    }
+    for id in &no_playlists {
+        assert!(f.order(id).is_empty());
+    }
+    assert_eq!(f.count("SELECT COUNT(*) FROM djmdContent WHERE rb_local_deleted = 0"), 13);
+
+    // The new row has the shape of any track added to a playlist.
+    let (uuid, status, sync_usn, usn): (String, i64, Option<i64>, i64) = f
+        .conn()
+        .query_row(
+            "SELECT UUID, rb_data_status, usn, rb_local_usn FROM djmdSongPlaylist
+             WHERE PlaylistID = ?1 AND ContentID = ?2 AND rb_local_deleted = 0",
+            params![playlist_id(0), keep],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!((uuid.len(), status, sync_usn), (36, 0, None));
+    let highest: i64 = f.one(
+        "SELECT MAX((SELECT MAX(rb_local_usn) FROM djmdSongPlaylist), (SELECT MAX(rb_local_usn) FROM djmdContent))",
+        &[],
+    );
+    let counter: i64 = f.one("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'", &[]);
+    assert!(usn > 1000 && usn < highest);
+    assert_eq!(counter, highest);
+}
+
+#[test]
+fn hand_over_copies_the_cues_the_kept_copy_has_room_for() {
+    // Every fixture track is 300 seconds long.
+    let mut f = fixture_with(Shape { tracks: 3, playlists: 0, history_sessions: 0, ..Shape::default() });
+    let (first, second, keep) = (track_id(0), track_id(1), track_id(2));
+    let w = &mut f.writer;
+    let own_pad = w.add_cue(&keep, 1, 1_000).unwrap();
+    let own_memory = w.add_cue(&keep, 0, 10_000).unwrap();
+
+    w.add_cue(&first, 1, 5_000).unwrap(); // pad A is taken
+    let pad = w.add_cue(&first, 2, 6_000).unwrap();
+    w.add_cue(&first, 0, 10_050).unwrap(); // 50 ms from one that is there
+    let memory = w.add_cue(&first, 0, 10_051).unwrap();
+    let active = w.add_beat_loop(&first, 0, 20_000, 24_000, Some((8, 1))).unwrap();
+    w.add_cue(&first, 0, 20_010).unwrap(); // close to a cue of its own copy only
+    w.add_cue(&first, 0, 300_999).unwrap(); // in the last, unfinished second
+    w.add_cue(&first, 0, 301_000).unwrap(); // past the end
+    w.add_beat_loop(&first, 5, 299_000, 301_000, Some((4, 1))).unwrap(); // only ends past the end
+    w.add_beat_loop(&first, 6, 300_000, 301_000, None).unwrap(); // nothing of it is surely in the track
+    w.set_active_loop(&active, true).unwrap();
+    w.set_cue_colour(&pad, Some(42)).unwrap();
+    w.set_cue_comment(&pad, "Synthetic drop").unwrap();
+    w.set_cue_colour(&memory, Some(3)).unwrap();
+
+    w.add_cue(&second, 2, 7_000).unwrap(); // the first copy filled pad B
+    w.add_cue(&second, 3, 8_000).unwrap();
+    w.add_cue(&second, 0, 10_060).unwrap(); // near the first copy's
+    let other_active = w.add_beat_loop(&second, 0, 40_000, 42_000, Some((4, 1))).unwrap();
+    w.set_active_loop(&other_active, true).unwrap();
+
+    // Where a cue is in the deleted copy's own file.
+    f.conn()
+        .execute("UPDATE djmdCue SET InMpegFrame = 77, InMpegAbs = 78, OutMpegFrame = 79, InPointSeekInfo = 'x' WHERE ContentID = ?1", [&first])
+        .unwrap();
+    let before = f.writer.cue_rows(&keep).unwrap();
+
+    f.writer
+        .delete_tracks_handing_over(
+            &[first.clone(), second.clone()],
+            &[(first.clone(), keep.clone()), (second.clone(), keep.clone())],
+        )
+        .unwrap();
+
+    assert_eq!(live_cues(&f, &keep), [
+        (1, 1_000, None),
+        (2, 6_000, None),
+        (3, 8_000, None),
+        (0, 10_000, None),
+        (0, 10_051, None),
+        // The first copy's Active Loop stays one; a second is a plain loop.
+        (4, 20_000, Some(24_000)),
+        (0, 20_010, None),
+        (0, 40_000, Some(42_000)),
+        // Cut to the last whole second of the track.
+        (5, 299_000, Some(300_000)),
+        (0, 300_999, None),
+    ]);
+    let after = f.writer.cue_rows(&keep).unwrap();
+    assert!(before.len() == 2 && before.iter().all(|row| after.contains(row)), "the kept copy's own cues are unchanged");
+
+    // The whole cue went: colour, comment and loop length, under the kept
+    // copy's own UUID, and nothing that is about the other file.
+    let owner: String = f.one("SELECT UUID FROM djmdContent WHERE ID = ?1", &[&keep]);
+    let row = |position: i64| -> (i64, i64, String, Option<i64>, String, i64) {
+        f.conn()
+            .query_row(
+                "SELECT Color, ColorTableIndex, Comment, BeatLoopSize, ContentUUID,
+                        InMpegFrame + InMpegAbs + COALESCE(OutMpegFrame, 0) + (InPointSeekInfo IS NOT NULL)
+                 FROM djmdCue WHERE ContentID = ?1 AND InMsec = ?2 AND rb_local_deleted = 0",
+                params![keep, position],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(row(6_000), (-1, 42, "Synthetic drop".to_owned(), None, owner.clone(), 0));
+    assert_eq!(row(10_051), (3, 0, String::new(), None, owner.clone(), 0));
+    assert_eq!(row(20_000), (255, 0, String::new(), Some((8 << 16) | 1), owner, 0));
+    // A loop that was cut has no beat length any more: its two ends say it.
+    let beats: i64 = f.one("SELECT BeatLoopSize FROM djmdCue WHERE ContentID = ?1 AND InMsec = 299000", &[&keep]);
+    assert_eq!(beats, 0);
+    // Ids are numbers the index can hold, and no two rows share one or a UUID.
+    let ids: Vec<String> = {
+        let mut stmt = f.conn().prepare("SELECT ID FROM djmdCue WHERE ContentID = ?1").unwrap();
+        stmt.query_map([&keep], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
+    };
+    assert!(ids.contains(&own_pad) && ids.contains(&own_memory));
+    assert!(ids.iter().all(|id| id.parse::<u32>().is_ok()), "{ids:?}");
+    assert_eq!(f.count("SELECT COUNT(*) - COUNT(DISTINCT UUID) FROM djmdCue"), 0);
+}
+
+#[test]
+fn hand_over_tells_a_memory_loop_from_a_plain_cue_at_the_same_place() {
+    let mut f = fixture_with(Shape { tracks: 2, playlists: 0, history_sessions: 0, ..Shape::default() });
+    let (leaving, keep) = (track_id(0), track_id(1));
+    let w = &mut f.writer;
+    w.add_cue(&keep, 0, 10_000).unwrap();
+    w.add_beat_loop(&keep, 0, 30_000, 34_000, None).unwrap();
+
+    w.add_beat_loop(&leaving, 0, 10_000, 14_000, None).unwrap(); // only a plain cue is there
+    w.add_cue(&leaving, 0, 30_000).unwrap(); // only a loop is there
+    w.add_beat_loop(&leaving, 0, 30_050, 34_050, None).unwrap(); // the same loop, 50 ms off
+    w.add_beat_loop(&leaving, 0, 30_000, 34_051, None).unwrap(); // the same start, another end
+    w.delete_tracks_handing_over(std::slice::from_ref(&leaving), &[(leaving.clone(), keep.clone())]).unwrap();
+
+    assert_eq!(live_cues(&f, &keep), [
+        (0, 10_000, None),
+        (0, 10_000, Some(14_000)),
+        (0, 30_000, None),
+        (0, 30_000, Some(34_000)),
+        (0, 30_000, Some(34_051)),
+    ]);
+}
+
+#[test]
+fn hand_over_fills_a_track_up_to_ten_memory_cues() {
+    let mut f = fixture_with(Shape { tracks: 2, playlists: 0, history_sessions: 0, ..Shape::default() });
+    let (leaving, keep) = (track_id(0), track_id(1));
+    // Without a known length no cue can be told to be past the end.
+    f.conn().execute("UPDATE djmdContent SET Length = 0 WHERE ID = ?1", [&keep]).unwrap();
+    for at in 1..=8 {
+        f.writer.add_cue(&keep, 0, at * 1_000).unwrap();
+    }
+    for at in [800_000, 500_000, 700_000, 600_000] {
+        f.writer.add_cue(&leaving, 0, at).unwrap();
+    }
+    f.writer.add_cue(&leaving, 17, 900_000).unwrap();
+    f.writer.delete_tracks_handing_over(std::slice::from_ref(&leaving), &[(leaving.clone(), keep.clone())]).unwrap();
+    let cues = live_cues(&f, &keep);
+    assert_eq!(cues[8..], [(0, 500_000, None), (0, 600_000, None), (17, 900_000, None)], "the first two in track order, and the hot cue");
+}
+
+#[test]
+fn hand_over_to_a_copy_that_does_not_stay_is_refused_and_writes_nothing() {
+    let mut f = fixture_with(Shape { tracks: 10, playlists: 1, history_sessions: 0, ..Shape::default() });
+    let (leaving, other, keep, gone) = (track_id(1), track_id(2), track_id(7), track_id(8));
+    f.writer.add_cue(&leaving, 1, 1_000).unwrap();
+    f.writer.delete_track(&gone).unwrap();
+    let state = |f: &Fixture| {
+        let counter = f.count("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'");
+        let live = f.count("SELECT COUNT(*) FROM djmdContent WHERE rb_local_deleted = 0");
+        (counter, live, f.count("SELECT COUNT(*) FROM djmdCue"), f.order(&playlist_id(0)))
+    };
+    let before = state(&f);
+    // The first pair is a good one: it must not be written either.
+    let good = (leaving.clone(), keep.clone());
+    let to_gone = f.writer.delete_tracks_handing_over(&[leaving.clone(), other.clone()], &[good.clone(), (other.clone(), gone)]);
+    conflict(to_gone, "The copy that should stay is no longer in the collection, so its duplicates were not deleted.");
+    let to_leaving = f.writer.delete_tracks_handing_over(&[leaving.clone(), other.clone()], &[good, (other, leaving)]);
+    conflict(to_leaving, "The copy that should stay is itself marked for deletion, so its duplicates were not deleted.");
+    assert_eq!(state(&f), before);
+}

@@ -26,7 +26,7 @@ use std::path::Path;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use rbl_deck::{Deck, DeckEvent, Engine, Render, Sink};
+use rbl_deck::{AutomixPlan, Deck, DeckEvent, Engine, Render, Sink};
 
 const RATE: u32 = 44_100;
 const BUFFER: usize = 512;
@@ -201,5 +201,66 @@ fn the_audio_callback_allocates_nothing() {
         worst = worst.max(sink.pull(true));
         std::thread::sleep(Duration::from_millis(1));
     }
+    assert_eq!(worst, 0, "the callback allocated {worst} times in a buffer");
+}
+
+/// The callback takes an automatic mix over, starts the one deck, moves the
+/// crossfader and stops the other, all of it without an allocation.
+#[test]
+fn an_automatic_mix_allocates_nothing_in_the_callback() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ramp.wav");
+    wav(&path, RATE as usize * 4);
+    let events: rbl_deck::EventSink = Arc::new(|_: DeckEvent| {});
+    let (sink_tx, sink_rx) = mpsc::channel();
+    let engine = Engine::with_sink(
+        move |render| {
+            let sink = Arc::new(Watched::new(render));
+            let _ = sink_tx.send(Arc::clone(&sink));
+            Ok(sink as Arc<dyn Sink>)
+        },
+        &events,
+    )
+    .expect("engine");
+    let sink = sink_rx.recv().expect("sink");
+    engine.load_as(Deck::A, &path, 1);
+    engine.load_as(Deck::B, &path, 2);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !(engine.snapshot().a.loaded && engine.snapshot().b.loaded) {
+        assert!(Instant::now() < deadline, "the decks never loaded");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    engine.play(Deck::A);
+    for _ in 0..20 {
+        sink.pull(false);
+        std::thread::sleep(Duration::from_millis(1));
+    }
+
+    engine
+        .arm_mix(&AutomixPlan {
+            id: 1,
+            from: Deck::A,
+            from_load: 1,
+            to_load: 2,
+            start_ms: Some(1_000.0),
+            entry_ms: 100.0,
+            fade_ms: 500.0,
+            from_curve: vec![(1_000.0, 1.0), (1_500.0, 1.02)],
+            to_curve: vec![(100.0, 0.98), (1_100.0, 1.0)],
+        })
+        .unwrap();
+    let (mut worst, mut ran) = (0, false);
+    loop {
+        worst = worst.max(sink.pull(true));
+        let now = engine.snapshot();
+        ran |= now.automix_running;
+        if now.automix_id == 0 {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the mix never ended");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(ran, "the mix never started");
+    assert!(engine.snapshot().b.playing && !engine.snapshot().a.playing);
     assert_eq!(worst, 0, "the callback allocated {worst} times in a buffer");
 }

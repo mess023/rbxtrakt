@@ -283,25 +283,51 @@ jobs:
           pnpm exec vitest run $tests || failed=1
           exit "$failed"
 
+      # The files of AUTOMIX that no step above lints or runs. Every command
+      # always runs, so one run reports on all of them.
+      #
+      # sync.ts, usePlayback.ts and MixerStrip.tsx were not linted in this
+      # fork until now. ESLint gates the whole of each file: they come
+      # unchanged from upstream, whose CI linted all of src with no warnings
+      # allowed. vitest does not mind a named file that is not there, so each
+      # one is looked for first.
+      - name: Lint and test AUTOMIX (frontend)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          failed=0
+          tests="src/lib/automix.test.ts src/store/useAutomix.test.tsx src/ipc/mock-automix.test.ts src/views/player/PlayerAutomix.test.tsx src/views/player/MixerStrip.test.tsx src/lib/sync.test.ts src/store/usePlayback.test.ts src/store/usePlaybackLoad.test.tsx src/store/usePlaybackLoop.test.tsx"
+          for file in $tests; do
+            if [ ! -f "$file" ]; then
+              echo "::error::Test file not found: $file"
+              failed=1
+            fi
+          done
+          pnpm exec eslint src/lib/automix.ts src/store/useAutomix.ts src/lib/sync.ts src/store/usePlayback.ts src/views/player/MixerStrip.tsx src/app/App.automix.test.tsx $tests --max-warnings 0 || failed=1
+          pnpm exec vitest run $tests || failed=1
+          exit "$failed"
+
       # No -D warnings: pedantic warnings elsewhere in these crates, or ones a
       # newer toolchain adds, must not block the installer. The step fails on
-      # any diagnostic in a file the Last played, Delete File, build-up sort
-      # or All Duplicates work touched, and on any non-zero exit: a compile
-      # error or deny-level lint anywhere stops Clippy from linting the crates
-      # that depend on it.
+      # any diagnostic in a file the Last played, Delete File, build-up sort,
+      # All Duplicates or AUTOMIX work touched, and on any non-zero exit: a
+      # compile error or deny-level lint anywhere stops Clippy from linting
+      # the crates that depend on it. All of rbl-deck counts as touched: it is
+      # unchanged from upstream but for AUTOMIX, and upstream's CI allows no
+      # Clippy warning on this same toolchain.
       - name: Clippy Last played crates
         if: ${{ !cancelled() }}
         shell: bash
         run: |
           log="$RUNNER_TEMP/clippy-last-played.txt"
           set +e
-          cargo clippy --locked -p rbl-index -p rbl-db -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
+          cargo clippy --locked -p rbl-index -p rbl-db -p rbl-deck -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
-          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|src-tauri[/\\]src[/\\](all_duplicates|buildup|commands|delete_files|drop_override|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
+          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|crates[/\\]rbl-deck[/\\][^:]+|src-tauri[/\\]src[/\\](all_duplicates|automix|buildup|commands|delete_files|drop_override|dto|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
           failed=0
           if grep -E "$touched" "$log"; then
-            echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File, build-up sort or All Duplicates work touched."
+            echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File, build-up sort, All Duplicates or AUTOMIX work touched."
             failed=1
           fi
           if [ "$status" -ne 0 ]; then
@@ -312,9 +338,9 @@ jobs:
           exit "$failed"
 
       # Only the Last played tests, the Delete File tests, the build-up sort
-      # tests and the All Duplicates tests gate the installer: the rest of
-      # these crates' suites has never run on Windows in this fork. A filter
-      # that selects no test fails instead of passing.
+      # tests, the All Duplicates tests and the playback tests gate the
+      # installer: the rest of these crates' suites holds tests that fail on
+      # Windows. A filter that selects no test fails instead of passing.
       - name: Test Last played crates
         if: ${{ !cancelled() }}
         shell: bash
@@ -345,6 +371,8 @@ jobs:
           check -p rbl-index --test last_played || failed=1
           # The tests that call record_play, which now goes through record_play_row.
           check -p rbl-db --test writes -- a_play_goes_on_todays_session a_recorded_play_names_the_history_row each_link_session_gets_its_own_history || failed=1
+          # All Duplicates: playlists and cues go to the copy that stays.
+          check -p rbl-db --test writes -- hand_over_ || failed=1
           lib last_played:: || failed=1
           # The history edit path, which now also refreshes Last played.
           lib state::edit_refresh_tests::small_edits_refresh_and_persist --exact || failed=1
@@ -353,6 +381,16 @@ jobs:
           lib delete_files:: || failed=1
           # All Duplicates: which tracks are copies, the quality order and the exact copies.
           lib all_duplicates:: || failed=1
+          # The player's commands and ticks, and the AUTOMIX tests wherever they are.
+          lib player:: automix || failed=1
+          # The playback engine's own tests, AUTOMIX included. They pull the
+          # audio callback themselves, so they need no sound device. The crate
+          # and its C++ time stretcher are optimized here, and two tests run at
+          # a time, because the decks have to decode in real time. The older
+          # tests in tests/ partly depend on the speed of the machine and run
+          # after the upload.
+          check --config 'profile.dev.package.rbl-deck.opt-level=2' -p rbl-deck --lib -- --test-threads=2 || failed=1
+          check --config 'profile.dev.package.rbl-deck.opt-level=2' -p rbl-deck --test allocations -- an_automatic_mix || failed=1
           # The build-up sort: where the drop is, and the index's sort by it.
           check -p rbl-index --lib -- buildup:: || failed=1
           check -p rbl-index --test buildup || failed=1
@@ -402,6 +440,23 @@ jobs:
           pnpm exec eslint src/components/ConfirmDialog.tsx src/views/statusbar/StatusBar.tsx src/views/statusbar/StatusBar.test.tsx src/views/settings/AboutPane.tsx e2e/preferences.spec.ts --max-warnings 0 || failed=1
           pnpm exec vitest run src/components/ConfirmDialog.test.tsx src/views/statusbar/StatusBar.test.tsx || failed=1
           exit "$failed"
+
+      # Regression information only: the app and store tests that load the code
+      # AUTOMIX changed and that have not run in this fork before. A failure
+      # from before this work must not block the installer.
+      - name: Test the app and the stores (informational)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        run: pnpm exec vitest run src/app src/store
+
+      # Regression information only: the engine's older tests, which had not
+      # run in this fork before AUTOMIX and partly wait in real time.
+      - name: Test the playback engine (informational)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        run: cargo test --locked --config 'profile.dev.package.rbl-deck.opt-level=2' -p rbl-deck --tests --no-fail-fast -- --test-threads=2
 
       # Regression information only: the full suites of the crates the Traktor
       # NML and Last played work touched, including the existing rekordbox XML

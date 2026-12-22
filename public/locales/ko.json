@@ -2094,5 +2094,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "컬렉션의 다른 트랙이 아직 사용 중이어서 파일 1개가 디스크에 남습니다. 이 파일은 크기에 포함되지 않습니다.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "컬렉션의 다른 트랙이 아직 사용 중이어서 파일 {count}개가 디스크에 남습니다. 이 파일들은 크기에 포함되지 않습니다.",
   "Another track in the collection still uses this file, so it was kept.": "컬렉션의 다른 트랙이 아직 이 파일을 사용하고 있어 그대로 두었습니다.",
-  "The run then failed; the error follows on the status line.": "이후 실행이 실패했습니다. 오류는 상태 표시줄에 이어서 표시됩니다."
+  "The run then failed; the error follows on the status line.": "이후 실행이 실패했습니다. 오류는 상태 표시줄에 이어서 표시됩니다.",
+  "AUTOMIX": "오토믹스",
+  "Automix": "오토믹스",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "오토믹스: 대기열 패널에서 재생하지 않은 다음 트랙을 재생 중인 트랙의 마지막 32비트에 비트를 맞춰 믹스하며, 그동안 크로스페이더와 템포가 다음 트랙으로 옮겨 갑니다.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "오토믹스에는 플레이어 두 개가 필요합니다. 2인용 레이아웃을 선택하세요.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "오토믹스가 켜져 있는 동안에는 비트 싱크가 꺼집니다. 오토믹스가 직접 두 플레이어의 비트를 맞춥니다.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "플레이리스트와 큐는 자리가 있는 한 남는 사본으로 옮겨집니다.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "그룹의 모든 사본이 체크되어 있으면 남는 사본이 없으며, 해당 플레이리스트와 큐는 사라집니다."
 }

@@ -2099,5 +2099,12 @@
   "1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.": "1 файл останется на диске, потому что его всё ещё использует другой трек в коллекции. Он не учитывается в размере.",
   "{count} files stay on the disk because another track in the collection still uses them. They are not counted in the size.": "Файлов, которые останутся на диске, потому что их всё ещё использует другой трек в коллекции: {count}. Они не учитываются в размере.",
   "Another track in the collection still uses this file, so it was kept.": "Этот файл всё ещё использует другой трек в коллекции, поэтому он оставлен.",
-  "The run then failed; the error follows on the status line.": "Затем операция завершилась с ошибкой; ошибка появится в строке состояния."
+  "The run then failed; the error follows on the status line.": "Затем операция завершилась с ошибкой; ошибка появится в строке состояния.",
+  "AUTOMIX": "АВТОМИКС",
+  "Automix": "Автомикс",
+  "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it.": "Автомикс: сводит следующий невоспроизведенный трек из панели «Очередь» с последними 32 ударами играющего трека, точно в бит, пока кроссфейдер и темп постепенно переходят к нему.",
+  "Automix needs two players: choose the 2 PLAYER layout.": "Для автомикса нужны два проигрывателя: выберите схему 2 ИГРОКА.",
+  "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "СИНХРОНИЗАЦИЯ БИТОВ отключена, пока включен АВТОМИКС: АВТОМИКС сам удерживает оба проигрывателя в одном бите.",
+  "Playlists and cues move to the copy that stays, where it has room for them.": "Плейлисты и метки переходят к остающейся копии, если для них там есть место.",
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Если в группе отмечены все копии, ни одной копии не останется, и её плейлисты и метки будут потеряны."
 }

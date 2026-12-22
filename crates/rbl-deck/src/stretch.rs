@@ -76,6 +76,10 @@ const CAPACITY: usize = FRAME + SEARCH * 2 + HOP * 4;
 pub const MIN_RATIO: f32 = 0.5;
 pub const MAX_RATIO: f32 = 2.0;
 
+/// How much of a frame `Varispeed` gives up with each frame of output on its
+/// way to a whole one: there within 12 ms, 0.2 % slow until then.
+const GLIDE: f32 = 1.0 / 512.0;
+
 /// Playing at a different speed without moving the pitch.
 ///
 /// Fed interleaved stereo at the device rate, pulled for interleaved stereo at
@@ -121,6 +125,20 @@ pub trait Stretcher: Send {
 
     fn pitch_scale(&self) -> f32 {
         1.0
+    }
+
+    /// Input frames fed that the next output frame has not reached, where the
+    /// backend can say. What was fed less this is the place that is heard, so
+    /// a deck on a tempo curve can hold the audio to it.
+    fn held(&self) -> Option<f64> {
+        None
+    }
+
+    /// What a backend needs before it sounds as if it had been running all
+    /// along: input frames from before the place to start at, and the output
+    /// frames that come out before that place does.
+    fn lead(&self) -> Option<(f64, f64)> {
+        None
     }
 }
 
@@ -489,7 +507,16 @@ impl Stretcher for Varispeed {
             for (channel, sample) in frame.iter_mut().enumerate() {
                 *sample = self.sample(self.at, channel);
             }
-            self.at += self.ratio.step(self.target);
+            let ratio = self.ratio.step(self.target);
+            let next = self.at + ratio;
+            // At the file's own speed it settles on whole frames, where the
+            // output is the file: halfway between two frames interpolation
+            // is a low-pass, 6 dB down at 15 kHz.
+            self.at = if ratio.to_bits() == 1.0_f32.to_bits() {
+                (next - GLIDE).max(next.floor())
+            } else {
+                next
+            };
             done += 1;
         }
         // Drop what has been read, so the buffer never grows.
@@ -509,6 +536,12 @@ impl Stretcher for Varispeed {
     fn reset(&mut self) {
         self.held = 0;
         self.at = 0.0;
+        // Nothing is sounding, so there is no step to smooth away.
+        self.ratio.jump(self.target);
+    }
+
+    fn held(&self) -> Option<f64> {
+        Some(self.held as f64 - f64::from(self.at))
     }
 }
 

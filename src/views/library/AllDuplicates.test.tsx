@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createMockBackend } from "@/ipc/backend-mock";
 import { __setBackend } from "@/ipc/client";
-import type { AllDuplicateTrack, AllDuplicates as DuplicateList, Backend, RemovedDuplicates } from "@/ipc/types";
+import type { AllDuplicateTrack, AllDuplicates as DuplicateList, Backend, DuplicateRemoval, RemovedDuplicates } from "@/ipc/types";
 import { AllDuplicates } from "./AllDuplicates";
 
 declare global { var IS_REACT_ACT_ENVIRONMENT: boolean; }
@@ -342,7 +342,7 @@ describe("DELETE SELECTED PERMANENTLY", () => {
     expect(stub.confirm).toHaveBeenCalledTimes(1);
     const [asked, labels] = stub.confirm.mock.calls[0] as [string, { yes: string; no: string; title: string }];
     expect(asked).toBe(
-      "Delete 4 tracks permanently (1.8 GB)? The tracks leave the collection and every playlist. Their files are deleted from the disk for good and do not go to the Recycle Bin or Trash. This can’t be undone. 1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.",
+      "Delete 4 tracks permanently (1.8 GB)? The tracks leave the collection and every playlist. Their files are deleted from the disk for good and do not go to the Recycle Bin or Trash. This can’t be undone. Playlists and cues move to the copy that stays, where it has room for them. 1 file stays on the disk because another track in the collection still uses it. It is not counted in the size.",
     );
     expect(labels).toEqual({ yes: "Delete", no: "Cancel", title: "All Duplicates" });
     // Declined: nothing is removed and the ticks stay.
@@ -378,7 +378,10 @@ describe("DELETE SELECTED PERMANENTLY", () => {
     await settle();
 
     expect(stub.edits.removeDuplicatesAndDeleteFiles).toHaveBeenCalledTimes(1);
-    expect(stub.edits.removeDuplicatesAndDeleteFiles).toHaveBeenCalledWith(["12", "13", "22", "23"]);
+    // Each with the best copy left in its group, which takes over its playlists and cues.
+    expect(stub.edits.removeDuplicatesAndDeleteFiles).toHaveBeenCalledWith([
+      { track: "12", keep: "11" }, { track: "13", keep: "11" }, { track: "22", keep: "21" }, { track: "23", keep: "21" },
+    ]);
     const status = "Removed 4 tracks from the collection and deleted 3 files. 1 file was not deleted.";
     expect(spies.onWrote).toHaveBeenCalledWith(status);
     expect(host.querySelector("[role=status]")?.textContent).toBe(status);
@@ -391,6 +394,22 @@ describe("DELETE SELECTED PERMANENTLY", () => {
     expect(rows()).toHaveLength(2);
     expect(ticks()).toEqual([false, true]);
     expect(button(DELETE).disabled).toBe(false);
+  });
+
+  it("warns when a whole group is ticked, and then names no copy that stays", async () => {
+    stub.edits.removeDuplicatesAndDeleteFiles.mockResolvedValue(removed({ removed: 4 }));
+    await render();
+    // The first group without its second copy, and all of the second group.
+    for (const row of [0, 2, 3, 4, 5]) act(() => boxes()[row]!.click());
+    act(() => button(DELETE).click());
+    await settle();
+    expect((stub.confirm.mock.calls[0] as [string])[0]).toContain(
+      "Playlists and cues move to the copy that stays, where it has room for them. Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.",
+    );
+    expect(stub.edits.removeDuplicatesAndDeleteFiles).toHaveBeenCalledWith([
+      { track: "11", keep: "12" }, { track: "13", keep: "12" },
+      { track: "21", keep: null }, { track: "22", keep: null }, { track: "23", keep: null },
+    ]);
   });
 
   it("shows no message box when every file was deleted", async () => {
@@ -488,7 +507,7 @@ describe("DELETE SELECTED PERMANENTLY", () => {
     act(() => button(DELETE).click());
     await settle();
     expect(stub.edits.removeDuplicatesAndDeleteFiles).toHaveBeenCalledTimes(1);
-    expect((stub.edits.removeDuplicatesAndDeleteFiles.mock.calls[0] as [string[]])[0]).toHaveLength(100);
+    expect((stub.edits.removeDuplicatesAndDeleteFiles.mock.calls[0] as [DuplicateRemoval[]])[0]).toHaveLength(100);
     expect(host.querySelector("[role=status]")?.textContent).toBe("Deleting 0 of 150…");
 
     act(() => root.unmount());

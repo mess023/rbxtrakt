@@ -48,6 +48,7 @@ format decoding, or control-thread work into that path.
 | `stretch.rs`, `rubberband.rs` | Varispeed, WSOLA, and optional Rubber Band processing. |
 | `scrub.rs`, `fade.rs`, `smooth.rs` | Scrub audio and continuous transport/control changes. |
 | `metronome.rs` | Grid-based click generation. |
+| `automix.rs` | Tempo curves, and the mix from one deck into the other that the callback starts and ends. |
 
 `Engine::new` opens the default device; `Engine::on_device` selects a device.
 `Engine::with_sink` supplies a test sink, so tests can exercise the render

@@ -684,6 +684,8 @@ pub fn run() {
             commands::set_channel_kill,
             commands::set_channel_trim,
             commands::set_crossfade,
+            commands::automix_arm,
+            commands::automix_cancel,
             commands::set_eq_curve,
             commands::deck_state,
             commands::preview_play,

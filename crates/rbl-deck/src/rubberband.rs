@@ -79,6 +79,15 @@ pub struct RubberBand {
     scratch_out: Vec<f32>,
     ratio: f32,
     pitch_scale: f32,
+    /// Frames in the library's analysis window, at the file's own pitch.
+    window: usize,
+    /// Frames fed and pulled since the last reset.
+    fed: u64,
+    pulled: u64,
+    /// One input frame and the output frame it comes out at, of the last
+    /// block fed. The library's centre of analysis is half a window past its
+    /// read position, and lands half a window into the output.
+    mark: Option<(f64, f64)>,
 }
 
 // The library holds no global state and this owns its instance outright; the
@@ -105,13 +114,35 @@ impl RubberBand {
         // it the largest block up front is what keeps it from allocating later,
         // in the audio thread.
         unsafe { ffi::rubberband_set_max_process_size(state, MAX_BLOCK as u32) };
+        // SAFETY: a live state; the call only reads. Nothing is fed yet, so
+        // what it asks for is one whole window.
+        let window = unsafe { ffi::rubberband_get_samples_required(state) } as usize;
         Some(Self {
             state,
             scratch_in: vec![0.0; MAX_BLOCK * CHANNELS],
             scratch_out: vec![0.0; MAX_BLOCK * CHANNELS],
             ratio: 1.0,
             pitch_scale: 1.0,
+            window,
+            fed: 0,
+            pulled: 0,
+            mark: None,
         })
+    }
+
+    /// Input frames the library wants before it makes any more output.
+    fn required(&self) -> usize {
+        // SAFETY: a live state; the call only reads.
+        unsafe { ffi::rubberband_get_samples_required(self.state) as usize }
+    }
+
+    /// Half a window as input frames and as output frames. They differ when
+    /// the pitch is shifted: the library resamples its input for a shift up
+    /// and its output for a shift down.
+    fn half_window(&self) -> (f64, f64) {
+        let half = self.window as f64 / 2.0;
+        let scale = f64::from(self.pitch_scale);
+        (half * scale.max(1.0), half / scale.min(1.0))
     }
 
     /// Feeds one block, at most `MAX_BLOCK` frames, and returns what it took.
@@ -175,9 +206,7 @@ impl Stretcher for RubberBand {
     }
 
     fn wants(&self) -> usize {
-        // SAFETY: a live state; the call only reads.
-        let required = unsafe { ffi::rubberband_get_samples_required(self.state) } as usize;
-        required.min(MAX_BLOCK)
+        self.required().min(MAX_BLOCK)
     }
 
     fn feed(&mut self, input: &[f32]) -> usize {
@@ -186,12 +215,18 @@ impl Stretcher for RubberBand {
         // buffer in regardless made it accept the audio and then produce
         // nothing for it: half the pulls in the cost probe came up short until
         // this was a cap rather than a loop.
-        let wanted = self.wants();
-        let frames = (input.len() / CHANNELS).min(wanted);
+        let required = self.required();
+        let frames = (input.len() / CHANNELS).min(required).min(MAX_BLOCK);
         if frames == 0 {
             return 0;
         }
-        self.feed_block(&input[..frames * CHANNELS])
+        // It asks for input only with no output left to give, so the next
+        // frame pulled is the first of what this block makes.
+        let (into, out) = self.half_window();
+        self.mark = Some((self.fed as f64 + required as f64 - into, self.pulled as f64 + out));
+        let taken = self.feed_block(&input[..frames * CHANNELS]);
+        self.fed += taken as u64;
+        taken
     }
 
     fn ready(&self, frames: usize) -> bool {
@@ -232,11 +267,25 @@ impl Stretcher for RubberBand {
             }
             written += got;
         }
+        self.pulled += written as u64;
         written
     }
 
     fn reset(&mut self) {
         // SAFETY: a live state; the call only drops what it holds.
         unsafe { ffi::rubberband_reset(self.state) };
+        self.fed = 0;
+        self.pulled = 0;
+        self.mark = None;
+    }
+
+    fn held(&self) -> Option<f64> {
+        let (input, output) = self.mark?;
+        let reached = input + (self.pulled as f64 - output) * f64::from(self.ratio);
+        Some(self.fed as f64 - reached)
+    }
+
+    fn lead(&self) -> Option<(f64, f64)> {
+        Some(self.half_window())
     }
 }

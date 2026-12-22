@@ -18,7 +18,7 @@
  */
 import { DEFAULT_PALETTE, sanitisePalette, type PaletteState } from "@/lib/palette";
 import { sanitiseQueue, type QueueEntry } from "./playQueue";
-import { asLayout, type PlayerLayout } from "./layout";
+import { asLayout, deckCount, type PlayerLayout } from "./layout";
 import { DETAIL_BARS, JUMP_SIZE_ID, JUMP_SIZES, ZOOM_STEPS } from "./player";
 import type { RowDto, SortColumn, TreeNode } from "@/ipc/types";
 import { DEFAULT_SORT, type SortState } from "./viewSpec";
@@ -102,6 +102,8 @@ export interface Session {
   queue: QueueEntry[];
   /** Deck 1's Play queue switch. */
   playQueue: boolean;
+  /** The AUTOMIX switch: never on together with Play queue, or with one deck. */
+  automix: boolean;
 }
 
 /**
@@ -167,6 +169,7 @@ export const DEFAULT_SESSION: Session = {
   queueOpen: false,
   queue: [],
   playQueue: false,
+  automix: false,
 };
 
 /** Every sort column, so a new one cannot be left out of what is restored. */
@@ -297,6 +300,7 @@ export function sanitiseSession(value: unknown): Session {
     queueOpen: raw.queueOpen === true && raw.infoOpen !== true && raw.myTagOpen !== true,
     queue: sanitiseQueue(raw.queue),
     playQueue: raw.playQueue === true,
+    automix: raw.automix === true && raw.playQueue !== true && deckCount(asLayout(raw.layout)) > 1,
   };
 }
 

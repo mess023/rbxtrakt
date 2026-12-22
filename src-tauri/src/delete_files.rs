@@ -3,8 +3,9 @@
 //! that is on one of their files, then the files are deleted from the disk
 //! for good, not moved to the Recycle Bin or the Trash.
 //!
-//! All Duplicates deletes through the same code, with three differences.
+//! All Duplicates deletes through the same code, with four differences.
 //! Only the tracks it names leave the collection: no track is taken along.
+//! The copy that stays takes over their playlists and cues, in the same write.
 //! A file that a track still in the collection is on stays on the disk and
 //! is reported as kept, not as a file that failed. And whether a track is
 //! on a file is settled more strictly: by the file itself where two paths
@@ -14,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::commands::{blocking, permanent_edit, write_error, Touched};
@@ -58,6 +59,16 @@ pub struct RemovedFilesDto {
 pub struct FailedFileDto {
     pub path: String,
     pub reason: String,
+}
+
+/// One track the delete in All Duplicates takes out of the collection.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateRemovalDto {
+    pub track: String,
+    /// The copy that stays and takes over the track's playlists and cues;
+    /// `None` when no copy of it stays, and nothing is handed over.
+    pub keep: Option<String>,
 }
 
 /// What the delete in All Duplicates would do to the collection as it is
@@ -433,7 +444,9 @@ fn delete_unshared(files: Vec<String>, live: Option<&Live>, list_kept: bool) -> 
 /// deleted. Without `take_along` a file that a track still in the
 /// collection is on is listed as kept rather than as one that failed: the
 /// write sets those apart ([`removal`]), and the files it leaves are
-/// checked once more after it.
+/// checked once more after it. `handovers` are the tracks whose playlists
+/// and cues go to a copy that stays, each with that copy, in the same write
+/// ([`rbl_db::write::Writer::delete_tracks_handing_over`]).
 /// Answers the generation, what the write took out and what became of the
 /// files. If the removal fails, no file is touched.
 async fn remove_and_delete<R: tauri::Runtime>(
@@ -441,6 +454,7 @@ async fn remove_and_delete<R: tauri::Runtime>(
     state: State<'_, Arc<AppState>>,
     name: &'static str,
     tracks: Vec<String>,
+    handovers: Vec<(String, String)>,
     take_along: bool,
 ) -> AppResult<(u32, Removal, Sorted)> {
     let shared = Arc::clone(&state);
@@ -454,7 +468,7 @@ async fn remove_and_delete<R: tauri::Runtime>(
         let mut ids = tracks;
         ids.extend(plan.extra.iter().cloned());
         *found.lock() = plan;
-        w.delete_tracks(&ids).map(|_| ())
+        w.delete_tracks_handing_over(&ids, &handovers).map(|_| ())
     })
     .await?;
     // Reached only when the removal is committed and the library re-read.
@@ -488,13 +502,16 @@ pub async fn remove_from_collection_and_delete_files<R: tauri::Runtime>(
     tracks: Vec<String>,
 ) -> AppResult<RemovedFilesDto> {
     let (generation, plan, files) =
-        remove_and_delete(app, state, "remove_from_collection_and_delete_files", tracks, true).await?;
+        remove_and_delete(app, state, "remove_from_collection_and_delete_files", tracks, Vec::new(), true).await?;
     Ok(RemovedFilesDto { generation, removed: plan.removed, extra: plan.extra, deleted: files.deleted, failed: files.failed })
 }
 
 /// The delete in All Duplicates: the tracks named leave the library and
 /// every playlist as `remove_from_collection` takes them out, and no other
-/// track with them. Only then is each of their files deleted for good,
+/// track with them. The copy each of them names to stay first takes over its
+/// playlists and cues, in the same write: a copy that is no longer in the
+/// collection, or that is itself among the tracks to delete, refuses the
+/// call. Only then is each of their files deleted for good,
 /// except a file that a track still in the collection is on: that one
 /// stays on the disk and is listed as kept, so the copy that was left
 /// unticked keeps its file. That is settled inside the write and checked
@@ -508,10 +525,18 @@ pub async fn remove_from_collection_and_delete_files<R: tauri::Runtime>(
 pub async fn remove_duplicates_and_delete_files<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     state: State<'_, Arc<AppState>>,
-    tracks: Vec<String>,
+    tracks: Vec<DuplicateRemovalDto>,
 ) -> AppResult<RemovedDuplicatesDto> {
+    let mut named = Vec::with_capacity(tracks.len());
+    let mut handovers = Vec::new();
+    for DuplicateRemovalDto { track, keep } in tracks {
+        if let Some(keep) = keep {
+            handovers.push((track.clone(), keep));
+        }
+        named.push(track);
+    }
     let (generation, plan, files) =
-        remove_and_delete(app, state, "remove_duplicates_and_delete_files", tracks, false).await?;
+        remove_and_delete(app, state, "remove_duplicates_and_delete_files", named, handovers, false).await?;
     let mut kept = plan.kept;
     kept.extend(files.kept);
     let mut failed: Vec<FailedFileDto> =
@@ -649,6 +674,11 @@ mod all_duplicates_tests {
     use super::*;
     use tauri::Manager;
 
+    /// `tracks` as the screen sends them when no copy stays.
+    fn without_heir(tracks: &[String]) -> Vec<DuplicateRemovalDto> {
+        tracks.iter().map(|track| DuplicateRemovalDto { track: track.clone(), keep: None }).collect()
+    }
+
     #[test]
     fn only_the_named_duplicates_leave_and_a_file_another_track_is_on_stays() {
         let dir = tempfile::tempdir().unwrap();
@@ -706,7 +736,7 @@ mod all_duplicates_tests {
         let journal = state.backup_dir().join(rbl_backup::journal::NAME);
         std::fs::write(&journal, b"owned unfinished restore").unwrap();
         let refused = tauri::async_runtime::block_on(remove_duplicates_and_delete_files(
-            app.handle().clone(), app.state(), ticked.clone(),
+            app.handle().clone(), app.state(), without_heir(&ticked),
         ));
         std::fs::remove_file(&journal).unwrap();
         assert!(refused.is_err_and(|error| error.kind == crate::error::ErrorKind::ReadOnly), "the refusal is the command's error");
@@ -714,7 +744,7 @@ mod all_duplicates_tests {
         assert!(Path::new(&own).is_file() && Path::new(&shared).is_file(), "a refused removal deletes no file");
 
         let report = tauri::async_runtime::block_on(remove_duplicates_and_delete_files(
-            app.handle().clone(), app.state(), ticked,
+            app.handle().clone(), app.state(), without_heir(&ticked),
         )).unwrap();
 
         let still_live: Vec<usize> = (0..8).filter(|&index| is_live(index)).collect();
@@ -849,7 +879,7 @@ mod all_duplicates_tests {
         // once. Of `split` one track stays, and so does the file. The paths
         // that are no file of this machine are in no list.
         let report = tauri::async_runtime::block_on(remove_duplicates_and_delete_files(
-            app.handle().clone(), app.state(), first,
+            app.handle().clone(), app.state(), without_heir(&first),
         )).unwrap();
         assert_eq!(report.removed, 6);
         assert_eq!(report.deleted, [pair.as_str()]);
@@ -859,11 +889,78 @@ mod all_duplicates_tests {
 
         // The last track on `split` leaves in a second call: now it goes.
         let report = tauri::async_runtime::block_on(remove_duplicates_and_delete_files(
-            app.handle().clone(), app.state(), second,
+            app.handle().clone(), app.state(), without_heir(&second),
         )).unwrap();
         assert_eq!(report.removed, 1);
         assert_eq!(report.deleted, [split.as_str()]);
         assert!(report.kept.is_empty() && report.failed.is_empty());
         assert!(!Path::new(&split).exists());
+    }
+
+    #[test]
+    fn playlists_and_cues_go_to_the_copy_that_stays_or_nothing_is_deleted() {
+        let dir = tempfile::tempdir().unwrap();
+        // Playlist 0 holds tracks 0, 1 and 2; track 3 is in none.
+        let location = rbl_db::fixture::build(dir.path(), rbl_db::fixture::Shape {
+            tracks: 4, playlists: 1, tracks_per_playlist: 3, history_sessions: 0, ..Default::default()
+        }).unwrap();
+        let file = dir.path().join("copy.mp3").to_string_lossy().into_owned();
+        std::fs::write(&file, b"audio").unwrap();
+        let id = rbl_db::fixture::track_id;
+        let db = rbl_db::Library::open(location.clone(), rbl_db::OpenMode::ReadWrite).unwrap();
+        db.connection().execute("UPDATE djmdContent SET FolderPath = ?1 WHERE ID = ?2", rusqlite::params![file, id(1)]).unwrap();
+        drop(db);
+        let mut writer = rbl_db::write::Writer::open(location.clone(), dir.path().join("fixture-backups")).unwrap();
+        writer.add_cue(&id(1), 2, 30_000).unwrap();
+        writer.add_cue(&id(1), 0, 1_000).unwrap();
+        drop(writer);
+        let db = rbl_db::Library::open(location.clone(), rbl_db::OpenMode::ReadOnly).unwrap();
+        let (library, _) = rbl_index::load(&db).unwrap();
+        let state = Arc::new(AppState::with_backups(dir.path().join("backups")));
+        state.set_library(library, false, db.schema().db_version, 0, location);
+        drop(db);
+        let app = tauri::test::mock_app();
+        app.manage(Arc::clone(&state));
+        let remove = |json: &str| {
+            // As the interface sends it.
+            let tracks: Vec<DuplicateRemovalDto> = serde_json::from_str(json).unwrap();
+            tauri::async_runtime::block_on(remove_duplicates_and_delete_files(app.handle().clone(), app.state(), tracks))
+        };
+        // What the index, which every view reads, says.
+        let playlist = || -> Vec<String> {
+            let library = state.library().unwrap();
+            let playlists = library.playlists();
+            playlists.members[0].iter().map(|&row| library.ids[row as usize].to_string()).collect()
+        };
+        let cues = |track: &str| -> Vec<(u8, u32)> {
+            let library = state.library().unwrap();
+            let Some(row) = library.row_of(track) else { return Vec::new() };
+            library.cues_of(row).iter().map(|cue| (cue.kind, cue.position_ms)).collect()
+        };
+        assert_eq!(playlist(), [id(0), id(1), id(2)]);
+
+        // The copy that should stay is gone, or is ticked itself: refused.
+        let (one, three) = (id(1), id(3));
+        for json in [
+            format!(r#"[{{"track":"{one}","keep":"999999"}}]"#),
+            format!(r#"[{{"track":"{one}","keep":"{three}"}},{{"track":"{three}","keep":null}}]"#),
+        ] {
+            let refused = remove(&json);
+            assert!(refused.is_err_and(|error| error.kind == crate::error::ErrorKind::Conflict), "{json}");
+            assert!(Path::new(&file).is_file(), "a refused call deletes no file");
+            let live = state.read_db(|db| db.stored_path(&id(1))).unwrap();
+            assert!(live.is_some(), "a refused call takes no track out");
+            assert_eq!(playlist(), [id(0), id(1), id(2)]);
+        }
+
+        let report = remove(&format!(r#"[{{"track":"{one}","keep":"{three}"}}]"#)).unwrap();
+        assert_eq!((report.removed, report.deleted), (1, vec![file.clone()]));
+        assert_eq!(playlist(), [id(0), id(3), id(2)], "the copy that stays took the deleted copy's place");
+        assert_eq!(cues(&three), [(0, 1_000), (2, 30_000)]);
+        assert!(!Path::new(&file).exists());
+
+        // No copy stays: the track leaves the playlist and nothing takes its place.
+        remove(&format!(r#"[{{"track":"{three}","keep":null}}]"#)).unwrap();
+        assert_eq!(playlist(), [id(0), id(2)]);
     }
 }

@@ -1,4 +1,4 @@
-import type { AllDuplicateGroup, AllDuplicateTrack, DuplicatesDeletePreview, RemovedDuplicates } from "@/ipc/types";
+import type { AllDuplicateGroup, AllDuplicateTrack, DuplicateRemoval, DuplicatesDeletePreview, RemovedDuplicates } from "@/ipc/types";
 import type { RemovedFilesSofar } from "./bulkJobs";
 
 /**
@@ -45,6 +45,18 @@ export function keepListed(
     for (const track of group.tracks) if (ticked.has(track.id) && was.get(track.id) === best) kept.add(track.id);
   }
   return kept.size === ticked.size ? ticked : kept;
+}
+
+/**
+ * What a delete sends: every ticked track, with the copy of its group that
+ * takes over its playlists and cues. That is the first unticked one, the
+ * best one left, or `null` when the whole group is ticked.
+ */
+export function removalsOf(groups: readonly AllDuplicateGroup[], ticked: ReadonlySet<string>): DuplicateRemoval[] {
+  return groups.flatMap((group) => {
+    const keep = group.tracks.find((track) => !ticked.has(track.id))?.id ?? null;
+    return group.tracks.filter((track) => ticked.has(track.id)).map((track) => ({ track: track.id, keep }));
+  });
 }
 
 /**
@@ -111,11 +123,12 @@ type Translate = (text: string, values?: Readonly<Record<string, string | number
 
 /**
  * The one question DELETE SELECTED PERMANENTLY asks: how many tracks go and
- * how much disk space their files take, then what that means, and how many
- * files stay because another track still uses them. `preview` is the
- * backend's count, so a file that stays is not in the size.
+ * how much disk space their files take, then what that means, what becomes
+ * of the playlists and cues, and how many files stay because another track
+ * still uses them. `preview` is the backend's count, so a file that stays is
+ * not in the size; `removals` is what the delete will send.
  */
-export function deleteQuestion(preview: DuplicatesDeletePreview, t: Translate): string {
+export function deleteQuestion(preview: DuplicatesDeletePreview, removals: readonly DuplicateRemoval[], t: Translate): string {
   const size = formatSize(preview.bytes);
   const one = preview.tracks === 1;
   const said = [
@@ -126,6 +139,12 @@ export function deleteQuestion(preview: DuplicatesDeletePreview, t: Translate): 
       ? t("The track leaves the collection and every playlist. Its file is deleted from the disk for good and does not go to the Recycle Bin or Trash. This can’t be undone.")
       : t("The tracks leave the collection and every playlist. Their files are deleted from the disk for good and do not go to the Recycle Bin or Trash. This can’t be undone."),
   ];
+  if (removals.some((removal) => removal.keep !== null)) {
+    said.push(t("Playlists and cues move to the copy that stays, where it has room for them."));
+  }
+  if (removals.some((removal) => removal.keep === null)) {
+    said.push(t("Where every copy in a group is ticked, no copy stays and its playlists and cues are lost."));
+  }
   if (preview.kept === 1) {
     said.push(t("1 file stays on the disk because another track in the collection still uses it. It is not counted in the size."));
   } else if (preview.kept > 1) {

@@ -27,8 +27,8 @@ Commands in these guides run from the repository root unless stated otherwise.
 - [Backups](user/backups.md): backup contents, storage, and restoration.
 - [Waveform scrubbing](user/waveform-scrubbing.md): drag behavior and its audio filter.
 - [Sort by build-up](user/build-up-sort.md): sorting by the Preview column, where the beat starts and what counts as build-up, why a track can land somewhere unexpected, and how to correct a drop by hand.
-- [Queue](user/queue.md): lining up tracks for PLAYER 1, PLAY QUEUE, played marks, and saving the queue as a playlist.
-- [All Duplicates](user/all-duplicates.md): listing every group of duplicate tracks best first, what counts as a duplicate, the quality order, `select all lowest quality`, and deleting the ticked tracks with their files for good.
+- [Queue](user/queue.md): lining up tracks for PLAYER 1, PLAY QUEUE, AUTOMIX (mixing the next track into the last 32 beats), played marks, and saving the queue as a playlist.
+- [All Duplicates](user/all-duplicates.md): listing every group of duplicate tracks best first, what counts as a duplicate, the quality order, `select all lowest quality`, deleting the ticked tracks with their files for good, and what goes to the copy that stays.
 - [AppleScript](user/applescript.md): macOS automation, objects, commands, and examples.
 - [Linux](user/linux.md): starting a library from scratch without rekordbox, importing, and exporting to a USB stick.
 - [Homebrew](user/homebrew.md): installing and removing RBXport on macOS with a cask.
@@ -51,7 +51,8 @@ Commands in these guides run from the repository root unless stated otherwise.
 - [Audio timeline](reference/audio-timeline.md): where decoded audio starts and ends for MP3 and AAC `.m4a`, and what is not known.
 - [Waveform hover destinations](reference/waveform-hover.md): independent seek feedback and unchanged detail-waveform gestures.
 - [Build-up sort](reference/build-up-sort.md): the beat-start rule on the RGB detail and overview waveforms, its overview-only fallback, its sort key, the `buildup.json` store, the `drop-overrides.json` file and its commands, and known limits.
-- [All Duplicates](reference/all-duplicates.md): the detection rule, the quality order and its truncation test, the exact-copy comparison, the delete it shares with Remove from Collection and Delete File, its four commands, its tests, and known limits.
+- [All Duplicates](reference/all-duplicates.md): the detection rule, the quality order and its truncation test, the exact-copy comparison, the delete it shares with Remove from Collection and Delete File, the hand-over of playlists and cues to the copy that stays, its four commands, its tests, and known limits.
+- [AUTOMIX](reference/automix.md): the split between the interface and the engine, tempo as a function of track position, the mix plan and the tick fields, the tempo formula, the fallbacks, and its tests.
 - [Layout switches and the hidden deck](reference/layout-hidden-decks.md): what rekordbox does to the deck a layout hides, the static evidence, and the pause RBXport copies (#548).
 - [Playback crate](../crates/rbl-deck/README.md): thread model, code map, and test workflow.
 - [Playback test fixtures](../crates/rbl-deck/tests/fixtures/README.md): generated audio and regeneration.
