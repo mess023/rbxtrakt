@@ -37,6 +37,7 @@ function render(extra: Partial<QueuePanelProps> = {}) {
 }
 
 const rows = () => [...host.querySelectorAll<HTMLElement>('[role="option"]')];
+const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
 
 function dragEvent(type: string, target: Element) {
   const event = new Event(type, { bubbles: true, cancelable: true }) as Event & { clientY: number; dataTransfer: object };
@@ -91,20 +92,19 @@ describe("QueuePanel", () => {
   });
 
   it("shuffles the unplayed rows, and only with two or more of them", () => {
-    const shuffle = () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Shuffle")!;
     const props = render();
-    act(() => shuffle().click());
+    act(() => button("Shuffle").click());
     const update = vi.mocked(props.onChange).mock.calls[0]![0];
     const after = update([...props.entries]);
     expect(after[1]?.id).toBe("b");
     expect(after.map((e) => e.id).sort()).toEqual(["a", "b", "c"]);
     render({ entries: [entry("a"), entry("b", true)] });
-    expect(shuffle().disabled).toBe(true);
+    expect(button("Shuffle").disabled).toBe(true);
   });
 
   it("asks for a name before saving the queue as a playlist", () => {
     const props = render();
-    act(() => { host.querySelector<HTMLButtonElement>("button")!.click(); });
+    act(() => { button("Save as playlist").click(); });
     const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "  Friday  ");
@@ -132,8 +132,8 @@ describe("QueuePanel", () => {
 
   it("cannot save an empty queue or into a read-only library", () => {
     render({ entries: [] });
-    expect(host.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
+    expect(button("Save as playlist").disabled).toBe(true);
     render({ readOnly: true });
-    expect(host.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
+    expect(button("Save as playlist").disabled).toBe(true);
   });
 });
