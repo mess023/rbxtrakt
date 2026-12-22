@@ -76,6 +76,24 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      # Every version leaves its own compiled set of the workspace crates in
+      # the cache, because the version is part of the file names, and those
+      # sets filled the disk during the build of 1.16.0. The crates of this
+      # workspace are recompiled on every run anyway (a fresh checkout is newer
+      # than the cache), so only the compiled dependencies are worth keeping.
+      - name: Remove old builds of the workspace crates from the cache
+        shell: bash
+        run: |
+          df -h || true
+          if [ -d C:/rbl-target ]; then
+            find C:/rbl-target -type f \
+              \( -path '*/debug/*' -o -path '*/release/*' \) \
+              -not -path '*/build/*' -not -path '*/.fingerprint/*' \
+              \( -name 'rbl[_-]*' -o -name 'librbl_*' -o -name 'rbxport*' -o -name 'librbxport*' \) \
+              -delete || echo "::warning::Not every old build could be removed from the cache."
+          fi
+          df -h C:/
+
       # bash, not the default PowerShell: PowerShell only reports the last
       # command's exit code, so a failing ESLint run in the middle passed.
       - name: Lint and test the changed frontend code

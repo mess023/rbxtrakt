@@ -6582,7 +6582,7 @@ fn restore_ratings_leaves_a_row_edited_since_the_write() {
 // ------------------------------------- deleting a copy, handing over to another
 
 /// A live cue as the hand-over tests compare it: `Kind`, `InMsec`, `OutMsec`.
-fn live_cues(f: &Fixture, track: &str) -> Vec<(i64, i64, Option<i64>)> {
+fn handed_cues(f: &Fixture, track: &str) -> Vec<(i64, i64, Option<i64>)> {
     let mut stmt = f
         .conn()
         .prepare(
@@ -6704,7 +6704,7 @@ fn hand_over_copies_the_cues_the_kept_copy_has_room_for() {
         )
         .unwrap();
 
-    assert_eq!(live_cues(&f, &keep), [
+    assert_eq!(handed_cues(&f, &keep), [
         (1, 1_000, None),
         (2, 6_000, None),
         (3, 8_000, None),
@@ -6765,7 +6765,7 @@ fn hand_over_tells_a_memory_loop_from_a_plain_cue_at_the_same_place() {
     w.add_beat_loop(&leaving, 0, 30_000, 34_051, None).unwrap(); // the same start, another end
     w.delete_tracks_handing_over(std::slice::from_ref(&leaving), &[(leaving.clone(), keep.clone())]).unwrap();
 
-    assert_eq!(live_cues(&f, &keep), [
+    assert_eq!(handed_cues(&f, &keep), [
         (0, 10_000, None),
         (0, 10_000, Some(14_000)),
         (0, 30_000, None),
@@ -6788,7 +6788,7 @@ fn hand_over_fills_a_track_up_to_ten_memory_cues() {
     }
     f.writer.add_cue(&leaving, 17, 900_000).unwrap();
     f.writer.delete_tracks_handing_over(std::slice::from_ref(&leaving), &[(leaving.clone(), keep.clone())]).unwrap();
-    let cues = live_cues(&f, &keep);
+    let cues = handed_cues(&f, &keep);
     assert_eq!(cues[8..], [(0, 500_000, None), (0, 600_000, None), (17, 900_000, None)], "the first two in track order, and the hot cue");
 }
 
