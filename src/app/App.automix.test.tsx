@@ -11,10 +11,11 @@ import { DEFAULT_SESSION, type Session } from "@/lib/session";
 import type { PlayerProps } from "@/views/player/Player";
 import { App } from "./App";
 
-const held = vi.hoisted(() => ({
-  backend: null as Backend | null,
-  players: {} as Partial<Record<DeckId, PlayerProps>>,
-}));
+interface Held {
+  backend: Backend | null;
+  players: Partial<Record<DeckId, PlayerProps>>;
+}
+const held = vi.hoisted((): Held => ({ backend: null, players: {} }));
 vi.mock("@/ipc/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/ipc/client")>();
   return { ...original, getBackend: () => Promise.resolve(held.backend) };

@@ -1892,10 +1892,10 @@ mod tests {
             if !rig.worker.running {
                 continue;
             }
-            let Some(held) = rig.worker.stretcher().held() else { continue };
+            let Some(queued) = rig.worker.stretcher().held() else { continue };
             let head = rig.worker.head;
-            let heard = rig.worker.input_at() as f64 - rig.worker.fed as f64 - held;
-            assert!((head - heard).abs() < 60.0, "at {head} the audio was at {heard}");
+            let sounding = rig.worker.input_at() as f64 - rig.worker.fed as f64 - queued;
+            assert!((head - sounding).abs() < 60.0, "at {head} the audio was at {sounding}");
             measured += 1;
         }
         assert!(measured > 300, "only {measured} blocks came through the stretcher");

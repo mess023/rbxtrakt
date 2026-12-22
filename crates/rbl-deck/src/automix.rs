@@ -928,9 +928,10 @@ mod tests {
 
     #[test]
     fn a_plan_that_makes_no_sense_is_refused() {
+        type Spoil = fn(&mut AutomixPlan);
         let good = plan(Track { bpm: 126.0, first: 0.0 }, 4.0, 126.0, Track { bpm: 133.0, first: 0.0 }, 1.0);
         assert_eq!(good.check(), Ok(()));
-        let bad: [(&str, fn(&mut AutomixPlan)); 12] = [
+        let bad: [(&str, Spoil); 12] = [
             ("no id", |plan| plan.id = 0),
             ("no outgoing load", |plan| plan.from_load = 0),
             ("no incoming load", |plan| plan.to_load = 0),
