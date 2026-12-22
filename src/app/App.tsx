@@ -292,7 +292,10 @@ function AppBody() {
   // Connected volumes. Asked for, never polled: a 1 Hz scan of every mount
   // point is exactly the kind of idle work the budgets forbid.
   const [devices, setDevices] = useState<readonly Device[]>([]);
-  const [syncing, setSyncing] = useState(false);
+  // Track, playlist, and device-edit writes can overlap. One request
+  // finishing (or being refused) must not re-enable controls for another.
+  const [pendingDeviceWrites, setPendingDeviceWrites] = useState(0);
+  const syncing = pendingDeviceWrites > 0;
   const [ejectingDeviceId, setEjectingDeviceId] = useState<string | null>(null);
   const ejectingDeviceRef = useRef(false);
   // Closed by default, which is what browseSetting.xml records for the user's
@@ -2789,7 +2792,7 @@ function AppBody() {
       if (ids.length === 0) return;
       const device = devices.find((d) => d.path === path);
       const name = device?.name ?? "the device";
-      setSyncing(true);
+      setPendingDeviceWrites((count) => count + 1);
       report(`Writing ${ids.length} track${ids.length === 1 ? "" : "s"} to ${name}…`);
       void (async () => {
         try {
@@ -2801,7 +2804,7 @@ function AppBody() {
           if (e && typeof e === "object" && "kind" in e && e.kind === "cancelled" || e instanceof Error && e.message === "Export stopped.") report("Export stopped.");
           else refuse(e instanceof Error ? e.message : "That export could not be written.");
         } finally {
-          setSyncing(false);
+          setPendingDeviceWrites((count) => count - 1);
         }
       })();
     },
@@ -3476,7 +3479,7 @@ function AppBody() {
       refuse(t("Wait for the device to finish before changing its playlists."));
       return;
     }
-    setSyncing(true);
+    setPendingDeviceWrites((count) => count + 1);
     void (async () => {
       try {
         const backend = await getBackend();
@@ -3508,7 +3511,7 @@ function AppBody() {
       } catch (error) {
         refuse(error instanceof Error ? t(error.message) : t("The device library could not be changed."));
       } finally {
-        setSyncing(false);
+        setPendingDeviceWrites((count) => count - 1);
       }
     })();
   });
@@ -3724,7 +3727,7 @@ function AppBody() {
    */
   const writeToDevice = useCallback(
     async (playlistId: string, device: { name: string; path: string }, options: { retainFailure?: boolean } = {}): Promise<string> => {
-      setSyncing(true);
+      setPendingDeviceWrites((count) => count + 1);
       report(t("Writing to {device}…", { device: device.name }));
       let writeCompleted = false;
       try {
@@ -3744,7 +3747,7 @@ function AppBody() {
         else refuse(said);
         throw new Error(said, { cause: e });
       } finally {
-        setSyncing(false);
+        setPendingDeviceWrites((count) => count - 1);
       }
     },
     [report, refuse, stickDefaults, deleteUnlistedMusic, compatibilityFormat, xdjR1Support, t],
