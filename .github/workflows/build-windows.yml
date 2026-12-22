@@ -23,7 +23,9 @@ jobs:
     timeout-minutes: 180
     env:
       CARGO_TERM_COLOR: always
-      CARGO_TARGET_DIR: C:/rbl-target
+      # On D:, where the runner has far more free space than on C:, which the
+      # restored cache and one build filled.
+      CARGO_TARGET_DIR: D:/rbl-target
       # Incremental data is large and of no use to a fresh runner; leaving it
       # out keeps the build cache small.
       CARGO_INCREMENTAL: "0"
@@ -47,43 +49,17 @@ jobs:
           toolchain: 1.99.0
           targets: x86_64-pc-windows-msvc
 
-      # The runner's C: drive starts with little free space, and restoring the
-      # build cache alone has filled it. Nothing here builds for Android or
-      # runs CodeQL, so those preinstalled tools make room.
-      - name: Free disk space on the runner
-        shell: bash
-        run: |
-          df -h C:/ D:/ || true
-          for dir in "${ANDROID_HOME:-C:/Android/android-sdk}" "${RUNNER_TOOL_CACHE:-C:/hostedtoolcache/windows}/CodeQL"; do
-            if [ -d "$dir" ]; then
-              rm -rf "$dir" || echo "::warning::Could not remove all of $dir."
-            else
-              echo "Not on this runner: $dir"
-            fi
-            df -h C:/
-          done
-
       # The compiled dependencies and the downloaded crates, so a build only
       # recompiles what changed. The key changes with Cargo.lock, the
       # toolchain and the flags; an older cache is still restored as a start.
-      #
-      # The exclusions below are not relied on. The whole target folder is
-      # listed, a listed folder is packed with everything in it, and an
-      # installer from release/bundle did come back from the cache. They stay
-      # as they are because a change to these paths makes every saved cache
-      # unusable, and the next build would then start from nothing. The step
-      # before "Build the installer" removes the installers the cache brings
-      # back.
+      # A change to the paths makes every saved cache unusable.
       - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
-            C:/rbl-target
-            !C:/rbl-target/**/*.pdb
-            !C:/rbl-target/debug/deps/*.exe
-            !C:/rbl-target/x86_64-pc-windows-msvc/release/bundle
+            D:/rbl-target
           key: rust-${{ runner.os }}-1.99.0-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('.github/workflows/build-windows.yml') }}
           restore-keys: |
             rust-${{ runner.os }}-1.99.0-${{ hashFiles('Cargo.lock') }}-
@@ -91,24 +67,6 @@ jobs:
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
-
-      # Every version leaves its own compiled set of the workspace crates in
-      # the cache, because the version is part of the file names, and those
-      # sets filled the disk during the build of 1.16.0. The crates of this
-      # workspace are recompiled on every run anyway (a fresh checkout is newer
-      # than the cache), so only the compiled dependencies are worth keeping.
-      - name: Remove old builds of the workspace crates from the cache
-        shell: bash
-        run: |
-          df -h || true
-          if [ -d C:/rbl-target ]; then
-            find C:/rbl-target -type f \
-              \( -path '*/debug/*' -o -path '*/release/*' \) \
-              -not -path '*/build/*' -not -path '*/.fingerprint/*' \
-              \( -name 'rbl[_-]*' -o -name 'librbl_*' -o -name 'rbxport*' -o -name 'librbxport*' \) \
-              -delete || echo "::warning::Not every old build could be removed from the cache."
-          fi
-          df -h C:/
 
       # bash, not the default PowerShell: PowerShell only reports the last
       # command's exit code, so a failing ESLint run in the middle passed.
@@ -447,7 +405,7 @@ jobs:
       - name: Remove the installers the cache restored
         shell: bash
         run: |
-          rm -rfv C:/rbl-target/x86_64-pc-windows-msvc/release/bundle/nsis \
+          rm -rfv D:/rbl-target/x86_64-pc-windows-msvc/release/bundle/nsis \
             || echo "::warning::An installer from the cache could not be removed, so the artifact may hold more than one installer."
 
       - name: Build the installer
@@ -456,7 +414,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: rbxtrakt-windows-installer
-          path: C:/rbl-target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          path: D:/rbl-target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -531,3 +489,20 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+
+      # What the cache keeps is what is left here when the job ends. The crates
+      # of this workspace are recompiled on every run (a fresh checkout is newer
+      # than the cache) and their file names change with the version, so only the
+      # compiled dependencies are worth keeping.
+      - name: Leave the workspace crates out of the cache
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          df -h D:/
+          find D:/rbl-target -type f \
+            \( -path '*/debug/*' -o -path '*/release/*' \) \
+            -not -path '*/build/*' -not -path '*/.fingerprint/*' \
+            \( -name 'rbl[_-]*' -o -name 'librbl_*' -o -name 'rbxport*' -o -name 'librbxport*' -o -name 'rbxtrakt*' \) \
+            -delete
+          df -h D:/
