@@ -47,6 +47,22 @@ jobs:
           toolchain: 1.99.0
           targets: x86_64-pc-windows-msvc
 
+      # The runner's C: drive starts with little free space, and restoring the
+      # build cache alone has filled it. Nothing here builds for Android or
+      # runs CodeQL, so those preinstalled tools make room.
+      - name: Free disk space on the runner
+        shell: bash
+        run: |
+          df -h C:/ D:/ || true
+          for dir in "${ANDROID_HOME:-C:/Android/android-sdk}" "${RUNNER_TOOL_CACHE:-C:/hostedtoolcache/windows}/CodeQL"; do
+            if [ -d "$dir" ]; then
+              rm -rf "$dir" || echo "::warning::Could not remove all of $dir."
+            else
+              echo "Not on this runner: $dir"
+            fi
+            df -h C:/
+          done
+
       # The compiled dependencies and the downloaded crates, so a build only
       # recompiles what changed. The key changes with Cargo.lock, the
       # toolchain and the flags; an older cache is still restored as a start.
