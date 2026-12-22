@@ -98,6 +98,8 @@ export interface Session {
   dualControl: boolean;
   /** The Queue panel, which shares the information window's place. */
   queueOpen: boolean;
+  /** The Queue panel's width; null is its default, until it is dragged. */
+  queueWidth: number | null;
   /** The queue's entries, in order, with their played marks. */
   queue: QueueEntry[];
   /** Deck 1's Play queue switch. */
@@ -167,6 +169,7 @@ export const DEFAULT_SESSION: Session = {
   jumpSize: { a: JUMP_SIZE_ID, b: JUMP_SIZE_ID },
   dualControl: false,
   queueOpen: false,
+  queueWidth: null,
   queue: [],
   playQueue: false,
   automix: false,
@@ -298,6 +301,7 @@ export function sanitiseSession(value: unknown): Session {
     dualControl: raw.dualControl === true,
     // One of the three at most: they share a place.
     queueOpen: raw.queueOpen === true && raw.infoOpen !== true && raw.myTagOpen !== true,
+    queueWidth: raw.queueWidth === null ? null : widthOrDefault(raw.queueWidth, 0) || null,
     queue: sanitiseQueue(raw.queue),
     playQueue: raw.playQueue === true,
     automix: raw.automix === true && raw.playQueue !== true && deckCount(asLayout(raw.layout)) > 1,

@@ -2106,5 +2106,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "自動混音需要兩個播放機：請選擇「2人」配置。",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "自動混音開啟時，節拍同步會關閉：自動混音會自行讓兩個播放機保持在同一節拍上。",
   "Playlists and cues move to the copy that stays, where it has room for them.": "播放清單和 cue 點會轉移到保留的副本，前提是該副本有空位。",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "如果某個群組中的所有副本都已勾選，則不會保留任何副本，其播放清單和 cue 點將會遺失。"
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "如果某個群組中的所有副本都已勾選，則不會保留任何副本，其播放清單和 cue 點將會遺失。",
+  "Add To Queue": "加入佇列",
+  "{count} track added to the queue.": "已將 {count} 首曲目加入佇列。",
+  "{count} tracks added to the queue.": "已將 {count} 首曲目加入佇列。",
+  "Shuffle": "隨機排序",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "將尚未播放的曲目隨機排列。已播放的列保持原位。",
+  "Resize the queue panel": "調整佇列面板寬度"
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RowDto } from "@/ipc/types";
 import {
-  clearPlayed, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, type QueueEntry,
+  clearPlayed, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, type QueueEntry,
 } from "./playQueue";
 
 const row = (id: string) => ({ id, title: `Title ${id}`, artist: `Artist ${id}` }) as RowDto;
@@ -67,6 +67,20 @@ describe("moveEntries", () => {
   it("leaves the order alone for a drop onto the entry's own place", () => {
     expect(ids(moveEntries(list, new Set(["b"]), 1))).toEqual(["a", "b", "c", "d"]);
     expect(ids(moveEntries(list, new Set(["b"]), 2))).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("shuffleUnplayed", () => {
+  it("draws the unplayed entries in a random order and leaves played ones in place", () => {
+    const list = [entry("a", true), entry("b"), entry("c"), entry("d", true), entry("e")];
+    // Always the last of what is left: b, c, e comes out reversed.
+    expect(ids(shuffleUnplayed(list, () => 0.999))).toEqual(["a", "e", "c", "d", "b"]);
+    expect(ids(shuffleUnplayed(list, () => 0))).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("neither loses nor repeats an entry", () => {
+    const list = Array.from({ length: 50 }, (_, i) => entry(String(i), i % 7 === 0));
+    expect(ids(shuffleUnplayed(list)).sort()).toEqual(ids(list).sort());
   });
 });
 

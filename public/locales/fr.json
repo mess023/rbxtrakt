@@ -2103,5 +2103,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Automix nécessite deux lecteurs : choisissez la disposition 2 JOUEURS.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "SYNCHRONISATION DES BATTES est désactivé tant qu'AUTOMIX est activé : AUTOMIX maintient lui-même les deux lecteurs sur le même temps.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "Les listes de lecture et les cues passent à la copie qui reste, dans la limite de la place disponible.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Si toutes les copies d'un groupe sont cochées, aucune copie ne reste, et les listes de lecture et les cues du groupe sont perdues."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Si toutes les copies d'un groupe sont cochées, aucune copie ne reste, et les listes de lecture et les cues du groupe sont perdues.",
+  "Add To Queue": "Ajouter à la file d'attente",
+  "{count} track added to the queue.": "{count} morceau ajouté à la file d'attente.",
+  "{count} tracks added to the queue.": "{count} morceaux ajoutés à la file d'attente.",
+  "Shuffle": "Mélanger",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Met dans un ordre aléatoire les morceaux qui n'ont pas encore été lus. Les lignes déjà lues restent à leur place.",
+  "Resize the queue panel": "Modifier la largeur du panneau File d'attente"
 }

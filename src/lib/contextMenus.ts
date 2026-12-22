@@ -21,6 +21,8 @@ export type TrackAction =
   | "analysisUnlock"
   | `addToPlaylist:${string}`
   | "addToTagList"
+  /** This fork's own: the selected tracks at the end of the Queue panel. */
+  | "addToQueue"
   | "reloadTag"
   | `exportTrack:${string}`
   | "resetPlayCount"
@@ -138,6 +140,9 @@ export type MenuRow<A> = MenuEntry<A> | typeof SEPARATOR;
  */
 export const TRACK_MENU: readonly MenuRow<TrackAction>[] = [
   { label: "Load", action: null, submenu: true },
+  // Not rekordbox's row: this fork's own. The queue is not library data, so a
+  // file the collection does not hold can go in, as it can by dragging.
+  { label: "Add To Queue", action: "addToQueue", needs: "file" },
   SEPARATOR,
   { label: "Import To Collection", action: "importToCollection", needs: "loose" },
   { label: "Analyze Track", action: "analyse" },
@@ -422,6 +427,8 @@ export function deviceTrackMenu(playlists: readonly MenuTarget[], inPlaylist: bo
     : { label: "Add To Playlist", action: null, submenu: true };
   return [
     add,
+    // This fork's own row, as in `TRACK_MENU`.
+    { label: "Add To Queue", action: "addToQueue", needs: "file" },
     inPlaylist
       ? { label: "Remove from Playlist", action: "removeFromPlaylist", needs: "playlist" }
       : { label: "Delete Track", action: null },

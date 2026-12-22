@@ -2106,5 +2106,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Для автомикса нужны два проигрывателя: выберите схему 2 ИГРОКА.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "СИНХРОНИЗАЦИЯ БИТОВ отключена, пока включен АВТОМИКС: АВТОМИКС сам удерживает оба проигрывателя в одном бите.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "Плейлисты и метки переходят к остающейся копии, если для них там есть место.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Если в группе отмечены все копии, ни одной копии не останется, и её плейлисты и метки будут потеряны."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Если в группе отмечены все копии, ни одной копии не останется, и её плейлисты и метки будут потеряны.",
+  "Add To Queue": "Добавить в очередь",
+  "{count} track added to the queue.": "В очередь добавлено треков: {count}.",
+  "{count} tracks added to the queue.": "В очередь добавлено треков: {count}.",
+  "Shuffle": "Перемешать",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Расставляет ещё не воспроизведённые треки в случайном порядке. Воспроизведённые строки остаются на месте.",
+  "Resize the queue panel": "Изменить ширину панели очереди"
 }

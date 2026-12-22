@@ -289,8 +289,8 @@ jobs:
         shell: bash
         run: |
           failed=0
-          pnpm exec eslint src/lib/playQueue.ts src/lib/playQueue.test.ts src/views/browser/QueuePanel.tsx src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.tsx src/views/browser/RightRail.test.tsx src/components/icons.tsx src/views/player/DualDeck.tsx e2e/browser-chrome.spec.ts --max-warnings 0 || failed=1
-          pnpm exec vitest run src/lib/playQueue.test.ts src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.test.tsx || failed=1
+          pnpm exec eslint src/lib/playQueue.ts src/lib/playQueue.test.ts src/views/browser/QueuePanel.tsx src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.tsx src/views/browser/RightRail.test.tsx src/components/icons.tsx src/views/player/DualDeck.tsx src/lib/splitter.ts src/lib/splitter.test.ts src/views/info/InfoSlot.tsx src/views/browser/TrackTable.addToQueue.test.tsx e2e/browser-chrome.spec.ts --max-warnings 0 || failed=1
+          pnpm exec vitest run src/lib/playQueue.test.ts src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.test.tsx src/views/info/InfoSlot.test.tsx src/views/browser/TrackTable.addToQueue.test.tsx || failed=1
           exit "$failed"
 
       # The files of the All Duplicates screen and of the rename to rbxtrakt
@@ -482,7 +482,7 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         shell: bash
-        run: pnpm exec vitest run src/app src/store
+        run: pnpm exec vitest run src/app src/store src/views/browser/TrackTable.dragOrder.test.tsx
 
       # Regression information only: the engine's older tests, which had not
       # run in this fork before AUTOMIX and partly wait in real time.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clampWidth, fit, infoBounds, subBounds,
+import { clampWidth, fit, infoBounds, queueBounds, subBounds,
   subHeightBounds, subTreeBounds, TREE_BOUNDS, type SplitterBounds } from "./splitter";
 
 const wide: SplitterBounds = { ...TREE_BOUNDS, available: 1800 };
@@ -106,6 +106,14 @@ describe("infoBounds", () => {
     expect(clampWidth(500, infoBounds(700, 305, true))).toBe(1);
     expect(clampWidth(0, infoBounds(1800, 305, false))).toBe(1);
     expect(clampWidth(160, infoBounds(1800, 305, false))).toBe(160);
+  });
+});
+
+describe("queueBounds", () => {
+  it("shares the information panel's ceiling and keeps a readable floor", () => {
+    const bounds = queueBounds(1800, 305, false);
+    expect(clampWidth(99999, bounds)).toBe(clampWidth(99999, infoBounds(1800, 305, false)));
+    expect(clampWidth(10, bounds)).toBe(220);
   });
 });
 

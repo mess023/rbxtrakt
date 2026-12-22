@@ -1011,6 +1011,8 @@ export interface TrackTableProps {
   /** Add To Playlist › one of `playlists`. */
   onAddToPlaylist?: (playlist: string, ids: readonly string[]) => void;
   onAddToTagList?: (ids: readonly string[]) => void;
+  /** Add To Queue: the selection, as a drag into the Queue panel carries it. */
+  onAddToQueue?: (tracks: TrackDrag) => void;
   onRemoveFromTagList?: RemoveTracks;
   /** Reload Tag: the files' tags read again. */
   onReloadTag?: (ids: readonly string[]) => void;
@@ -1183,7 +1185,7 @@ export const TrackTable = memo(function TrackTable({
   libraryGeneration, pendingEdits, pendingRows = 0, onSelectedTracks, onAnalyse,
   onShowInformation, onShowInFinder, onRemoveFromPlaylist, onRemoveFromHistory, onResetPlayCount,
   onRemoveFromCollection, onRemoveFromCollectionAndDeleteFiles, onAutoRelocate, onRelocate, onConvertMemoryCues, readOnly = false,
-  onImportToCollection, onAnalysisLock, onAddToPlaylist, onAddToTagList, onRemoveFromTagList, onExportTrack, onReloadTag,
+  onImportToCollection, onAnalysisLock, onAddToPlaylist, onAddToTagList, onAddToQueue, onRemoveFromTagList, onExportTrack, onReloadTag,
   playlists = [], devices = [], deviceMenu,
   players = 0, onLoadTrack, onSelectedRow, filterOpen = false, onToggleFilter, filterBar,
   trafficLight, onTrafficLight, trafficKey = null, artworkMode = "partial", onArtworkMode,
@@ -1738,14 +1740,14 @@ export const TrackTable = memo(function TrackTable({
     onDragTracks?.(drag);
   }, [onDragTracks]);
 
-  const startDragOut = useCallback(
-    (row: RowDto, index: number) => {
+  /** What travels with `row`: into a drag, or through Add To Queue. */
+  const tracksWith = useCallback(
+    (row: RowDto, index: number): TrackDrag => {
       // Whatever is selected, plus the row grabbed if it was not part of it —
       // dragging an unselected row should move that row, not the selection
       // somewhere else on screen.
       if (!selection.ids.has(row.id)) {
-        publishDrag({ ids: [row.id], row, sourceKind: spec.source.kind, position: { spec, index } });
-        return;
+        return { ids: [row.id], row, sourceKind: spec.source.kind, position: { spec, index } };
       }
       // A playlist takes all of them; a deck takes the first in list order,
       // which is what rekordbox loads from a dropped selection — not the row
@@ -1787,10 +1789,14 @@ export const TrackTable = memo(function TrackTable({
         // The drag may be cancelled without a consumer awaiting the ranks.
         void orderedIds.catch(() => {});
       }
-      publishDrag({ ids: complete ? cached : [...selection.ids], orderedIds,
-        row: first, sourceKind: spec.source.kind, position: { spec, index: firstIndex } });
+      return { ids: complete ? cached : [...selection.ids], orderedIds,
+        row: first, sourceKind: spec.source.kind, position: { spec, index: firstIndex } };
     },
-    [selection.ids, publishDrag, spec, view, listedIds, translate],
+    [selection.ids, spec, view, listedIds, translate],
+  );
+  const startDragOut = useCallback(
+    (row: RowDto, index: number) => publishDrag(tracksWith(row, index)),
+    [publishDrag, tracksWith],
   );
 
   // The ids travelling with the hand, and where they would land. Held here
@@ -2102,7 +2108,7 @@ export const TrackTable = memo(function TrackTable({
   // the user can see anyway.
   /** The track menu: where it is, and which row it was opened on. */
   const [trackMenu, setTrackMenu] = useState<
-    { x: number; y: number; row: RowDto } | null
+    { x: number; y: number; row: RowDto; index: number } | null
   >(null);
 
   // Right-clicking a Color cell: "Rename <name>…" for each of the eight,
@@ -2117,7 +2123,7 @@ export const TrackTable = memo(function TrackTable({
       setSelection((current) =>
         current.ids.has(row.id) ? current : { ids: new Set([row.id]), anchorIndex: index },
       );
-      setTrackMenu({ ...at, row });
+      setTrackMenu({ ...at, row, index });
     },
     [],
   );
@@ -2787,6 +2793,7 @@ export const TrackTable = memo(function TrackTable({
             const ids = [...selection.ids];
             if (action.startsWith("deviceAddToPlaylist:")) runCommand("addToPlaylist", { scope: listScope, target: action.slice("deviceAddToPlaylist:".length) });
             else if (action === "removeFromPlaylist") deviceMenu.onRemove(ids);
+            else if (action === "addToQueue") onAddToQueue?.(tracksWith(trackMenu.row, trackMenu.index));
           }}
           onClose={() => setTrackMenu(null)}
         />
@@ -2826,6 +2833,9 @@ export const TrackTable = memo(function TrackTable({
                 break;
               case "analysisUnlock":
                 runCommand("analysisLockOff", { scope: listScope });
+                break;
+              case "addToQueue":
+                onAddToQueue?.(tracksWith(trackMenu.row, trackMenu.index));
                 break;
               case "addToTagList":
                 onAddToTagList?.(ids);

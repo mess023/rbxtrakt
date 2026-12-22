@@ -56,7 +56,7 @@ import { menuBarEnabled, menuBarAction, menuBarTargets, menuBarSide, menuBarStat
 import { hasEditHistory, runEditHistory, setLibraryEditHistory } from "@/lib/editHistory";
 import { transposeKey } from "@/lib/camelot";
 import { stepMasterGain, toggleMute } from "@/lib/volume";
-import { clampWidth, infoBounds, TREE_BOUNDS } from "@/lib/splitter";
+import { clampWidth, infoBounds, queueBounds, TREE_BOUNDS } from "@/lib/splitter";
 import { exportSummary } from "@/lib/exportSummary";
 import { prepareDevicePlaylistDrop } from "@/lib/devicePlaylistDrop";
 import { deviceId, devicePath, renamedDevice } from "@/lib/devices";
@@ -303,6 +303,7 @@ function AppBody() {
   // the other two. The queue itself and deck 1's Play queue switch outlive
   // the panel, and the session keeps all three.
   const [queueOpen, setQueueOpen] = useState(restored.queueOpen);
+  const [queueWidth, setQueueWidth] = useState<number | null>(restored.queueWidth);
   const [queue, setQueue] = useState<QueueEntry[]>(restored.queue);
   const [playQueue, setPlayQueue] = useState(restored.playQueue);
   // One of the two at most: both decide what the queue's next track does.
@@ -1206,6 +1207,8 @@ function AppBody() {
   // allows, so a window that shrinks and grows again gives the width back.
   const infoBoundsNow = infoBounds(bodyWidth, treeCollapsed ? 0 : treeWidth, subOpen && !subBelow);
   const infoShown = infoWidth === null || bodyWidth <= 0 ? null : clampWidth(infoWidth, infoBoundsNow);
+  const queueBoundsNow = queueBounds(bodyWidth, treeCollapsed ? 0 : treeWidth, subOpen && !subBelow);
+  const queueShown = queueWidth === null || bodyWidth <= 0 ? null : clampWidth(queueWidth, queueBoundsNow);
 
   // Re-clamp when the window changes: a width that fitted a wide window can
   // leave the track list with nothing in a narrow one.
@@ -1917,25 +1920,30 @@ function AppBody() {
     };
   }, [queueDrag, queue, loadDroppedInto.a, playFromQueue, cueAutomix]);
 
-  // Tracks dragged from a list into the queue, before row `at`. Nothing is
-  // written: the queue is not part of the library.
-  const addDraggedToQueue = useCallback((at: number) => {
-    const drag = draggedTracks;
-    setDraggedTracks(null);
-    if (!drag) return;
+  // Tracks from a list into the queue: before row `at` for a drop, at the end
+  // for Add To Queue. The menu says what it added, since the panel may be
+  // closed. Nothing is written: the queue is not part of the library.
+  const addToQueue = useEventCallback((tracks: TrackDrag, at?: number) => {
     // Bounded, so the queue always fits in the stored session.
-    void draggedRows(drag, QUEUE_LIMIT - queue.length).then(
+    void draggedRows(tracks, QUEUE_LIMIT - queue.length).then(
       ({ rows, cut }) => {
-        setQueue((list) => queueRows(list, rows, at));
+        setQueue((list) => queueRows(list, rows, at ?? list.length));
         if (cut > 0) {
           refuse(t(cut === 1
             ? "{count} track was not added: the queue holds at most {limit}."
             : "{count} tracks were not added: the queue holds at most {limit}.", { count: cut, limit: QUEUE_LIMIT }));
+        } else if (at === undefined && rows.length > 0) {
+          report(t(rows.length === 1 ? "{count} track added to the queue." : "{count} tracks added to the queue.", { count: rows.length }));
         }
       },
       (error: unknown) => refuse(error instanceof Error ? error.message : t("Those tracks could not be added to the queue.")),
     );
-  }, [draggedTracks, queue.length, refuse, t]);
+  });
+  const addDraggedToQueue = useCallback((at: number) => {
+    const drag = draggedTracks;
+    setDraggedTracks(null);
+    if (drag) addToQueue(drag, at);
+  }, [draggedTracks, addToQueue]);
   const playQueueEntry = useCallback((entry: QueueEntry) => { void playFromQueue(entry, true, true); }, [playFromQueue]);
 
   /**
@@ -3828,11 +3836,12 @@ function AppBody() {
       jumpSize,
       dualControl: dual,
       queueOpen,
+      queueWidth,
       queue,
       playQueue,
       automix,
     });
-  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queue, playQueue, automix]);
+  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queueWidth, queue, playQueue, automix]);
 
   // The last screen, handed to the table until the backend answers. Dropped as
   // soon as the library is up, so a stale row cannot outlive its replacement —
@@ -3899,7 +3908,7 @@ function AppBody() {
     onRemoveFromCollection: removeFromCollection, onImportToCollection: importToCollection,
     onRemoveFromCollectionAndDeleteFiles: removeFromCollectionAndDeleteFiles,
     onAutoRelocate: autoRelocate, onRelocate: relocate,
-    onAnalysisLock: analysisLock, onAddToPlaylist: addToPlaylist, onAddToTagList: addToTagList,
+    onAnalysisLock: analysisLock, onAddToPlaylist: addToPlaylist, onAddToTagList: addToTagList, onAddToQueue: addToQueue,
     onRemoveFromTagList: removeFromTagList, onReloadTag: reloadTag, onExportTrack: exportTrackTo,
     playlists: menuPlaylists, devices: menuDevices, onEditField: editTrackField,
     onEditBlocked: readOnly ? explainEditLock : undefined, onFocusedRow: openInDeckA,
@@ -3911,7 +3920,7 @@ function AppBody() {
   }), [
     loadedTracks, receiveTrackDrag, layout, loadTrack, openInDeckA, showInformation, revealTrack, rateTrack, commentTrack, editTrackColor, renameColors, resetPlayCount,
     convertMemoryCues, removeFromCollection, removeFromCollectionAndDeleteFiles, importToCollection, autoRelocate, relocate, analysisLock, addToPlaylist,
-    addToTagList, removeFromTagList, reloadTag, exportTrackTo, menuPlaylists, menuDevices,
+    addToTagList, addToQueue, removeFromTagList, reloadTag, exportTrackTo, menuPlaylists, menuDevices,
     editTrackField, readOnly, explainEditLock, pendingEdits, draggedTracks, addDraggedTo,
     removeTracksFromPlaylist, removeTracksFromHistory, reorderPlaylist, importDroppedFilesTo,
     analyseTracks, refuse, reportSubSelection,
@@ -4092,6 +4101,7 @@ function AppBody() {
         style={{
           ["--tree-w" as string]: treeCollapsed ? "0px" : `${treeWidth}px`,
           ...(infoShown === null ? {} : { ["--info-w" as string]: `${infoShown}px` }),
+          ...(queueOpen && queueShown !== null ? { ["--queue-w" as string]: `${queueShown}px` } : {}),
         }}
         data-tree-collapsed={treeCollapsed ? "" : undefined}
         data-info={infoOpen || myTagOpen || queueOpen ? "" : undefined}
@@ -4210,6 +4220,7 @@ function AppBody() {
           onAnalysisLock={analysisLock}
           onAddToPlaylist={addToPlaylist}
           onAddToTagList={addToTagList}
+          onAddToQueue={addToQueue}
           onRemoveFromTagList={removeFromTagList}
           onReloadTag={reloadTag}
           onExportTrack={exportTrackTo}
@@ -4334,17 +4345,19 @@ function AppBody() {
           />
         ) : null}
         {queueOpen ? (
-          <QueuePanel
-            className={spanRows ? styles.belowSpan : undefined}
-            entries={queue}
-            onChange={setQueue}
-            dragging={draggedTracks !== null}
-            onDropTracks={addDraggedToQueue}
-            onPlay={playQueueEntry}
-            onDragEntry={setQueueDrag}
-            onSave={saveQueueAsPlaylist}
-            readOnly={readOnly}
-          />
+          <InfoSlot className={spanRows ? styles.belowSpan : undefined} label={t("Resize the queue panel")}
+            width={queueShown} bounds={queueBoundsNow} onWidthChange={setQueueWidth}>
+            <QueuePanel
+              entries={queue}
+              onChange={setQueue}
+              dragging={draggedTracks !== null}
+              onDropTracks={addDraggedToQueue}
+              onPlay={playQueueEntry}
+              onDragEntry={setQueueDrag}
+              onSave={saveQueueAsPlaylist}
+              readOnly={readOnly}
+            />
+          </InfoSlot>
         ) : null}
         <RightRail
           className={styles.rightRail}

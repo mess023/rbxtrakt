@@ -2100,5 +2100,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Automix heeft twee spelers nodig: kies de lay-out 2 SPELER.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "BEAT-SYNC is uitgeschakeld zolang AUTOMIX aanstaat: AUTOMIX houdt beide spelers zelf op dezelfde beat.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "Afspeellijsten en cues gaan over naar de kopie die blijft, voor zover daar ruimte voor is.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Is elke kopie in een groep aangevinkt, dan blijft er geen kopie over en gaan de afspeellijsten en cues van die groep verloren."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Is elke kopie in een groep aangevinkt, dan blijft er geen kopie over en gaan de afspeellijsten en cues van die groep verloren.",
+  "Add To Queue": "Aan wachtrij toevoegen",
+  "{count} track added to the queue.": "{count} nummer toegevoegd aan de wachtrij.",
+  "{count} tracks added to the queue.": "{count} nummers toegevoegd aan de wachtrij.",
+  "Shuffle": "Shuffle",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Zet de nummers die nog niet zijn afgespeeld in willekeurige volgorde. Afgespeelde rijen blijven staan.",
+  "Resize the queue panel": "Breedte van het wachtrijpaneel aanpassen"
 }

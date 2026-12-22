@@ -33,6 +33,8 @@ describe("TRACK_MENU", () => {
     // exception of Cloud Library Sync, which is left out rather than greyed.
     expect(entriesOf(TRACK_MENU).map((e) => e.label)).toEqual([
       "Load",
+      // This fork's own row; rekordbox draws none.
+      "Add To Queue",
       "Import To Collection",
       "Analyze Track",
       "Analysis Lock",
@@ -351,10 +353,10 @@ describe("the Explorer's track menu, against rekordbox's", () => {
   // (iTunes, Auto Load, KUVO), Load, which rekordbox greyed in its Export
   // layout, and Remove from Collection and Delete File, this fork's own row,
   // which rekordbox does not draw: live over an imported file, greyed over a
-  // loose one. Over a loose file only: entries rekordbox leaves live whose effect
+  // loose one. Add To Queue is this fork's own as well, and live over both. Over a loose file only: entries rekordbox leaves live whose effect
   // on a file outside the collection has not been observed [UNKNOWN].
   const EVERY_VIEW = [
-    "Load", "Get Info from iTunes", "Auto Load Hot Cue", "Track information", "Remove from Collection and Delete File",
+    "Load", "Add To Queue", "Get Info from iTunes", "Auto Load Hot Cue", "Track information", "Remove from Collection and Delete File",
   ];
   const LOOSE_UNOBSERVED = ["Add To Tag List", "Reload Tag", "Export Track", "Reset DJ Play Count", "Show information"];
 
@@ -365,7 +367,7 @@ describe("the Explorer's track menu, against rekordbox's", () => {
 
   it("draws rekordbox's rows, with no Convert Memory Cues to Hot Cues", () => {
     expect(entriesOf(rows).map((e) => e.label)).toEqual([
-      "Load", "Import To Collection", "Analyze Track", "Analysis Lock", "Add To Playlist", "Add To Tag List",
+      "Load", "Add To Queue", "Import To Collection", "Analyze Track", "Analysis Lock", "Add To Playlist", "Add To Tag List",
       "Reload Tag", "Get Info from iTunes", "Track Type", "Export Track", "Auto Load Hot Cue",
       "Reset DJ Play Count", "Add New Analysis Data", "Remove from Playlist", "Remove from Collection",
       "Remove from Collection and Delete File", "Remove from History", "Show information", "Show in Finder",
@@ -389,7 +391,7 @@ describe("the Explorer's track menu, against rekordbox's", () => {
       REKORDBOX_LIVE.loose.filter((l) => !differs.has(l)),
     );
     // Pinned so closing a gap is a deliberate edit here.
-    expect(live(true).filter((l) => differs.has(l))).toEqual(["Load"]);
+    expect(live(true).filter((l) => differs.has(l))).toEqual(["Load", "Add To Queue"]);
     const add = entriesOf(rows).find((e) => e.label === "Add To Playlist");
     expect(entriesOf(add?.items ?? []).every((e) => enabled(e, { ...explorer, loose: true }))).toBe(true);
     expect(enabled(add ?? { label: "", action: null }, { ...explorer, loose: true, readOnly: true })).toBe(false);
@@ -464,23 +466,23 @@ describe("a stick's own library", () => {
     expect(live(deviceTreeMenu("deviceFolder"))).toEqual(["Create New Playlist", "Create New Folder", "Delete Folder"]);
   });
 
-  it("greys every edit to a stick while rekordbox holds it or the stick is busy", () => {
+  it("greys every edit to a stick, but not Add To Queue, while rekordbox holds it or the stick is busy", () => {
     const busy = { inPlaylist: false, hasFile: false, readOnly: true };
     for (const kind of ["devicePlaylists", "deviceFolder", "devicePlaylist"] as const) {
       expect(live(deviceTreeMenu(kind), busy)).toEqual([]);
     }
-    expect(live(deviceTrackMenu([{ id: "3", name: "Top List" }], true), { inPlaylist: true, hasFile: true, readOnly: true })).toEqual([]);
+    expect(live(deviceTrackMenu([{ id: "3", name: "Top List" }], true), { inPlaylist: true, hasFile: true, readOnly: true })).toEqual(["Add To Queue"]);
   });
 
   it("offers a library's playlists to its tracks, and Remove from Playlist only inside one", () => {
     const inAll = deviceTrackMenu([{ id: "3", name: "Top List" }], false);
     expect(entriesOf(inAll).map((e) => e.label)).toEqual([
-      "Add To Playlist", "Delete Track", "Retrieve the waveform from collection", "Update Collection", "Show information",
+      "Add To Playlist", "Add To Queue", "Delete Track", "Retrieve the waveform from collection", "Update Collection", "Show information",
     ]);
     const add = entriesOf(inAll)[0];
     expect(add?.items && entriesOf(add.items).map((e) => [e.label, e.action])).toEqual([["Top List", "deviceAddToPlaylist:3"]]);
     const open = { inPlaylist: true, hasFile: true, readOnly: false };
-    expect(entriesOf(deviceTrackMenu([], true)).filter((e) => enabled(e, open)).map((e) => e.label)).toEqual(["Remove from Playlist"]);
+    expect(entriesOf(deviceTrackMenu([], true)).filter((e) => enabled(e, open)).map((e) => e.label)).toEqual(["Add To Queue", "Remove from Playlist"]);
     expect(entriesOf(deviceTrackMenu([], false)).some((e) => e.label === "Remove from Playlist")).toBe(false);
   });
 });

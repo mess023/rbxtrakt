@@ -2102,5 +2102,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Automix için iki oynatıcı gerekir: 2 OYUNCU yerleşimini seçin.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "AUTOMIX açıkken BEAT SENKRONİZASYONU kapalıdır: iki oynatıcıyı aynı vuruşta AUTOMIX'in kendisi tutar.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "Çalma listeleri ve cue noktaları, yer olduğu ölçüde kalan kopyaya geçer.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Bir gruptaki tüm kopyalar işaretliyse hiçbir kopya kalmaz ve grubun çalma listeleri ile cue noktaları kaybolur."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Bir gruptaki tüm kopyalar işaretliyse hiçbir kopya kalmaz ve grubun çalma listeleri ile cue noktaları kaybolur.",
+  "Add To Queue": "Sıraya Ekle",
+  "{count} track added to the queue.": "{count} parça sıraya eklendi.",
+  "{count} tracks added to the queue.": "{count} parça sıraya eklendi.",
+  "Shuffle": "Karıştır",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Henüz çalınmamış parçaları rastgele sıraya koyar. Çalınan satırlar yerinde kalır.",
+  "Resize the queue panel": "Sıra panelinin genişliğini değiştir"
 }

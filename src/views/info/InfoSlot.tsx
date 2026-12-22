@@ -14,6 +14,8 @@ interface InfoSlotProps {
   /** Called with the width the drag asks for, already clamped to `bounds`. */
   onWidthChange: (width: number) => void;
   children: ReactNode;
+  /** What the handle resizes, for a screen reader. */
+  label?: string;
   /** Extra class for the slot, e.g. to span both lines of the browser row. */
   className?: string | undefined;
 }
@@ -21,9 +23,10 @@ interface InfoSlotProps {
 /**
  * The Information panel's place in the browser row, with a drag handle on its
  * left edge: the same convention as the tree and the sub-browser, so the
- * panel can be narrowed when it takes too much of the window (#860).
+ * panel can be narrowed when it takes too much of the window (#860). The Queue
+ * panel, which takes the same place, uses it too.
  */
-export function InfoSlot({ width, bounds, onWidthChange, children, className }: InfoSlotProps) {
+export function InfoSlot({ width, bounds, onWidthChange, children, label, className }: InfoSlotProps) {
   const t = useTranslation();
   const from = useRef<{ x: number; width: number } | null>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -67,7 +70,7 @@ export function InfoSlot({ width, bounds, onWidthChange, children, className }: 
         onKeyDown={onKeyDown}
         role="separator"
         aria-orientation="vertical"
-        aria-label={t("Resize the information panel")}
+        aria-label={label ?? t("Resize the information panel")}
         aria-valuenow={width === null ? undefined : width}
         aria-valuemin={bounds.min}
         aria-valuemax={clampWidth(Number.MAX_SAFE_INTEGER, bounds)}

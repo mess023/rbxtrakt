@@ -90,6 +90,18 @@ describe("QueuePanel", () => {
     expect(update([...props.entries]).some((e) => e.played)).toBe(false);
   });
 
+  it("shuffles the unplayed rows, and only with two or more of them", () => {
+    const shuffle = () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Shuffle")!;
+    const props = render();
+    act(() => shuffle().click());
+    const update = vi.mocked(props.onChange).mock.calls[0]![0];
+    const after = update([...props.entries]);
+    expect(after[1]?.id).toBe("b");
+    expect(after.map((e) => e.id).sort()).toEqual(["a", "b", "c"]);
+    render({ entries: [entry("a"), entry("b", true)] });
+    expect(shuffle().disabled).toBe(true);
+  });
+
   it("asks for a name before saving the queue as a playlist", () => {
     const props = render();
     act(() => { host.querySelector<HTMLButtonElement>("button")!.click(); });

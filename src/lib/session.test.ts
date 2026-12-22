@@ -53,6 +53,7 @@ describe("sanitiseSession", () => {
       jumpSize: { a: "8bars", b: "fine" },
       dualControl: true,
       queueOpen: false,
+      queueWidth: 400,
       queue: [{ id: "q-1", row: { id: "100", title: "One", artist: "A" }, played: true }],
       playQueue: true,
       automix: false,
@@ -101,6 +102,12 @@ describe("sanitiseSession", () => {
     expect(sanitiseSession({ infoWidth: -5 }).infoWidth).toBeNull();
     expect(sanitiseSession({ infoWidth: NaN }).infoWidth).toBeNull();
     expect(sanitiseSession({ infoWidth: 400.4 }).infoWidth).toBe(400);
+  });
+
+  it("leaves the Queue panel at its default unless a usable width was stored", () => {
+    expect(sanitiseSession({}).queueWidth).toBeNull();
+    expect(sanitiseSession({ queueWidth: "wide" }).queueWidth).toBeNull();
+    expect(sanitiseSession({ queueWidth: 400.4 }).queueWidth).toBe(400);
   });
 
   it("keeps only records that could be drawn", () => {

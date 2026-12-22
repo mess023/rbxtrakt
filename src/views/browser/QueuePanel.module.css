@@ -1,5 +1,5 @@
-/* The Queue panel, in the place My Tag and Information share, at My Tag's
-   width. Its rows use My Tag's row height and colours. */
+/* The Queue panel, in the place My Tag and Information share: at My Tag's
+   width until its left edge is dragged. Its rows use My Tag's row height and colours. */
 .panel {
   display: flex;
   flex-direction: column;
@@ -25,7 +25,10 @@
 .heading { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .save {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0 8px;
   border: 1px solid var(--c-outline);
   border-radius: 2px;

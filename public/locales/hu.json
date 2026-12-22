@@ -2101,5 +2101,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Az Automixhoz két lejátszó kell: válassza a 2 JÁTÉKOS elrendezést.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "A BEAT SYNC ki van kapcsolva, amíg az AUTOMIX be van kapcsolva: az AUTOMIX maga tartja mindkét lejátszót ugyanazon az ütemen.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "A lejátszási listák és a jelzések átkerülnek a megmaradó példányra, ha van rajta hely számukra.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Ha egy csoportban minden példány be van jelölve, egy példány sem marad meg, és a csoport lejátszási listái és jelzései elvesznek."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Ha egy csoportban minden példány be van jelölve, egy példány sem marad meg, és a csoport lejátszási listái és jelzései elvesznek.",
+  "Add To Queue": "Hozzáadás a várólistához",
+  "{count} track added to the queue.": "{count} szám hozzáadva a várólistához.",
+  "{count} tracks added to the queue.": "{count} szám hozzáadva a várólistához.",
+  "Shuffle": "Keverés",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Véletlen sorrendbe rakja a még le nem játszott számokat. A lejátszott sorok a helyükön maradnak.",
+  "Resize the queue panel": "A várólista panel szélességének módosítása"
 }

@@ -14,12 +14,16 @@ above My Tag. The Queue panel takes the place My Tag and Information use:
 opening one of the three closes the other two. Closing the panel keeps the
 queue.
 
+Drag the left edge of the panel to make it wider or narrower.
+
 ## Fill and arrange the queue
 
 | To | Do |
 | --- | --- |
-| Add tracks | Drag them in from a track list. They land before the row under the pointer, or after it on its lower half; dropped below the rows, they go at the end. |
+| Add tracks | Right-click a track in a track list and choose **Add To Queue**: every selected track goes at the end, in list order, also while the panel is closed. |
+| Add tracks at a place | Drag them in from a track list. They land before the row under the pointer, or after it on its lower half; dropped below the rows, they go at the end. |
 | Reorder | Drag queue rows up or down. A drag on a selected row moves the whole selection. |
+| Shuffle | Click **Shuffle** at the top of the panel. The rows that have not been played get a random order; played rows stay where they are. Undo does not bring the old order back. |
 | Select | Click a row; Ctrl-click (⌘-click on macOS) adds or removes one; Shift-click selects a range. Up and Down move the selection one row. |
 | Remove | Press Delete or Backspace, or choose **Remove from queue** in the right-click menu. Nothing asks for confirmation: the queue is not library data. |
 | Play a row now | Double-click it, select it and press Enter, or drag it onto PLAYER 1. With AUTOMIX on, see [When you step in](#when-you-step-in). |
@@ -27,8 +31,8 @@ queue.
 The same track can be in the queue more than once. Each row shows the title
 and artist the track had when it was queued.
 
-The queue holds at most 1,000 tracks. A drag that does not fit adds the first
-tracks that do, in list order, and a note says how many were not added.
+The queue holds at most 1,000 tracks. If not every track fits, only the first
+tracks that do are added, in list order, and a note says how many were not.
 
 ## PLAY QUEUE
 
@@ -185,4 +189,4 @@ library is read-only.
 ## After a restart
 
 RBXport remembers the queue, the played marks, the PLAY QUEUE and AUTOMIX
-switches, and whether the Queue panel was open.
+switches, whether the Queue panel was open, and its width.

@@ -68,6 +68,16 @@ export function moveEntries(entries: readonly QueueEntry[], ids: ReadonlySet<str
   return [...entries.slice(0, at).filter(stays), ...moving, ...entries.slice(at).filter(stays)];
 }
 
+/**
+ * The unplayed entries in a random order, over the places they held between
+ * them. Played entries stay where they are. `random` is `Math.random`, or a
+ * test's own.
+ */
+export function shuffleUnplayed(entries: readonly QueueEntry[], random: () => number = Math.random): QueueEntry[] {
+  const pool = entries.filter((entry) => !entry.played);
+  return entries.map((entry) => (entry.played ? entry : pool.splice(Math.floor(random() * pool.length), 1)[0] ?? entry));
+}
+
 export function removeEntries(entries: readonly QueueEntry[], ids: ReadonlySet<string>): QueueEntry[] {
   return entries.filter((entry) => !ids.has(entry.id));
 }

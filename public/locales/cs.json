@@ -2102,5 +2102,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Automix potřebuje dva přehrávače: zvolte rozložení 2 HRÁČ.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "BEAT SYNC je vypnutý, dokud je zapnutý AUTOMIX: AUTOMIX sám drží oba přehrávače na stejné době.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "Seznamy skladeb a cue body přejdou na kopii, která zůstane, pokud pro ně má místo.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Pokud jsou ve skupině zaškrtnuté všechny kopie, nezůstane žádná a její seznamy skladeb a cue body budou ztraceny."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Pokud jsou ve skupině zaškrtnuté všechny kopie, nezůstane žádná a její seznamy skladeb a cue body budou ztraceny.",
+  "Add To Queue": "Přidat do fronty",
+  "{count} track added to the queue.": "Do fronty byla přidána {count} skladba.",
+  "{count} tracks added to the queue.": "Skladby přidané do fronty: {count}.",
+  "Shuffle": "Zamíchat",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Seřadí dosud nepřehrané skladby náhodně. Přehrané řádky zůstanou na svém místě.",
+  "Resize the queue panel": "Změnit šířku panelu fronty"
 }

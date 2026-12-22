@@ -11,6 +11,7 @@
  *   rows out, without asking: the queue is not library data.
  * - A row started on deck 1 from the queue is drawn grey (played) and stays;
  *   Play queue skips it. Mark as unplayed and Clear played marks undo that.
+ * - Shuffle puts the unplayed rows in a random order.
  * - Save as playlist asks for a name and makes an ordinary playlist of every
  *   row, in this order.
  *
@@ -22,7 +23,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ContextMenu } from "@/components/ContextMenu";
 import { useTranslation } from "@/i18n";
 import {
-  clearPlayed, markPlayed, moveEntries, removeEntries, type QueueEntry,
+  clearPlayed, markPlayed, moveEntries, removeEntries, shuffleUnplayed, type QueueEntry,
 } from "@/lib/playQueue";
 import { applyClick, clickSettles, cursorOf, emptySelection, pressModifier, pressSelects, type SelectionState } from "@/lib/selection";
 import { detectPlatform } from "@/lib/shortcuts";
@@ -35,8 +36,6 @@ const MAC = detectPlatform().mac;
 type MenuAction = "remove" | "unplayed" | "clearPlayed";
 
 export interface QueuePanelProps {
-  /** Where the shell puts it, since the shell's grid decides that. */
-  className?: string | undefined;
   entries: readonly QueueEntry[];
   /** Changes the queue; handed the list as it stands. */
   onChange: (update: (entries: QueueEntry[]) => QueueEntry[]) => void;
@@ -55,7 +54,7 @@ export interface QueuePanelProps {
 }
 
 export function QueuePanel({
-  className, entries, onChange, dragging, onDropTracks, onPlay, onDragEntry, onSave, readOnly,
+  entries, onChange, dragging, onDropTracks, onPlay, onDragEntry, onSave, readOnly,
 }: QueuePanelProps) {
   const tip = useTooltip();
   const [selection, setSelection] = useState<SelectionState>(emptySelection);
@@ -148,13 +147,27 @@ export function QueuePanel({
     onDragEntry(null);
   };
 
+  const unplayed = entries.filter((e) => !e.played).length;
   const anyPlayed = entries.some((e) => e.played);
   const selectedPlayed = entries.some((e) => e.played && selected.has(e.id));
 
   return (
-    <section className={className ? `${styles.panel} ${className}` : styles.panel} aria-label="Queue">
+    <section className={styles.panel} aria-label="Queue">
       <div className={styles.header}>
         <span className={styles.heading}>Queue</span>
+        <button
+          type="button"
+          className={styles.save}
+          disabled={unplayed < 2}
+          title={tip("Put the tracks that have not been played in a random order. Played rows stay where they are.")}
+          onClick={() => {
+            onChange((list) => shuffleUnplayed(list));
+            // The selection's cursor is a row number, which no longer fits.
+            setSelection(emptySelection);
+          }}
+        >
+          Shuffle
+        </button>
         <button
           type="button"
           className={styles.save}

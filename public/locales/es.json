@@ -2105,5 +2105,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Automix necesita dos reproductores: elija la disposición 2 JUGADORES.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "SINCRONIZACIÓN DEL RITMO está desactivada mientras AUTOMIX está activado: el propio AUTOMIX mantiene ambos reproductores en el mismo tiempo.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "Las listas de reproducción y los cues pasan a la copia que queda, siempre que haya espacio para ellos.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Si todas las copias de un grupo están marcadas, no queda ninguna copia y se pierden sus listas de reproducción y cues."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Si todas las copias de un grupo están marcadas, no queda ninguna copia y se pierden sus listas de reproducción y cues.",
+  "Add To Queue": "Añadir a la cola",
+  "{count} track added to the queue.": "{count} pista añadida a la cola.",
+  "{count} tracks added to the queue.": "{count} pistas añadidas a la cola.",
+  "Shuffle": "Mezclar",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Pone en orden aleatorio las pistas que no se han reproducido. Las filas ya reproducidas se quedan donde están.",
+  "Resize the queue panel": "Cambiar el ancho del panel de la cola"
 }

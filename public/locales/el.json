@@ -2103,5 +2103,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Το Automix χρειάζεται δύο συσκευές αναπαραγωγής: επιλέξτε τη διάταξη 2 ΠΑΙΚΤΗΣ.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "Το BEAT SYNC είναι ανενεργό όσο το AUTOMIX είναι ενεργό: το ίδιο το AUTOMIX κρατά και τις δύο συσκευές αναπαραγωγής στο ίδιο beat.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "Οι λίστες αναπαραγωγής και τα cue μεταφέρονται στο αντίγραφο που μένει, εφόσον υπάρχει χώρος για αυτά.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Αν σε μια ομάδα είναι σημειωμένα όλα τα αντίγραφα, δεν μένει κανένα αντίγραφο και οι λίστες αναπαραγωγής και τα cue της χάνονται."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Αν σε μια ομάδα είναι σημειωμένα όλα τα αντίγραφα, δεν μένει κανένα αντίγραφο και οι λίστες αναπαραγωγής και τα cue της χάνονται.",
+  "Add To Queue": "Προσθήκη στην ουρά",
+  "{count} track added to the queue.": "Προστέθηκε {count} κομμάτι στην ουρά.",
+  "{count} tracks added to the queue.": "Προστέθηκαν {count} κομμάτια στην ουρά.",
+  "Shuffle": "Ανακάτεμα",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Βάζει σε τυχαία σειρά τα κομμάτια που δεν έχουν παιχτεί. Όσα έχουν παιχτεί μένουν στη θέση τους.",
+  "Resize the queue panel": "Αλλαγή πλάτους του πίνακα ουράς"
 }

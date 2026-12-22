@@ -102,3 +102,11 @@ export function infoBounds(body: number, tree: number, subOpen: boolean): Splitt
     minOther: tree + INFO_CHROME_RESERVE + (subOpen ? subBounds(body).min : 0) + TREE_BOUNDS.minOther,
   };
 }
+
+/**
+ * The Queue panel's splitter: the Information panel's place and ceiling, with
+ * a floor that keeps its two buttons and a title readable.
+ */
+export function queueBounds(body: number, tree: number, subOpen: boolean): SplitterBounds {
+  return { ...infoBounds(body, tree, subOpen), min: 220 };
+}

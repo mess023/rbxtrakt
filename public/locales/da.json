@@ -2097,5 +2097,11 @@
   "Automix needs two players: choose the 2 PLAYER layout.": "Automix kræver to afspillere: vælg layoutet 2 SPILLER.",
   "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat.": "BEAT SYNC er slået fra, mens AUTOMIX er slået til: AUTOMIX holder selv begge afspillere på samme beat.",
   "Playlists and cues move to the copy that stays, where it has room for them.": "Afspilningslister og cues flyttes til den kopi, der bliver, i det omfang der er plads til dem.",
-  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Hvis alle kopier i en gruppe er afkrydset, bliver der ingen kopi tilbage, og gruppens afspilningslister og cues går tabt."
+  "Where every copy in a group is ticked, no copy stays and its playlists and cues are lost.": "Hvis alle kopier i en gruppe er afkrydset, bliver der ingen kopi tilbage, og gruppens afspilningslister og cues går tabt.",
+  "Add To Queue": "Føj til kø",
+  "{count} track added to the queue.": "{count} nummer føjet til køen.",
+  "{count} tracks added to the queue.": "{count} numre føjet til køen.",
+  "Shuffle": "Bland",
+  "Put the tracks that have not been played in a random order. Played rows stay where they are.": "Sætter de numre, der ikke er afspillet, i tilfældig rækkefølge. Afspillede rækker bliver, hvor de er.",
+  "Resize the queue panel": "Tilpas bredden på køpanelet"
 }
