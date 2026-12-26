@@ -2170,5 +2170,8 @@
   "{count} tracks found": "{count} tracks found",
   "{count} tracks missing": "{count} tracks missing",
   "{narrow} is used before {broad}": "{narrow} is used before {broad}",
-  "Resize the palette": "Resize the palette"
+  "Resize the palette": "Resize the palette",
+  "Manual edits": "Manual edits",
+  "Write keys detected during analysis": "Write keys detected during analysis",
+  "Write selected changes back to MP3, AIFF, and FLAC files.": "Write selected changes back to MP3, AIFF, and FLAC files."
 }
