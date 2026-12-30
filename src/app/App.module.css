@@ -231,8 +231,9 @@
 }
 
 /* The My Tag window and the Queue panel in the information window's place, at
-   --s-mytag-w until their left edge is dragged (#1430). Each width is only set
-   while its own panel is open. */
+   --s-mytag-w until their left edge is dragged. Each width is only set while
+   its own panel is open. [OBS 7.2.14: My Tag is not draggable in rekordbox;
+   resizable here by user request #1430] */
 .body[data-mytag],
 .body[data-queue] {
   grid-template-columns:

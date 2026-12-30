@@ -4613,13 +4613,13 @@ function AppBody() {
         ) : null}
         {myTagOpen ? (
           <InfoSlot className={spanRows ? styles.belowSpan : undefined} width={myTagShown} bounds={infoBoundsNow} onWidthChange={setMyTagWidth} label={t("Resize the My Tag panel")}>
-          <MyTagPanel
-            selection={infoSelection}
-            readOnly={readOnly}
-            libraryReady={sessionReady}
-            libraryGeneration={libraryGeneration}
-            onEdit={runEdit}
-          />
+            <MyTagPanel
+              selection={infoSelection}
+              readOnly={readOnly}
+              libraryReady={sessionReady}
+              libraryGeneration={libraryGeneration}
+              onEdit={runEdit}
+            />
           </InfoSlot>
         ) : null}
         {queueOpen ? (
