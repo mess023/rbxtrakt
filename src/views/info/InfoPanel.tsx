@@ -47,6 +47,7 @@ import { getBackend } from "@/ipc/client";
 import { DropOverride } from "./DropOverride";
 import { FIELD_LABEL } from "./fieldLabel";
 import type { Backend, RelatedPlaylist, RowDto, SelectionDetails, TrackDetails, TrackField, TrackLookups } from "@/ipc/types";
+import { MappedPath } from "@/components/MappedPath";
 import { RatingStars } from "@/components/RatingStars";
 import { useTranslation } from "@/i18n";
 import { tagWriteOptions } from "@/lib/tagWrite";
@@ -332,7 +333,9 @@ const Summary = memo(function Summary({
         {summaryFacts(track, details).map((fact) => (
           <div key={fact.label} className={styles.fact}>
             <dt className={styles.label}>{fact.label}</dt>
-            <dd className={styles.value} title={tip(fact.value)} data-i18n-ignore={fact.label === "Date Created" || undefined}>{fact.value}</dd>
+            <dd className={styles.value} title={tip(fact.value)} data-i18n-ignore={fact.label === "Date Created" || undefined}>
+              <MappedPath path={fact.value} root={fact.mappedRoot} />
+            </dd>
           </div>
         ))}
         {playlists.length > 0 ? (
