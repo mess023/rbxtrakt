@@ -14,10 +14,10 @@ interface InfoSlotProps {
   /** Called with the width the drag asks for, already clamped to `bounds`. */
   onWidthChange: (width: number) => void;
   children: ReactNode;
-  /** What the handle resizes, for a screen reader. */
-  label?: string;
   /** Extra class for the slot, e.g. to span both lines of the browser row. */
   className?: string | undefined;
+  /** The handle's accessible name; the Information panel's unless given. */
+  label?: string | undefined;
 }
 
 /**
@@ -26,7 +26,7 @@ interface InfoSlotProps {
  * panel can be narrowed when it takes too much of the window (#860). The Queue
  * panel, which takes the same place, uses it too.
  */
-export function InfoSlot({ width, bounds, onWidthChange, children, label, className }: InfoSlotProps) {
+export function InfoSlot({ width, bounds, onWidthChange, children, className, label }: InfoSlotProps) {
   const t = useTranslation();
   const from = useRef<{ x: number; width: number } | null>(null);
   const slot = useRef<HTMLDivElement>(null);

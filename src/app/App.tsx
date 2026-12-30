@@ -358,6 +358,7 @@ function AppBody() {
   }, [subOpen]);
   // The Information panel's width once dragged; null leaves it at its measured default.
   const [infoWidth, setInfoWidth] = useState<number | null>(restored.infoWidth);
+  const [myTagWidth, setMyTagWidth] = useState<number | null>(restored.myTagWidth);
   // The Track Filter bar. Its open state is kept across runs, its picks are
   // not: a library that comes back already narrowed reads as a broken one.
   const [filterOpen, setFilterOpen] = useState(restored.filterOpen);
@@ -1237,9 +1238,10 @@ function AppBody() {
   const sidePanel = queueOpen ? "queue" : myTagOpen ? "myTag" : infoOpen ? "info" : null;
   // A folded tree takes no room at all.
   const treeShown = treeCollapsed ? 0
-    : fitTree(treeWidth, bodyWidth, sidePanels(bodyWidth, subBeside, sidePanel, queueOpen ? queueWidth : infoWidth));
+    : fitTree(treeWidth, bodyWidth, sidePanels(bodyWidth, subBeside, sidePanel, infoWidth, myTagWidth, queueWidth));
   const infoBoundsNow = infoBounds(bodyWidth, treeShown, subBeside);
   const infoShown = infoWidth === null || bodyWidth <= 0 ? null : fitInfo(infoWidth, infoBoundsNow);
+  const myTagShown = myTagWidth === null || bodyWidth <= 0 ? null : fitInfo(myTagWidth, infoBoundsNow);
   const queueBoundsNow = queueBounds(bodyWidth, treeShown, subBeside);
   const queueShown = queueWidth === null || bodyWidth <= 0 ? null : clampWidth(queueWidth, queueBoundsNow);
 
@@ -3414,6 +3416,7 @@ function AppBody() {
           setSubTreeWidth(DEFAULT_SUB_TREE_WIDTH);
           setSubHeight(DEFAULT_SUB_HEIGHT);
           setInfoWidth(null);
+          setMyTagWidth(null);
         }
       });
     });
@@ -4076,6 +4079,7 @@ function AppBody() {
       subTreeWidth,
       subHeight,
       infoWidth,
+      myTagWidth,
       trafficLight,
       artworkMode: savedArtworkMode,
       waveformZoom,
@@ -4088,7 +4092,7 @@ function AppBody() {
       keepFlow,
       automix,
     });
-  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queueWidth, queue, playQueue, keepFlow, automix]);
+  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, myTagWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queueWidth, queue, playQueue, keepFlow, automix]);
 
   // The last screen, handed to the table until the backend answers. Dropped as
   // soon as the library is up, so a stale row cannot outlive its replacement —
@@ -4353,6 +4357,7 @@ function AppBody() {
           ["--tree-w" as string]: `${treeShown}px`,
           ...(infoShown === null ? {} : { ["--info-w" as string]: `${infoShown}px` }),
           ...(queueOpen && queueShown !== null ? { ["--queue-w" as string]: `${queueShown}px` } : {}),
+          ...(myTagOpen && myTagShown !== null ? { ["--mytag-w" as string]: `${myTagShown}px` } : {}),
         }}
         data-tree-collapsed={treeCollapsed ? "" : undefined}
         data-info={infoOpen || myTagOpen || queueOpen ? "" : undefined}
@@ -4607,14 +4612,15 @@ function AppBody() {
           </InfoSlot>
         ) : null}
         {myTagOpen ? (
+          <InfoSlot className={spanRows ? styles.belowSpan : undefined} width={myTagShown} bounds={infoBoundsNow} onWidthChange={setMyTagWidth} label={t("Resize the My Tag panel")}>
           <MyTagPanel
-            className={spanRows ? styles.belowSpan : undefined}
             selection={infoSelection}
             readOnly={readOnly}
             libraryReady={sessionReady}
             libraryGeneration={libraryGeneration}
             onEdit={runEdit}
           />
+          </InfoSlot>
         ) : null}
         {queueOpen ? (
           <InfoSlot className={spanRows ? styles.belowSpan : undefined} label={t("Resize the queue panel")}
@@ -4752,6 +4758,7 @@ function AppBody() {
             setSubWidth(DEFAULT_SUB_WIDTH);
             setSubTreeWidth(DEFAULT_SUB_TREE_WIDTH);
             setInfoWidth(null);
+            setMyTagWidth(null);
           }}
           onClose={() => setSettingsOpen(null)}
         />

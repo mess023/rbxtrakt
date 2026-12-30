@@ -133,6 +133,17 @@ describe("a window too narrow for every panel", () => {
     expect(fitTree(555, 1100, 0)).toBe(555);
   });
 
+  it("reserves My Tag's default width, or its dragged one down to the floor", () => {
+    expect(sidePanels(1500, false, "myTag", null)).toBe(322);
+    expect(sidePanels(1500, false, "myTag", null, 500)).toBe(240);
+    expect(sidePanels(1500, false, "myTag", null, 100)).toBe(100);
+  });
+
+  it("reserves the Queue panel's default width, or its dragged one down to its own floor", () => {
+    expect(sidePanels(1500, false, "queue", null, 100)).toBe(322);
+    expect(sidePanels(1500, false, "queue", null, null, 500)).toBe(220);
+  });
+
   it("still lets Information be dragged narrower", () => {
     expect(fitInfo(60, infoBounds(1245, 305, true))).toBe(60);
   });

@@ -124,8 +124,8 @@ export function queueBounds(body: number, tree: number, subOpen: boolean): Split
   return { ...infoBounds(body, tree, subOpen), min: QUEUE_FLOOR };
 }
 
-/** `--s-mytag-w`. */
-const MYTAG_WIDTH = 322;
+/** `--s-mytag-w`: My Tag's width until it is dragged. */
+export const MYTAG_WIDTH = 322;
 
 /** A narrow window does not squeeze the Information panel past this; a drag still may. */
 const INFO_FLOOR = 240;
@@ -154,13 +154,17 @@ export function fitTree(requested: number, body: number, right: number): number 
 }
 
 /** The least the open side panels need: the sub-browser beside the list, and Information, My Tag or the Queue. */
-export function sidePanels(body: number, subBeside: boolean, panel: "info" | "myTag" | "queue" | null, width: number | null): number {
-  // The Queue panel starts at My Tag's width and is dragged down to its own floor.
-  const queue = width === null ? MYTAG_WIDTH : Math.min(width, QUEUE_FLOOR);
-  const info = width === null
+export function sidePanels(
+  body: number, subBeside: boolean, panel: "info" | "myTag" | "queue" | null, infoWidth: number | null,
+  myTagWidth: number | null = null, queueWidth: number | null = null,
+): number {
+  const info = infoWidth === null
     // The stylesheet's own width until it is dragged: --s-info-w, capped at a share of the row.
     ? Math.min(557, body * (subBeside ? 0.25 : 0.33))
-    : Math.min(width, INFO_FLOOR);
-  // My Tag's width is fixed, --s-mytag-w.
-  return (subBeside ? subBounds(body).min : 0) + (panel === "myTag" ? MYTAG_WIDTH : panel === "queue" ? queue : panel === "info" ? info : 0);
+    : Math.min(infoWidth, INFO_FLOOR);
+  // My Tag starts at --s-mytag-w; once dragged it keeps the Information panel's floor.
+  const myTag = myTagWidth === null ? MYTAG_WIDTH : Math.min(myTagWidth, INFO_FLOOR);
+  // The Queue panel starts there too, and is dragged down to its own floor.
+  const queue = queueWidth === null ? MYTAG_WIDTH : Math.min(queueWidth, QUEUE_FLOOR);
+  return (subBeside ? subBounds(body).min : 0) + (panel === "myTag" ? myTag : panel === "queue" ? queue : panel === "info" ? info : 0);
 }
