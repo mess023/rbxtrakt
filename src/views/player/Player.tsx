@@ -303,13 +303,13 @@ export interface PlayerProps {
   playQueue?: boolean;
   onPlayQueue?: (() => void) | undefined;
   /**
-   * The AUTOMIX switch, drawn next to Play queue: the next track of the Queue
+   * The AutoMix switch, drawn next to Play queue: the next track of the Queue
    * panel is mixed in on the other deck. Drawn only with `onAutomix`, and
    * pressable only in the two-deck layout.
    */
   automix?: boolean;
   onAutomix?: (() => void) | undefined;
-  /** AUTOMIX keeps the decks on the beat itself, so BEAT SYNC cannot be used. */
+  /** AutoMix keeps the decks on the beat itself, so BEAT SYNC cannot be used. */
   syncLocked?: boolean;
   /**
    * The id of the highlighted browser row, so Enter can load it onto Player 1
@@ -2393,7 +2393,7 @@ export const Player = memo(function Player({
     onDropTrack?.();
   };
 
-  // Play queue and AUTOMIX: deck 1 only, in every layout that shows it.
+  // Play queue and AutoMix: deck 1 only, in every layout that shows it.
   // Memoized so the memoized simple player and two-deck head keep their props
   // stable.
   const queueToggle = useMemo(() => onPlayQueue || onAutomix ? (
@@ -2415,16 +2415,16 @@ export const Player = memo(function Player({
         <button
           type="button"
           className={`${styles.chip} ${styles.queueChip}`}
-          aria-label="Automix"
+          aria-label="AutoMix"
           aria-pressed={automix}
           data-on={automix ? "" : undefined}
           disabled={!dual}
           title={tip(dual
-            ? "Automix: mix the next unplayed track from the Queue panel into the last 32 beats of the playing one, on the beat, while the crossfader and the tempo move over to it."
-            : "Automix needs two players: choose the 2 PLAYER layout.")}
+            ? "AutoMix: mix the next unplayed track from the Queue panel into the last beats of the playing one, on the beat, while the crossfader and the tempo move over to it. The mix length and the low swap are set in Preferences › AutoMix."
+            : "AutoMix needs two players: choose the 2 PLAYER layout.")}
           onClick={onAutomix}
         >
-          AUTOMIX
+          AutoMix
         </button>
       ) : null}
     </>

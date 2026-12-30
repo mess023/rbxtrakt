@@ -4,8 +4,9 @@
 //! ([`TempoCurve`]), so two decks whose curves follow the same BPM, and that
 //! start on the same beat, stay on it whatever their buffers hold. What is
 //! left is to start the incoming deck on the right frame, to move the
-//! crossfader and to stop the outgoing deck, and that is the callback's
-//! ([`Automix`]): it is the only place that knows which frame is sounding.
+//! crossfader, to swap the lows where the plan asks for it and to stop the
+//! outgoing deck, and that is the callback's ([`Automix`]): it is the only
+//! place that knows which frame is sounding.
 //!
 //! The mix crosses over in a queue. One word says whose it is: the control
 //! side may take a mix back and the callback may start it, and whichever
@@ -16,7 +17,7 @@ use std::sync::Arc;
 
 use rtrb::{Consumer, Producer};
 
-use crate::mixer::MixerSettings;
+use crate::mixer::{Band, Channel, MixerSettings};
 use crate::stretch::{MAX_RATIO, MIN_RATIO};
 use crate::{Deck, DeckReader};
 
@@ -90,6 +91,10 @@ pub struct AutomixPlan {
     pub entry_ms: f64,
     /// How much of the incoming track the crossfader takes; 0 is a jump.
     pub fade_ms: f64,
+    /// How far into the incoming track, counted from its entry as `fade_ms`
+    /// is, the low band goes over to it: its low is killed until there and
+    /// the outgoing deck's from there. `None` leaves the lows alone.
+    pub low_swap_ms: Option<f64>,
     /// The outgoing deck's tempo curve; empty leaves its tempo alone.
     pub from_curve: Vec<(f64, f32)>,
     /// The incoming deck's tempo curve.
@@ -99,8 +104,10 @@ pub struct AutomixPlan {
 /// A week. No track is longer, and frames counted from it stay exact.
 const MAX_MS: f64 = 7.0 * 24.0 * 3_600_000.0;
 
-/// Points a curve may have. One a beat is under a thousand for a mix; this is
-/// what a decode thread can walk through for every block.
+/// Points a curve may have. A grid that is not even takes two a beat, which
+/// is some 1,300 for the longest mix there is: 128 beats at twice the BPM,
+/// out of a deck that is still on the curve of the mix before. This is what
+/// a decode thread can walk through for every block.
 const MAX_POINTS: usize = 4_096;
 
 impl AutomixPlan {
@@ -111,8 +118,15 @@ impl AutomixPlan {
         }
         // Written so that a NaN fails, as it is in no range.
         let place = |ms: f64| (0.0..=MAX_MS).contains(&ms);
-        if !place(self.entry_ms) || !place(self.fade_ms) || !self.start_ms.is_none_or(place) {
+        if !place(self.entry_ms)
+            || !place(self.fade_ms)
+            || !self.start_ms.is_none_or(place)
+            || !self.low_swap_ms.is_none_or(place)
+        {
             return Err("an automix place is not a time in a track");
+        }
+        if self.low_swap_ms.is_some_and(|swap| swap > self.fade_ms) {
+            return Err("the lows go over after the end of the fade");
         }
         if self.to_curve.is_empty() {
             return Err("the incoming deck has no tempo curve");
@@ -144,6 +158,8 @@ pub(crate) struct Mix {
     pub start: Option<f64>,
     pub entry: f64,
     pub fade: f64,
+    /// How far past `entry` the lows go over; `None` leaves them alone.
+    pub low_swap: Option<f64>,
     /// The incoming deck's generation once it was sent to `entry`. Another
     /// one means that it has been moved since.
     pub generation: u32,
@@ -230,13 +246,81 @@ impl Control {
     }
 }
 
+/// One channel's low kill in a mix that swaps the lows.
+#[derive(Debug, Clone, Copy)]
+struct Low {
+    deck: Deck,
+    /// As it was before the mix. The outgoing one goes back to it, and the
+    /// incoming one does as long as the lows have not gone over.
+    before: bool,
+    /// As the mix last put it. `None` once somebody else has moved it: from
+    /// then on it is theirs.
+    last: Option<bool>,
+}
+
+impl Low {
+    fn of(strip: &MixerSettings, deck: Deck) -> Self {
+        let before = strip.channels.get(deck.index()).is_some_and(|channel| channel.killed(Band::Low));
+        Self { deck, before, last: Some(before) }
+    }
+
+    /// Puts the kill at `kill`, and lets go of it when somebody else has
+    /// moved it since the mix did.
+    fn put(&mut self, strip: &MixerSettings, kill: bool) {
+        let (Some(last), Some(channel)) = (self.last, strip.channels.get(self.deck.index())) else { return };
+        self.last = channel.slide_kill(Band::Low, last, kill).then_some(kill);
+    }
+}
+
+/// The low kills of the outgoing channel and of the incoming one.
+#[derive(Debug, Clone, Copy)]
+struct Lows {
+    from: Low,
+    to: Low,
+    /// Whether the lows have gone over. From then on the incoming one stays
+    /// on, whatever it was before the mix.
+    swapped: bool,
+}
+
+impl Lows {
+    /// Remembers both as they are, and kills the incoming one.
+    fn start(strip: &MixerSettings, from: Deck) -> Self {
+        let mut lows = Self { from: Low::of(strip, from), to: Low::of(strip, from.other()), swapped: false };
+        lows.run(strip, false);
+        lows
+    }
+
+    /// While the mix runs: the incoming low is killed until the lows have
+    /// gone over, and the outgoing one from then on. Asked for at every
+    /// chunk, which is how a kill that somebody else moved is seen.
+    fn run(&mut self, strip: &MixerSettings, swapped: bool) {
+        self.swapped = swapped;
+        let (from, to) = if swapped { (true, false) } else { (self.from.before, true) };
+        self.from.put(strip, from);
+        self.to.put(strip, to);
+    }
+
+    /// When the mix ends: the outgoing one as it was before it, and the
+    /// incoming one as well when the lows have not gone over. Once they have
+    /// it is left on: the end of a mix never kills the low of the track that
+    /// plays on, not even one that was killed before the mix.
+    fn back(mut self, strip: &MixerSettings) {
+        let (from, to) = (self.from.before, self.to.before);
+        self.from.put(strip, from);
+        if !self.swapped {
+            self.to.put(strip, to);
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 enum Phase {
     Idle,
     Armed(Mix),
     /// The crossfader's place at the start, where it was last put, and how
-    /// much of the fade was done by then, 0 to 1.
-    Running { mix: Mix, start: f32, last: f32, done: f64 },
+    /// much of the fade was done by then, 0 to 1. And the low kills, in a mix
+    /// that swaps the lows.
+    Running { mix: Mix, start: f32, last: f32, done: f64, lows: Option<Lows> },
 }
 
 /// How far past the start the outgoing deck may be when it is first heard
@@ -300,8 +384,15 @@ impl Automix {
     }
 
     /// After deck `mixed` went into the chunk: starts the incoming deck on
-    /// the frame where the outgoing one reached the start, or ran out.
-    pub fn after(&mut self, mixed: usize, readers: &mut [DeckReader], strip: &MixerSettings) {
+    /// the frame where the outgoing one reached the start, or ran out. In a
+    /// mix that swaps the lows, the incoming one is killed here.
+    pub fn after(
+        &mut self,
+        mixed: usize,
+        readers: &mut [DeckReader],
+        channels: &mut [Channel],
+        strip: &MixerSettings,
+    ) {
         let Phase::Armed(mix) = self.phase else { return };
         if mixed != mix.from.index() {
             return;
@@ -335,7 +426,20 @@ impl Automix {
         // After `set_playing`: the decode thread must not see neither.
         to.clock.disarm(mix.ticket);
         let at = strip.crossfade();
-        self.phase = Phase::Running { mix, start: at, last: at, done: 0.0 };
+        // A jump has no time in which to swap anything, and a deck that was
+        // loaded again since `begin` is not this mix's to kill.
+        let lows = (mix.low_swap.is_some() && mix.fade > 0.0 && to.clock.load_id() == mix.to_load)
+            .then(|| Lows::start(strip, mix.from));
+        if lows.is_some() {
+            // The incoming deck goes into this chunk next, and its strip
+            // would walk to the kill under the first of its sound. It is
+            // silent until then, so the kill is put there at once.
+            let entering = mix.from.other().index();
+            if let (Some(channel), Some(settings)) = (channels.get_mut(entering), strip.channels.get(entering)) {
+                channel.settle(settings, strip.curve());
+            }
+        }
+        self.phase = Phase::Running { mix, start: at, last: at, done: 0.0, lows };
         if mix.fade <= 0.0 {
             self.fade(readers, strip);
         }
@@ -346,9 +450,12 @@ impl Automix {
     /// does pausing the incoming deck; the outgoing deck is then left playing.
     ///
     /// The crossfader never goes back: after a seek back or a loop on the
-    /// incoming deck it waits until the track is that far again.
+    /// incoming deck it waits until the track is that far again. The lows go
+    /// over by the same place. However the mix ends, the outgoing one is put
+    /// back as it was before it, and so is the incoming one unless the lows
+    /// have gone over: from there it stays on.
     fn fade(&mut self, readers: &mut [DeckReader], strip: &MixerSettings) {
-        let Phase::Running { mix, start, last, done } = self.phase else { return };
+        let Phase::Running { mix, start, last, done, mut lows } = self.phase else { return };
         let Some((from, to)) = pair(readers, mix.from) else { return };
         if to.clock.load_id() == mix.to_load {
             let place = if mix.fade > 0.0 {
@@ -363,8 +470,14 @@ impl Automix {
             let end = if mix.from == Deck::A { 1.0 } else { 0.0 };
             let at = if done < 1.0 { start + (end - start) * done as f32 } else { end };
             if !stopped && strip.slide_crossfade(last, at) {
+                // In the chunk that ends the fade as well: a plan may have
+                // the lows go over on its last frame, and a fade that was
+                // played out has always swapped them.
+                if let (Some(lows), Some(swap)) = (lows.as_mut(), mix.low_swap) {
+                    lows.run(strip, done * mix.fade >= swap);
+                }
                 if done < 1.0 {
-                    self.phase = Phase::Running { mix, start, last: at, done };
+                    self.phase = Phase::Running { mix, start, last: at, done, lows };
                     return;
                 }
                 if from.clock.load_id() == mix.from_load {
@@ -372,6 +485,10 @@ impl Automix {
                     from.clock.set_playing(false);
                 }
             }
+        }
+        // Before the word says that the mix is over.
+        if let Some(lows) = lows {
+            lows.back(strip);
         }
         self.held.store(word(mix.ticket, DONE), Ordering::Release);
         self.phase = Phase::Idle;
@@ -449,25 +566,44 @@ mod tests {
                     samples[frame * 2 + usize::from(right)] = (window * tone * 16_000.0) as i16;
                 }
             }
-            let data = u32::try_from(samples.len() * 2).unwrap();
-            let mut out = Vec::with_capacity(44 + samples.len() * 2);
-            out.extend_from_slice(b"RIFF");
-            out.extend_from_slice(&(36 + data).to_le_bytes());
-            out.extend_from_slice(b"WAVEfmt ");
-            out.extend_from_slice(&16_u32.to_le_bytes());
-            out.extend_from_slice(&1_u16.to_le_bytes());
-            out.extend_from_slice(&2_u16.to_le_bytes());
-            out.extend_from_slice(&RATE.to_le_bytes());
-            out.extend_from_slice(&(RATE * 4).to_le_bytes());
-            out.extend_from_slice(&4_u16.to_le_bytes());
-            out.extend_from_slice(&16_u16.to_le_bytes());
-            out.extend_from_slice(b"data");
-            out.extend_from_slice(&data.to_le_bytes());
-            for sample in samples {
-                out.extend_from_slice(&sample.to_le_bytes());
-            }
-            std::fs::write(path, out).unwrap();
+            save(path, &samples);
         }
+
+        /// Writes the track as one tone of 60 Hz on one side instead of
+        /// clicks, rising from nothing on its first beat: what a low kill
+        /// takes away, which a click is not.
+        fn write_bass(self, path: &std::path::Path, beats: u32, right: bool) {
+            let total = self.beat(f64::from(beats)) as usize;
+            let mut samples = vec![0_i16; total * 2];
+            for (frame, sides) in samples.chunks_exact_mut(2).enumerate() {
+                let at = frame as f64 - self.first;
+                let tone = (std::f64::consts::TAU * 60.0 * at / f64::from(RATE)).sin();
+                sides[usize::from(right)] = (tone * 16_000.0) as i16;
+            }
+            save(path, &samples);
+        }
+    }
+
+    /// A WAV of 16 bits and two sides at `RATE`.
+    fn save(path: &std::path::Path, samples: &[i16]) {
+        let data = u32::try_from(samples.len() * 2).unwrap();
+        let mut out = Vec::with_capacity(44 + samples.len() * 2);
+        out.extend_from_slice(b"RIFF");
+        out.extend_from_slice(&(36 + data).to_le_bytes());
+        out.extend_from_slice(b"WAVEfmt ");
+        out.extend_from_slice(&16_u32.to_le_bytes());
+        out.extend_from_slice(&1_u16.to_le_bytes());
+        out.extend_from_slice(&2_u16.to_le_bytes());
+        out.extend_from_slice(&RATE.to_le_bytes());
+        out.extend_from_slice(&(RATE * 4).to_le_bytes());
+        out.extend_from_slice(&4_u16.to_le_bytes());
+        out.extend_from_slice(&16_u16.to_le_bytes());
+        out.extend_from_slice(b"data");
+        out.extend_from_slice(&data.to_le_bytes());
+        for sample in samples {
+            out.extend_from_slice(&sample.to_le_bytes());
+        }
+        std::fs::write(path, out).unwrap();
     }
 
     /// `bpm` as a mix has it after `n` of its beats, on the way to `target`.
@@ -496,6 +632,7 @@ mod tests {
             start_ms: Some(out.beat_ms(at)),
             entry_ms: into.beat_ms(0.0),
             fade_ms: into.beat_ms(MIX * per) - into.beat_ms(0.0),
+            low_swap_ms: None,
             from_curve: curve(out, at, 1.0, way, MIX),
             to_curve: curve(into, 0.0, per, way, RAMP),
         }
@@ -773,13 +910,29 @@ mod tests {
     /// Two tracks and a plan for them, for the tests about what happens to a
     /// mix rather than about how it sounds.
     fn armed() -> (Rig, AutomixPlan, u64) {
+        armed_with(None)
+    }
+
+    /// The same, with the lows going over after that share of the fade.
+    fn armed_with(swap: Option<f64>) -> (Rig, AutomixPlan, u64) {
         let out = Track { bpm: 126.0, first: 13_000.0 };
         let into = Track { bpm: 133.0, first: 31_000.0 };
         let mut rig = Rig::mixing(false, out, into, 1.0);
         let plan = plan(out, 4.0, 126.0, into, 1.0);
+        let low_swap_ms = swap.map(|share| plan.fade_ms * share);
+        let plan = AutomixPlan { low_swap_ms, ..plan };
         rig.engine.arm_mix(&plan).unwrap();
         assert_eq!(rig.pull().automix_id, 7);
         (rig, plan, out.beat(4.0) as u64)
+    }
+
+    /// The share of the fade after which the lows go over in these tests: on
+    /// the 16th of its 32 beats.
+    const SWAP: f64 = 0.5;
+
+    /// A hand on the low kill of a deck's channel.
+    fn kill_low(rig: &Rig, deck: Deck, killed: bool) {
+        rig.engine.mixer().channels[deck.index()].set_kill(Band::Low, killed);
     }
 
     #[test]
@@ -927,6 +1080,200 @@ mod tests {
     }
 
     #[test]
+    fn a_mix_swaps_the_lows_on_its_way_and_leaves_the_incoming_one_on() {
+        for before in [[false, false], [true, false], [false, true], [true, true]] {
+            let (mut rig, plan, _) = armed_with(Some(SWAP));
+            for (deck, killed) in Deck::ALL.into_iter().zip(before) {
+                kill_low(&rig, deck, killed);
+            }
+            // Armed: the mix has touched nothing.
+            assert_eq!(rig.pull().low_kill, before);
+
+            // From the chunk it starts in the incoming deck has no low, and
+            // the outgoing one has what it had.
+            let started = rig.until("the mix starts", |now| now.automix_running);
+            assert_eq!(started.low_kill, [before[0], true], "{before:?}");
+
+            // They change over on the 16th beat and not before. That is seen
+            // in the chunk after the one that reached the place, and read
+            // here a chunk later still.
+            let swapped = rig.until("the lows go over", |now| now.low_kill != started.low_kill || now.automix_id == 0);
+            assert_eq!((swapped.automix_id, swapped.low_kill), (7, [true, false]), "{before:?}");
+            let place = (plan.entry_ms + plan.fade_ms * SWAP) * f64::from(RATE) / 1000.0;
+            let late = swapped.b.position_frames as f64 - place;
+            assert!((0.0..1_024.0).contains(&late), "{before:?}: the lows went over {late} frames past the place");
+
+            // So they stay to the end of the fade. Then the outgoing one is
+            // as it was before the mix, and the incoming one stays on: a kill
+            // it had before the mix does not come back under the track that
+            // plays on.
+            let over = rig.until("the mix ends", |now| now.low_kill != [true, false] || now.automix_id == 0);
+            assert_eq!((over.automix_id, over.low_kill), (0, [before[0], false]), "{before:?}");
+            assert!(!over.a.playing && over.b.playing, "{before:?}");
+        }
+    }
+
+    /// Every second mix of a queue goes this way. Deck A is the incoming one
+    /// here, and the first of the two to be killed.
+    #[test]
+    fn a_mix_from_deck_b_to_deck_a_swaps_the_lows_the_other_way_round() {
+        let out = Track { bpm: 126.0, first: 13_000.0 };
+        let into = Track { bpm: 133.0, first: 31_000.0 };
+        let mut rig = Rig::new(false);
+        rig.load(Deck::B, 1, out, 44, 1.0);
+        rig.load(Deck::A, 2, into, 80, 1.0);
+        rig.engine.play(Deck::B);
+        rig.pull();
+        let plan = plan(out, 4.0, 126.0, into, 1.0);
+        let place = (plan.entry_ms + plan.fade_ms * SWAP) * f64::from(RATE) / 1000.0;
+        rig.engine
+            .arm_mix(&AutomixPlan { from: Deck::B, low_swap_ms: Some(plan.fade_ms * SWAP), ..plan })
+            .unwrap();
+
+        let started = rig.until("the mix starts", |now| now.automix_running);
+        assert_eq!(started.low_kill, [true, false]);
+        let swapped = rig.until("the lows go over", |now| now.low_kill != [true, false] || now.automix_id == 0);
+        assert_eq!((swapped.automix_id, swapped.low_kill), (7, [false, true]));
+        let late = swapped.a.position_frames as f64 - place;
+        assert!((0.0..1_024.0).contains(&late), "the lows went over {late} frames past the place");
+        let over = rig.until("the mix ends", |now| now.low_kill != [false, true] || now.automix_id == 0);
+        assert_eq!((over.automix_id, over.low_kill, over.crossfade), (0, [false, false], 0.0));
+        assert!(over.a.playing && !over.b.playing);
+    }
+
+    /// A plan may have the lows go over as late as on the last frame of its
+    /// fade, which the mix reaches in the chunk that ends it.
+    #[test]
+    fn lows_that_go_over_at_the_end_of_the_fade_leave_the_incoming_one_on_as_well() {
+        let (mut rig, _, _) = armed_with(Some(1.0));
+        kill_low(&rig, Deck::B, true);
+        let over = rig.through();
+        assert_eq!(over.low_kill, [false, false]);
+        assert!(!over.a.playing && over.b.playing);
+    }
+
+    /// Both decks play one low tone instead of clicks, the outgoing one on the
+    /// left and the incoming one on the right, so that what a kill takes away
+    /// is in the output.
+    #[test]
+    fn the_bass_of_the_incoming_deck_is_not_heard_before_the_lows_go_over_nor_the_other_after_it() {
+        /// A tenth of a second: six rounds of the tone.
+        const SPAN: usize = 4_410;
+        let out = Track { bpm: 120.0, first: 13_001.0 };
+        let into = Track { bpm: 120.0, first: 20_000.0 };
+        let mut rig = Rig::new(false);
+        for (deck, load, track, beats) in [(Deck::A, 1, out, 44), (Deck::B, 2, into, 80)] {
+            let path = rig.dir.path().join(format!("{load}.wav"));
+            track.write_bass(&path, beats, deck == Deck::B);
+            rig.engine.load_as(deck, &path, load);
+            rig.sync();
+        }
+        rig.engine.play(Deck::A);
+        rig.pull();
+        let plan = plan(out, 4.0, 120.0, into, 1.0);
+        rig.engine.arm_mix(&AutomixPlan { low_swap_ms: Some(plan.fade_ms * SWAP), ..plan }).unwrap();
+
+        rig.until("the mix starts", |now| now.automix_running);
+        // The chunk that has the first frame of the incoming deck in it.
+        let start = rig.heard[1].len() - 512;
+        rig.until("the lows go over", |now| now.low_kill == [true, false]);
+        let swap = rig.heard[0].len();
+        // Long enough for both strips to have walked to where they were sent.
+        for _ in 0..40 {
+            rig.pull();
+        }
+        let end = rig.heard[0].len();
+        let loudest = |side: usize, from: usize| {
+            rig.heard[side][from..from + SPAN].iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()))
+        };
+        let (early, late) = (loudest(1, start), loudest(1, end - SPAN));
+        let (before, after) = (loudest(0, swap - 512 - SPAN), loudest(0, end - SPAN));
+        assert!(late > 0.3 && before > 0.15, "there was no bass to kill: {late} and {before}");
+        // A kill leaves a twentieth of a band. A strip that walked to the
+        // kill under the first sound of the deck would let six tenths through.
+        assert!(early < late * 0.2, "the incoming bass came in at {early}, of {late}");
+        assert!(after < before * 0.2, "the outgoing bass stayed at {after}, of {before}");
+    }
+
+    #[test]
+    fn a_low_kill_moved_by_hand_is_left_to_that_hand_and_the_fade_goes_on() {
+        // Killed by hand, where the mix would have had each switched on at
+        // its end.
+        let (mut rig, _, _) = armed_with(Some(SWAP));
+        rig.until("the mix starts", |now| now.automix_running);
+        kill_low(&rig, Deck::A, true);
+        let swapped = rig.until("the lows go over", |now| !now.low_kill[1] || now.automix_id == 0);
+        assert_eq!((swapped.automix_id, swapped.low_kill), (7, [true, false]));
+        kill_low(&rig, Deck::B, true);
+        let over = rig.until("the mix ends", |now| now.automix_id == 0);
+        assert_eq!((over.low_kill, over.crossfade), ([true, true], 1.0));
+        assert!(!over.a.playing && over.b.playing);
+
+        // Switched back on by hand, where the mix has each killed.
+        let (mut rig, _, _) = armed_with(Some(SWAP));
+        rig.until("the mix starts", |now| now.automix_running);
+        kill_low(&rig, Deck::B, false);
+        let swapped = rig.until("the lows go over", |now| now.low_kill != [false, false] || now.automix_id == 0);
+        assert_eq!((swapped.automix_id, swapped.low_kill), (7, [true, false]), "the incoming low was killed again");
+        kill_low(&rig, Deck::A, false);
+        let over = rig.until("the mix ends", |now| now.low_kill != [false, false] || now.automix_id == 0);
+        assert_eq!((over.automix_id, over.low_kill, over.crossfade), (0, [false, false], 1.0));
+        assert!(!over.a.playing && over.b.playing);
+    }
+
+    #[test]
+    fn a_mix_that_ends_early_puts_the_outgoing_low_back_and_the_incoming_one_only_before_the_swap() {
+        type End = fn(&Rig);
+        let ends: [(&str, End); 3] = [
+            ("a hand on the crossfader", |rig| rig.engine.mixer().set_crossfade(0.3)),
+            ("the incoming deck paused", |rig| rig.engine.pause(Deck::B)),
+            ("a load on the incoming deck", |rig| {
+                rig.load(Deck::B, 5, Track { bpm: 120.0, first: 5_000.0 }, 20, 1.0);
+            }),
+        ];
+        for (what, end) in ends {
+            // Nothing killed before the mix, and both.
+            for before in [[false, false], [true, true]] {
+                // Before the lows have gone over both go back to what they
+                // were. After it the outgoing one does, and the incoming one
+                // stays on.
+                for (lows, after) in [([before[0], true], before), ([true, false], [before[0], false])] {
+                    let (mut rig, _, _) = armed_with(Some(SWAP));
+                    for (deck, killed) in Deck::ALL.into_iter().zip(before) {
+                        kill_low(&rig, deck, killed);
+                    }
+                    rig.until("the mix has the lows", |now| now.automix_running && now.low_kill == lows);
+                    end(&rig);
+                    let ended = rig.pull();
+                    assert_eq!((ended.automix_id, ended.low_kill), (0, after), "{what}, {before:?} from {lows:?}");
+                    assert!(ended.a.playing, "{what}, {before:?} from {lows:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_mix_that_leaves_the_lows_alone_and_one_taken_back_before_its_start_touch_no_kill() {
+        // No swap in the plan: a kill that was on stays on, and none comes on.
+        let lows = [true, false];
+        let (mut rig, _, _) = armed();
+        kill_low(&rig, Deck::A, true);
+        let started = rig.until("the mix starts", |now| now.automix_running || now.low_kill != lows);
+        assert_eq!(started.low_kill, lows);
+        let over = rig.until("the mix ends", |now| now.automix_id == 0 || now.low_kill != lows);
+        assert_eq!((over.automix_id, over.low_kill), (0, lows));
+
+        // A swap in the plan, and the mix taken back before it starts.
+        let (mut rig, _, start) = armed_with(Some(SWAP));
+        rig.engine.cancel_mix();
+        let past = rig.until("past the start", |now| {
+            now.a.position_frames > start + 44_100 || now.low_kill != [false, false]
+        });
+        assert_eq!(past.low_kill, [false, false]);
+        assert!(past.a.playing && !past.b.playing);
+    }
+
+    #[test]
     fn a_plan_that_makes_no_sense_is_refused() {
         type Spoil = fn(&mut AutomixPlan);
         let good = plan(Track { bpm: 126.0, first: 0.0 }, 4.0, 126.0, Track { bpm: 133.0, first: 0.0 }, 1.0);
@@ -950,6 +1297,22 @@ mod tests {
             spoil(&mut plan);
             assert!(plan.check().is_err(), "{what} was let through");
         }
+    }
+
+    #[test]
+    fn a_plan_whose_lows_go_over_outside_its_fade_is_refused() {
+        let good = plan(Track { bpm: 126.0, first: 0.0 }, 4.0, 126.0, Track { bpm: 133.0, first: 0.0 }, 1.0);
+        let with = |swap: f64| AutomixPlan { low_swap_ms: Some(swap), ..good.clone() }.check();
+        // From the entry to the end of the fade, both of them counted in.
+        for swap in [0.0, good.fade_ms / 2.0, good.fade_ms] {
+            assert_eq!(with(swap), Ok(()), "{swap} was refused");
+        }
+        for swap in [f64::NAN, -1.0, f64::INFINITY, MAX_MS + 1.0, good.fade_ms + 1.0] {
+            assert!(with(swap).is_err(), "{swap} was let through");
+        }
+        // And a jump has no room for one past its entry.
+        let jump = AutomixPlan { fade_ms: 0.0, low_swap_ms: Some(1.0), ..good };
+        assert!(jump.check().is_err());
     }
 
     #[test]

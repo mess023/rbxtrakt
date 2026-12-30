@@ -102,7 +102,7 @@ import { MixerStrip } from "@/views/player/MixerStrip";
 import { DualZoom } from "@/views/player/DualDeck";
 import type { PreferencesTarget } from "@/views/settings/Preferences";
 import { PreferencesProvider, usePreferencesStore } from "@/store/usePreferences";
-import type { PreferencePane } from "@/lib/preferences";
+import { lowSwapWithin, type PreferencePane } from "@/lib/preferences";
 import { answer, deckControls, deckNumber, setPlaying, whenLoaded, withSetting, type ScriptHandler } from "@/lib/scripting";
 import { continuesFrom, playedToEnd, skipRowIndex, type ListPosition } from "@/lib/continuousPlay";
 import { useAnalysis } from "@/store/useAnalysis";
@@ -433,8 +433,8 @@ function AppBody() {
     }),
     [],
   );
-  // BEAT SYNC goes out with AUTOMIX on, rather than wait behind it: a deck that
-  // followed again when AUTOMIX goes off would jump off its tempo ramp.
+  // BEAT SYNC goes out with AutoMix on, rather than wait behind it: a deck that
+  // followed again when AutoMix goes off would jump off its tempo ramp.
   const toggleAutomix = useCallback(() => {
     setAutomix(!automix);
     if (automix) return;
@@ -1833,7 +1833,7 @@ function AppBody() {
    * as it starts, so Play queue never picks the playing one again; one that
    * will not load is marked too, and the deck says why. True once it plays.
    *
-   * With AUTOMIX on, a mix may have left the crossfader at deck 2. It comes
+   * With AutoMix on, a mix may have left the crossfader at deck 2. It comes
    * back when that deck is silent, or is to stop for this track (`alone`).
    */
   const playFromQueue = useEventCallback(async (entry: QueueEntry, play = true, alone = false): Promise<boolean> => {
@@ -1884,7 +1884,7 @@ function AppBody() {
   // With Play queue on, the queue replaces the list's own continuation. FULL
   // BROWSER has no deck on screen, so the queue waits there.
   const trackEndedA = useEventCallback(async () => {
-    // AUTOMIX has its own next track, on the other deck: see `useAutomix`.
+    // AutoMix has its own next track, on the other deck: see `useAutomix`.
     if (automix) return;
     if (playQueue) {
       if (deckCount(layout) > 0) await playNextInQueue();
@@ -1903,12 +1903,17 @@ function AppBody() {
     tracks: { a: playerTrack, b: playerTrackB },
     intents: loadIntents,
     doubleHalf: prefs.preferences.advanced.syncDoubleHalf,
+    mixBeats: prefs.preferences.automix.mixBeats,
+    // Held below the mix length here too: a preference set from a script is stored as it comes.
+    lowSwapBeats: prefs.preferences.automix.lowSwap
+      ? lowSwapWithin(prefs.preferences.automix.lowSwapBeats, prefs.preferences.automix.mixBeats)
+      : null,
     deck: (deck) => (deck === "a" ? syncA : syncB).current(),
     load: loadForAutomix,
     onPlayed: (id) => setQueue((list) => markPlayed(list, [id])),
   });
 
-  // A queue row dropped on PLAYER 1 plays from the queue, or with AUTOMIX on
+  // A queue row dropped on PLAYER 1 plays from the queue, or with AutoMix on
   // is mixed in next when only PLAYER 2 plays; a track from a list loads as it
   // always has.
   const dropOnDeckA = useMemo(() => {
@@ -1953,8 +1958,8 @@ function AppBody() {
    * always plays [OBS rekordbox 7.2.19 static].
    */
   const skipTrackA = useCallback((direction: "previous" | "next", playing: boolean) => {
-    // With Play queue or AUTOMIX on, next goes to the queue, as the end of a
-    // track does. AUTOMIX starts it on the other deck, without a mix.
+    // With Play queue or AutoMix on, next goes to the queue, as the end of a
+    // track does. AutoMix starts it on the other deck, without a mix.
     if (direction === "next" && automix && skipAutomix("a")) return;
     if (direction === "next" && (playQueue || automix) && deckCount(layout) > 0) void playNextInQueue(playing);
     else void loadAdjacentRow(direction, playing);

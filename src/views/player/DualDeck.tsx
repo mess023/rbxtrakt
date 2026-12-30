@@ -43,11 +43,11 @@ export interface DualHeadProps {
   onBeatSync: () => void;
   /** BEAT SYNC is lit. */
   synced: boolean;
-  /** AUTOMIX keeps the two decks together, so BEAT SYNC cannot be pressed. */
+  /** AutoMix keeps the two decks together, so BEAT SYNC cannot be pressed. */
   syncLocked?: boolean;
   isMaster: boolean;
   onMaster: (() => void) | undefined;
-  /** Deck 1's Play queue and AUTOMIX buttons, in the free cell above the readouts. */
+  /** Deck 1's Play queue and AutoMix buttons, in the free cell above the readouts. */
   queueToggle?: ReactNode;
 }
 
@@ -113,7 +113,7 @@ export const DualHead = memo(function DualHead({
           disabled={!track || syncLocked}
           title={tip(
             syncLocked
-              ? "BEAT SYNC is off while AUTOMIX is on: AUTOMIX itself keeps both players on the same beat."
+              ? "BEAT SYNC is off while AutoMix is on: AutoMix itself keeps both players on the same beat."
               : isMaster
                 ? "This deck is the master; sync the other one to it."
                 : synced

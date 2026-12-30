@@ -92,7 +92,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("has at most one of PLAY QUEUE and AUTOMIX on, and locks BEAT SYNC on both decks", async () => {
+it("has at most one of PLAY QUEUE and AutoMix on, and locks BEAT SYNC on both decks", async () => {
   await mount({});
   const press = (button: "onAutomix" | "onPlayQueue") => act(() => { player("a")[button]?.(); });
   const state = () => [player("a").playQueue, player("a").automix, player("a").syncLocked, player("b").syncLocked];
@@ -126,7 +126,7 @@ it("goes off with the second deck, and stays off when that comes back", async ()
   await settle();
 });
 
-it("leaves the end of deck 1's track to AUTOMIX, which uses deck 2", async () => {
+it("leaves the end of deck 1's track to AutoMix, which uses deck 2", async () => {
   await mount({ automix: true });
   await tick({ playing: true });
   await tick({ ended: true, frames: 1_000 });
@@ -153,7 +153,7 @@ it("goes on with the queue on deck 1 at the end of its track with PLAY QUEUE", a
   }
 });
 
-/** Deck 2 plays, and AUTOMIX has put the first queue row on deck 1. */
+/** Deck 2 plays, and AutoMix has put the first queue row on deck 1. */
 async function onDeckTwo() {
   const togglePlay = vi.fn();
   const off = registerDeck("a", {

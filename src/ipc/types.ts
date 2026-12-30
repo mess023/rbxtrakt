@@ -891,7 +891,7 @@ export interface Backend {
   /** The crossfader: 0 is deck A alone, 1 is deck B alone, 0.5 is both. */
   setCrossfade(position: number): Promise<void>;
   /**
-   * AUTOMIX: hands the engine a mix to start by itself, on the frame. It puts
+   * AutoMix: hands the engine a mix to start by itself, on the frame. It puts
    * the incoming deck on `entryMs` and gives both decks their tempo curves.
    * One that has not started is replaced by the next.
    */
@@ -1407,6 +1407,8 @@ export interface DeckTick {
   ended?: boolean;
   /** A tempo curve is moving this deck's tempo, or will. See `AutomixPlan`. */
   ramping?: boolean;
+  /** The low band of this deck's channel is killed right now, by hand or by a mix. */
+  lowKill?: boolean;
 }
 
 /** A point of a tempo curve: the tempo a deck has at a place in its track. */
@@ -1434,6 +1436,13 @@ export interface AutomixPlan {
   entryMs: number;
   /** How long the crossfader takes, in the incoming track's own time; 0 jumps. */
   fadeMs: number;
+  /**
+   * How far past `entryMs`, in the incoming track's own time as `fadeMs` is,
+   * the low band goes over: the incoming deck's low is killed up to there,
+   * the outgoing deck's from there, and both kills are put back when the mix
+   * ends. Null leaves the lows alone.
+   */
+  lowSwapMs: number | null;
   /** Empty to leave the outgoing deck's tempo alone. */
   fromCurve: TempoPoint[];
   toCurve: TempoPoint[];

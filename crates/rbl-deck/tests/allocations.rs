@@ -205,7 +205,8 @@ fn the_audio_callback_allocates_nothing() {
 }
 
 /// The callback takes an automatic mix over, starts the one deck, moves the
-/// crossfader and stops the other, all of it without an allocation.
+/// crossfader, swaps the lows and stops the other, all of it without an
+/// allocation.
 #[test]
 fn an_automatic_mix_allocates_nothing_in_the_callback() {
     let dir = tempfile::tempdir().unwrap();
@@ -245,6 +246,7 @@ fn an_automatic_mix_allocates_nothing_in_the_callback() {
             start_ms: Some(1_000.0),
             entry_ms: 100.0,
             fade_ms: 500.0,
+            low_swap_ms: Some(250.0),
             from_curve: vec![(1_000.0, 1.0), (1_500.0, 1.02)],
             to_curve: vec![(100.0, 0.98), (1_100.0, 1.0)],
         })

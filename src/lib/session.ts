@@ -104,7 +104,7 @@ export interface Session {
   queue: QueueEntry[];
   /** Deck 1's Play queue switch. */
   playQueue: boolean;
-  /** The AUTOMIX switch: never on together with Play queue, or with one deck. */
+  /** The AutoMix switch: never on together with Play queue, or with one deck. */
   automix: boolean;
 }
 

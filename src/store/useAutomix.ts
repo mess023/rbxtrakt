@@ -1,5 +1,5 @@
 /**
- * AUTOMIX's controller: keeps the next track of the queue on the silent deck,
+ * AutoMix's controller: keeps the next track of the queue on the silent deck,
  * and the mix into it in the engine's hands.
  *
  * It works by comparing, on every deck tick, what there should be with what
@@ -57,6 +57,10 @@ export interface AutomixOptions {
   intents: Readonly<Record<DeckId, number>>;
   /** Preferences › Advanced: a track at double or half the BPM matches. */
   doubleHalf: boolean;
+  /** Preferences › AutoMix: how many beats a mix takes, 32, 64, 96 or 128. */
+  mixBeats: number;
+  /** How many beats into a mix the low band goes over, 16, 32, 64 or 96; null when that is off. */
+  lowSwapBeats: number | null;
   /** The deck as BEAT SYNC reads it: its grid and its BPM. */
   deck: (deck: DeckId) => Deck | null;
   load: (deck: DeckId, row: RowDto) => Promise<AutomixLoad>;
@@ -95,7 +99,9 @@ interface Memory {
 
 let lastPlanId = 0;
 
-export function useAutomix({ on, queue, tracks, intents, doubleHalf, deck, load, onPlayed }: AutomixOptions) {
+export function useAutomix({
+  on, queue, tracks, intents, doubleHalf, mixBeats, lowSwapBeats, deck, load, onPlayed,
+}: AutomixOptions) {
   // Kept across renders and never drawn, so it is changed in place.
   const [memory] = useState<Memory>(() => ({
     tick: null, spent: { a: null, b: null }, cued: null, marked: new Set(), placed: null, loading: null, failed: 0,
@@ -251,6 +257,8 @@ export function useAutomix({ on, queue, tracks, intents, doubleHalf, deck, load,
       { loadId: fromLoadId, grid: out.grid, bpmX100: out.bpmX100, durationMs, positionMs, curve: base, lows },
       { loadId: toLoadId, grid: into.grid, bpmX100: into.bpmX100, durationMs: inMs(tick[to].totalFrames) },
       doubleHalf,
+      mixBeats,
+      lowSwapBeats,
     );
     const early = (mix.startMs ?? durationMs) - positionMs > ARM_AHEAD_MS;
     return early && memory.held?.key !== JSON.stringify(mix) ? "later" : { mix, base };
@@ -395,7 +403,7 @@ export function useAutomix({ on, queue, tracks, intents, doubleHalf, deck, load,
     memory.handover = null;
   };
 
-  // What the decks hold when AUTOMIX goes on is not what it mixes in; what is
+  // What the decks hold when AutoMix goes on is not what it mixes in; what is
   // loaded after that is. A track of its own that is still there stays.
   const begin = useEventCallback(() => {
     for (const d of DECKS) {
@@ -425,7 +433,7 @@ export function useAutomix({ on, queue, tracks, intents, doubleHalf, deck, load,
   /**
    * The next-track button on `pressed`. On the deck that plays, the next track
    * starts at once on the other deck, without a mix. On the silent deck, the
-   * track that waits there is passed over. False when AUTOMIX has nothing to
+   * track that waits there is passed over. False when AutoMix has nothing to
    * do with it: no deck plays, or both do.
    */
   const skipNext = useEventCallback((pressed: DeckId): boolean => {

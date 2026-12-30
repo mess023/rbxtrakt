@@ -292,6 +292,38 @@ export interface DjSystemPreferences {
   linkKeySort: "alphabetical" | "musical";
 }
 
+/** AutoMix › Mix length, in beats: the slider's stops. */
+export const MIX_BEATS = [32, 64, 96, 128] as const;
+export type MixBeats = (typeof MIX_BEATS)[number];
+
+/** AutoMix › Low swap: the slider's stops, in beats after the start of the mix. */
+export const LOW_SWAP_BEATS = [16, 32, 64, 96] as const;
+export type LowSwapBeats = (typeof LOW_SWAP_BEATS)[number];
+
+/** The swap points a mix of `mixBeats` can have: the ones before its end. */
+export function lowSwapChoices(mixBeats: MixBeats): LowSwapBeats[] {
+  return LOW_SWAP_BEATS.filter((beats) => beats < mixBeats);
+}
+
+/** A swap point held below the mix length: itself, or the highest one a shorter mix still has. */
+export function lowSwapWithin(beats: LowSwapBeats, mixBeats: MixBeats): LowSwapBeats {
+  return beats < mixBeats ? beats : lowSwapChoices(mixBeats).at(-1) ?? LOW_SWAP_BEATS[0];
+}
+
+/** AutoMix: how the next track of the Queue panel is mixed in. */
+export interface AutomixPreferences {
+  /** Mix length: the beats the crossfader takes; the tempo moves over in twice as many. */
+  mixBeats: MixBeats;
+  /**
+   * Low swap: the incoming track starts with its low band killed, and at the
+   * swap point the kill goes over to the outgoing track. Off leaves the lows
+   * alone.
+   */
+  lowSwap: boolean;
+  /** The swap point, in beats after the start of the mix; always below `mixBeats`. */
+  lowSwapBeats: LowSwapBeats;
+}
+
 export const UPDATE_FREQUENCIES = ["start", "daily", "weekly"] as const;
 export type UpdateFrequency = (typeof UPDATE_FREQUENCIES)[number];
 
@@ -394,6 +426,7 @@ export interface Preferences {
   audio: AudioPreferences;
   analysis: AnalysisPreferences;
   djSystem: DjSystemPreferences;
+  automix: AutomixPreferences;
   advanced: AdvancedPreferences;
   keyboard: KeyboardPreferences;
   usbExport: {
@@ -477,6 +510,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     autoJoinLink: false,
     linkKeySort: "musical",
   },
+  automix: { mixBeats: 32, lowSwap: false, lowSwapBeats: 16 },
   usbExport: { xdjR1Support: false, deleteUnlistedMusic: false, maximumCompatibility: false, conversionFormat: "wav", verifyAllFiles: false, importButtonCues: true, importButtonHistory: true, importButtonSettings: false, importButtonRatings: true },
   advanced: {
     relocateFolders: [],
@@ -605,11 +639,13 @@ export function sanitisePreferences(value: unknown): Preferences {
   const audio = part<AudioPreferences>(raw.audio);
   const analysis = part<AnalysisPreferences>(raw.analysis);
   const dj = part<DjSystemPreferences>(raw.djSystem);
+  const automix = part<AutomixPreferences>(raw.automix);
   const advanced = part<AdvancedPreferences>(raw.advanced);
   const keyboard = part<KeyboardPreferences>(raw.keyboard);
   const usb = part<Preferences["usbExport"]>(raw.usbExport);
   const rekordbox = part<Preferences["rekordbox"]>(raw.rekordbox);
   const d = DEFAULT_PREFERENCES;
+  const mixBeats = oneOfNumber(automix.mixBeats, MIX_BEATS, d.automix.mixBeats);
   return {
     rekordbox: { syncBrowseSettings: bool(rekordbox.syncBrowseSettings, true) },
     usbExport: { xdjR1Support: bool(usb.xdjR1Support, false), deleteUnlistedMusic: bool(usb.deleteUnlistedMusic, false), maximumCompatibility: bool(usb.maximumCompatibility, false), conversionFormat: oneOf(usb.conversionFormat, ["wav", "aiff", "mp3"] as const, "wav"), verifyAllFiles: bool(usb.verifyAllFiles, false), importButtonCues: bool(usb.importButtonCues, true), importButtonHistory: bool(usb.importButtonHistory, true), importButtonSettings: bool(usb.importButtonSettings, false), importButtonRatings: bool(usb.importButtonRatings, true) },
@@ -678,6 +714,12 @@ export function sanitisePreferences(value: unknown): Preferences {
       autoJoinLink: bool(dj.autoJoinLink, d.djSystem.autoJoinLink),
       linkKeySort: oneOf(dj.linkKeySort, ["alphabetical", "musical"] as const, d.djSystem.linkKeySort),
       linkInterface: typeof dj.linkInterface === "string" && dj.linkInterface !== "" ? dj.linkInterface : null,
+    },
+    automix: {
+      mixBeats,
+      lowSwap: bool(automix.lowSwap, d.automix.lowSwap),
+      // A swap at or after the end of the mix is none: the highest one that fits.
+      lowSwapBeats: lowSwapWithin(oneOfNumber(automix.lowSwapBeats, LOW_SWAP_BEATS, d.automix.lowSwapBeats), mixBeats),
     },
     advanced: {
       relocateFolders: strings(advanced.relocateFolders),

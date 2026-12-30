@@ -890,6 +890,9 @@ pub struct AutomixPlanDto {
     pub start_ms: Option<f64>,
     pub entry_ms: f64,
     pub fade_ms: f64,
+    /// Left out or `null` by a plan that leaves the lows alone.
+    #[serde(default)]
+    pub low_swap_ms: Option<f64>,
     pub from_curve: Vec<TempoPointDto>,
     pub to_curve: Vec<TempoPointDto>,
 }

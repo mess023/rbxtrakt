@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import type { Tick } from "@/ipc/types";
+import type { DeckTick, Tick } from "@/ipc/types";
 import { runCommand } from "@/lib/commands";
 import { DEFAULT_PREFERENCES } from "@/lib/preferences";
 import { PreferencesProvider } from "@/store/usePreferences";
@@ -247,9 +247,85 @@ it("follows the engine again when a sent position is never reported back", async
 it("stops listening with the strip", async () => {
   render({});
   await act(async () => {});
-  expect(tickListeners.size).toBe(1);
+  // The crossfader, and each channel for its LOW kill.
+  expect(tickListeners.size).toBe(3);
   render({}, false);
   expect(tickListeners.size).toBe(0);
+});
+
+/** A deck tick with each deck's LOW kill as the engine has it; none is an engine that does not say. */
+const engineLows = (a?: boolean, b?: boolean) => act(() => {
+  const deck = (lowKill?: boolean): Partial<DeckTick> => (lowKill === undefined ? {} : { lowKill });
+  for (const listener of tickListeners) listener({ a: deck(a), b: deck(b) } as Tick);
+});
+const lowButtons = () =>
+  [...host.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].filter((button) => button.textContent === "LOW");
+/** Whether LOW is lit on deck A and on deck B. */
+const lows = () => lowButtons().map((button) => button.getAttribute("aria-pressed"));
+
+it("lights LOW on the deck whose low band the engine kills, and sends none of it back", async () => {
+  await mount({});
+  engineLows(false, false);
+
+  engineLows(true, false);
+  expect(lows()).toEqual(["true", "false"]);
+  // The swap: the kill goes over to the other deck.
+  engineLows(false, true);
+  expect(lows()).toEqual(["false", "true"]);
+  engineLows(false, false);
+  expect(lows()).toEqual(["false", "false"]);
+  // HIGH and MID are the strip's own.
+  expect(host.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(0);
+  await act(async () => {});
+  expect(setChannelKill).not.toHaveBeenCalled();
+});
+
+it("keeps a LOW kill made by hand while ticks from before it still come in", async () => {
+  await mount({});
+  engineLows(false, false);
+  engineLows(true, false);
+  // By hand, against the mix.
+  act(() => lowButtons()[0]?.click());
+  await act(async () => {});
+  expect(setChannelKill).toHaveBeenLastCalledWith("a", "low", false);
+  engineLows(true, false);
+  engineLows(true, false);
+  expect(lows()).toEqual(["false", "false"]);
+  // The engine says it back, and is followed again from there.
+  engineLows(false, false);
+  engineLows(true, false);
+  expect(lows()).toEqual(["true", "false"]);
+});
+
+it("follows the engine again when a LOW kill it sent is never reported back", async () => {
+  await mount({});
+  engineLows(false, false);
+  act(() => lowButtons()[1]?.click());
+  await act(async () => {});
+  expect(setChannelKill).toHaveBeenLastCalledWith("b", "low", true);
+  engineLows(false, false);
+  engineLows(false, false);
+  expect(lows()).toEqual(["false", "true"]);
+  engineLows(false, false);
+  expect(lows()).toEqual(["false", "false"]);
+});
+
+it("takes the flat channel it starts with as its own, over ticks from before it", async () => {
+  await mount({});
+  engineLows(true, true);
+  engineLows(true, true);
+  expect(lows()).toEqual(["false", "false"]);
+});
+
+it("leaves LOW as it is for an engine that does not report its kills", async () => {
+  await mount({});
+  act(() => lowButtons()[0]?.click());
+  await act(async () => {});
+  for (let tick = 0; tick < 4; tick += 1) engineLows();
+  // A tick without its decks, as the crossfader tests send.
+  engineAt(0.5);
+  expect(lows()).toEqual(["true", "false"]);
+  expect(setChannelKill).toHaveBeenCalledTimes(1);
 });
 
 it("reports hard trim mute and clears it when the strip goes away", async () => {

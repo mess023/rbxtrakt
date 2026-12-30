@@ -8,16 +8,18 @@ import { useId, type ReactNode } from "react";
 
 import styles from "./Preferences.module.css";
 
-export function Section({ title, children, label, id }: {
+export function Section({ title, children, label, id, tooltip }: {
   title: string;
   /** The accessible name when the title is not the whole story. */
   label?: string;
   /** Lets Preferences open its pane scrolled to this section. */
   id?: string;
+  /** What the section's term means, shown on hover. */
+  tooltip?: string;
   children?: ReactNode;
 }) {
   return (
-    <section id={id} className={styles.section} aria-label={label ?? title}>
+    <section id={id} className={styles.section} aria-label={label ?? title} title={tooltip}>
       <h3 className={styles.title}>{title}</h3>
       {children}
     </section>
@@ -162,19 +164,24 @@ export function Select<T extends string>({
 /**
  * A slider. By default `steps` positions from 0, with rekordbox's Small and
  * Large under the ends; a `range` makes it a value in units instead, and
- * `ends` say what its ends mean.
+ * `ends` say what its ends mean. More than two `ends` are a scale: one under
+ * each stop, the ones from `limit` on drawn dim because they cannot be chosen.
  */
-export function Slider({ label, value, steps, range, ends, onChange, disabled }: {
+export function Slider({ label, value, steps, range, ends, limit, valueText, onChange, disabled }: {
   label: string;
   value: number;
   steps?: number;
   range?: { min: number; max: number; step: number };
-  ends?: [string, string];
+  ends?: readonly string[];
+  /** How many of the `ends`, from the first, can be chosen; all of them without it. */
+  limit?: number;
+  /** What a screen reader says for the value, when the number alone is not it. */
+  valueText?: string;
   onChange: (value: number) => void;
   disabled?: boolean;
 }) {
   const [min, max, step] = range ? [range.min, range.max, range.step] : [0, (steps ?? 2) - 1, 1];
-  const [low, high] = ends ?? ["Small", "Large"];
+  const scale = ends ?? ["Small", "Large"];
   return (
     <div className={styles.slider} data-disabled={disabled || undefined}>
       <input
@@ -184,12 +191,14 @@ export function Slider({ label, value, steps, range, ends, onChange, disabled }:
         max={max}
         step={step}
         value={value}
+        aria-valuetext={valueText}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
       />
       <div className={styles.sliderEnds} aria-hidden>
-        <span>{low}</span>
-        <span>{high}</span>
+        {scale.map((text, at) => (
+          <span key={at} data-dim={(limit !== undefined && at >= limit) || undefined}>{text}</span>
+        ))}
       </div>
     </div>
   );

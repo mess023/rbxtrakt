@@ -19,7 +19,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type 
 import {
   PrefAboutIcon, PrefAdvancedIcon, PrefAnalysisIcon, PrefAudioIcon, PrefDjSystemIcon,
   PrefKeyboardIcon, PrefViewIcon,
-  LinkIcon,
+  LinkIcon, QueueIcon,
 } from "@/components/icons";
 import { useTranslation } from "@/i18n";
 import { ReportBug } from "@/views/report/ReportBug";
@@ -31,6 +31,7 @@ import { AboutPane } from "./AboutPane";
 import { AdvancedPane, ADVANCED_SECTIONS, ADVANCED_TABS, type AdvancedTab } from "./AdvancedPane";
 import { AnalysisPane, ANALYSIS_TABS, type AnalysisTab } from "./AnalysisPane";
 import { AudioPane, AUDIO_TABS, type AudioTab } from "./AudioPane";
+import { AutomixPane } from "./AutomixPane";
 import { DjSystemPane, DJ_SYSTEM_TABS, type DjSystemTab } from "./DjSystemPane";
 import { KeyboardPane } from "./KeyboardPane";
 import { USB_EXPORT_SECTIONS, UsbExportPane } from "./UsbExportPane";
@@ -44,9 +45,10 @@ import { ViewPane, VIEW_TABS, type ViewTab } from "./ViewPane";
 
 /**
  * The sidebar, in the capture's order and wording, less PLAN and CLOUD, and
- * with About at the end — ours, for the version and the update check.
+ * with About at the end — ours, for the version and the update check. AutoMix
+ * is ours too, and sits among the capture's panes, after DJ System.
  */
-export type Pane = "view" | "audio" | "analysis" | "djSystem" | "link" | "keyboard" | "advanced" | "backups" | "usbExport" | "rekordbox" | "about";
+export type Pane = "view" | "audio" | "analysis" | "djSystem" | "automix" | "link" | "keyboard" | "advanced" | "backups" | "usbExport" | "rekordbox" | "about";
 
 /** A place in Preferences that opens a pane at one of its sections. */
 type SectionTarget = "usbExportSync" | "usbExportImport" | "colorNames";
@@ -85,6 +87,7 @@ const PANES: readonly { id: Pane; label: string; Icon: ComponentType<SVGProps<SV
   { id: "audio", label: "Audio", Icon: PrefAudioIcon },
   { id: "analysis", label: "Analysis", Icon: PrefAnalysisIcon },
   { id: "djSystem", label: "DJ System", Icon: PrefDjSystemIcon },
+  { id: "automix", label: "AutoMix", Icon: QueueIcon },
   { id: "keyboard", label: "Keyboard", Icon: PrefKeyboardIcon },
   { id: "advanced", label: "Advanced", Icon: PrefAdvancedIcon },
   { id: "rekordbox", label: "Rekordbox", Icon: RefreshCw },
@@ -100,6 +103,7 @@ const RESETS: Partial<Record<Pane, PreferencePane>> = {
   audio: "audio",
   analysis: "analysis",
   djSystem: "djSystem",
+  automix: "automix",
   advanced: "advanced",
   usbExport: "usbExport",
   rekordbox: "rekordbox",
@@ -328,6 +332,8 @@ export function Preferences({
                   <AnalysisPane tab={tabs.analysis} />
                 ) : pane === "djSystem" ? (
                   <DjSystemPane tab={tabs.djSystem} />
+                ) : pane === "automix" ? (
+                  <AutomixPane />
                 ) : pane === "link" ? (
                   <LinkPane />
                 ) : pane === "keyboard" ? (

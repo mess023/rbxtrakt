@@ -168,6 +168,15 @@ impl ChannelSettings {
         self.kills.get(band.index()).is_some_and(|slot| slot.load(Ordering::Relaxed))
     }
 
+    /// Moves a kill from where an automatic mix left it. False, with the kill
+    /// as it is, when somebody moved it since. Never waits, so the callback
+    /// may call it.
+    pub(crate) fn slide_kill(&self, band: Band, last: bool, to: bool) -> bool {
+        self.kills.get(band.index()).is_some_and(|slot| {
+            slot.compare_exchange(last, to, Ordering::Relaxed, Ordering::Relaxed).is_ok()
+        })
+    }
+
     /// The gain each band is asking for, high to low.
     fn wanted(&self, curve: Curve) -> [f32; 3] {
         let mut out = [1.0_f32; 3];
@@ -437,6 +446,15 @@ impl Channel {
         }
     }
 
+    /// Puts the bands where the settings have them, at once: for a deck that
+    /// is not heard yet, whose first frame must already have them. There is
+    /// no sound for the step to be heard in.
+    pub(crate) fn settle(&mut self, settings: &ChannelSettings, curve: Curve) {
+        for (gain, target) in self.gains.iter_mut().zip(settings.wanted(curve)) {
+            gain.jump(target);
+        }
+    }
+
     /// Runs one deck's audio through its strip, in place.
     ///
     /// `fader` is what the crossfader leaves this deck at. Every gain moves
@@ -542,6 +560,38 @@ mod tests {
         // brick wall.
         assert!(iso < 0.01, "an isolator kill should leave next to nothing: {iso}");
         assert!(iso < eq / 10.0, "an isolator kill should be far below an EQ one");
+    }
+
+    #[test]
+    fn a_kill_is_moved_from_where_it_was_left_and_not_once_somebody_else_moved_it() {
+        let settings = ChannelSettings::default();
+        assert!(settings.slide_kill(Band::Low, false, true));
+        assert!(settings.killed(Band::Low));
+        // A hand switches it off: it is no longer where it was left, and it
+        // stays where the hand put it.
+        settings.set_kill(Band::Low, false);
+        assert!(!settings.slide_kill(Band::Low, true, true), "a kill that a hand moved passed for untouched");
+        assert!(!settings.killed(Band::Low));
+        assert!(!settings.killed(Band::Mid) && !settings.killed(Band::High), "another band went with it");
+    }
+
+    #[test]
+    fn a_kill_settled_before_a_deck_is_heard_is_whole_on_its_first_frame() {
+        let settings = ChannelSettings::default();
+        settings.set_kill(Band::Low, true);
+        // The whole of it, start included, which is where the difference is.
+        let loudest = |audio: &[f32]| audio.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+        // Left to walk there, the strip lets the first hundredth of a second
+        // of the bass through: 0.60, by its own arithmetic.
+        let mut walked = tone(60.0, RATE as usize / 2);
+        Channel::new(RATE).process(&mut walked, &settings, Curve::Eq, 1.0);
+        assert!(loudest(&walked) > 0.4, "the bass was killed at once without settling: {}", loudest(&walked));
+        // Settled, nothing of it is: 0.05, the twentieth an EQ kill leaves.
+        let mut settled = tone(60.0, RATE as usize / 2);
+        let mut channel = Channel::new(RATE);
+        channel.settle(&settings, Curve::Eq);
+        channel.process(&mut settled, &settings, Curve::Eq, 1.0);
+        assert!(loudest(&settled) < 0.08, "the first frames still had the bass: {}", loudest(&settled));
     }
 
     #[test]

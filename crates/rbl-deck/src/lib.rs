@@ -170,6 +170,9 @@ pub struct Snapshot {
     pub automix_id: u64,
     /// Whether it is under way.
     pub automix_running: bool,
+    /// Whether the low band of each deck's channel is killed, A then B: by
+    /// hand, or by an automatic mix that swaps the lows.
+    pub low_kill: [bool; 2],
 }
 
 impl Snapshot {
@@ -434,7 +437,7 @@ impl Engine {
                     for (sample, add) in chunk.iter_mut().zip(buffer.iter()) {
                         *sample += *add;
                     }
-                    mixing_over.after(i, &mut readers, &strip);
+                    mixing_over.after(i, &mut readers, channels, &strip);
                 }
                 // The master level over the music, then the clicks on top at
                 // their own volume, whatever the knob says.
@@ -565,8 +568,9 @@ impl Engine {
     }
 
     /// Gives both decks their tempo curves, puts the incoming one on its entry
-    /// and leaves its start, the crossfader and the outgoing deck's stop to
-    /// the callback. Replaces a mix that has not started.
+    /// and leaves its start, the crossfader, the lows where the plan swaps
+    /// them, and the outgoing deck's stop to the callback. Replaces a mix
+    /// that has not started.
     ///
     /// Only a plan that makes no sense is an error. One that came too late, for
     /// a track that is gone or a deck that plays by now, is not held, and
@@ -610,6 +614,7 @@ impl Engine {
             start: plan.start_ms.map(frames),
             entry,
             fade: frames(plan.fade_ms),
+            low_swap: plan.low_swap_ms.map(frames),
             generation,
         };
         // Before the callback can have it, as it ends this wait; and a command
@@ -942,6 +947,9 @@ impl Engine {
         let b = self.decks.get(1).map(|d| d.clock().snapshot()).unwrap_or_default_snapshot();
         let (automix_id, automix_running) =
             self.automix.lock().unwrap_or_else(PoisonError::into_inner).state();
+        let low_kill = |deck: Deck| {
+            self.mixer.channels.get(deck.index()).is_some_and(|channel| channel.killed(Band::Low))
+        };
         Snapshot {
             a,
             b,
@@ -949,6 +957,7 @@ impl Engine {
             crossfade: self.mixer.crossfade(),
             automix_id,
             automix_running,
+            low_kill: Deck::ALL.map(low_kill),
         }
     }
 

@@ -1,6 +1,7 @@
 /**
- * AUTOMIX: the next track of the queue, mixed into the last 32 beats of the
- * one that plays that still have a kick.
+ * AutoMix: the next track of the queue, mixed into the last beats of the one
+ * that plays that still have a kick. How many is the mix length `L`: 32, 64,
+ * 96 or 128 beats, from Preferences › AutoMix.
  *
  * Nothing here is timed. A deck gets its tempo as a function of its own track
  * position (a tempo curve), so two decks whose curves follow the same BPM, and
@@ -8,10 +9,14 @@
  * did on their way: see `automix_arm` in `crates/rbl-deck`.
  *
  * With `n` counting the outgoing track's beats from the start of the mix, both
- * decks follow BPM(n) = B0 + (B1 - B0) * n / 64. B0 is what the outgoing track
+ * decks follow BPM(n) = B0 + (B1 - B0) * n / 2L. B0 is what the outgoing track
  * plays at when the mix starts and B1 is the incoming track's own BPM. The
- * outgoing deck stops at n = 32, halfway between the two, and the incoming one
- * goes on to n = 64, where it plays at its own speed.
+ * outgoing deck stops at n = L, halfway between the two, and the incoming one
+ * goes on to n = 2L, where it plays at its own speed.
+ *
+ * With the low swap on, a plan also says where the low band goes over to the
+ * incoming track, some beats into the mix. The engine does that with the low
+ * kill of each channel.
  *
  * Pure functions only, so the arithmetic is testable without a deck. The
  * controller that sends the plans is `useAutomix`.
@@ -20,11 +25,6 @@ import type { AutomixPlan, DeckId, TempoPoint, WaveformKind } from "@/ipc/types"
 import { DETAIL_WAVE_COLUMNS_PER_SECOND, NO_BEATS, type BeatGrid } from "./player";
 import { nextUnplayed, type QueueEntry } from "./playQueue";
 import { MAX_TEMPO, MIN_TEMPO, tempoFor } from "./sync";
-
-/** The outgoing track's beats the two tracks sound together for. */
-export const MIX_BEATS = 32;
-/** The outgoing track's beats the tempo takes to reach the new track's own. */
-export const RAMP_BEATS = 64;
 
 /**
  * How far a beat may be off a straight line for the line to be used, in ms.
@@ -109,25 +109,32 @@ function curveOver(beats: readonly number[], bpmAt: (beat: number) => number): T
 /** The shortest beat a grid is continued with, in ms. Anything under it is no tempo. */
 const SHORTEST_BEAT_MS = 100;
 
+/**
+ * How many of a grid's last beats have to be on a line for it to be carried
+ * on. Not the mix length: where the next beat falls has nothing to do with
+ * how long the mix is, and the kick is found in the same grid at any length.
+ */
+const TAIL_BEATS = 32;
+
 /** The part of a grid that says where the beats are. */
 type Beats = Pick<BeatGrid, "times" | "numbers">;
 
 /**
  * A grid that stops before the track does, carried on to the track's end with
  * its last beat length and its bar count, as `extend_to` in
- * `crates/rbl-analysis` does. Only when its last 32 beats are on a line: where
- * the next beat of an uneven tail falls is anyone's guess.
+ * `crates/rbl-analysis` does. Only when its last `TAIL_BEATS` beats are on a
+ * line: where the next beat of an uneven tail falls is anyone's guess.
  */
 function toTheEnd(grid: BeatGrid, durationMs: number): Beats {
   const { times, numbers } = grid;
-  const line = times.length > MIX_BEATS ? straightLine(Array.from(times.subarray(-MIX_BEATS - 1))) : null;
+  const line = times.length > TAIL_BEATS ? straightLine(Array.from(times.subarray(-TAIL_BEATS - 1))) : null;
   if (line === null || line.length < SHORTEST_BEAT_MS) return grid;
-  const missing = Math.ceil((durationMs - line.start) / line.length) - 1 - MIX_BEATS;
+  const missing = Math.ceil((durationMs - line.start) / line.length) - 1 - TAIL_BEATS;
   if (missing <= 0) return grid;
   const last = numbers.at(-1) ?? 1;
   return {
     times: Uint32Array.from({ length: times.length + missing }, (_, n) =>
-      times[n] ?? Math.round(line.start + (n - times.length + 1 + MIX_BEATS) * line.length)),
+      times[n] ?? Math.round(line.start + (n - times.length + 1 + TAIL_BEATS) * line.length)),
     numbers: Uint8Array.from({ length: times.length + missing }, (_, n) =>
       numbers[n] ?? ((last + n - times.length) % 4) + 1),
   };
@@ -186,19 +193,19 @@ export function kickEndMs(lows: Uint8Array, grid: Beats): number | null {
 }
 
 /**
- * The beat the mix starts on: the latest downbeat with 32 beats after it
- * before `endMs`, half a beat over allowed. That is the track's end, or where
- * its kick stops; 0 when it is not known. Only the beat that closes the 32 may
- * lie past the grid's own end. -1 when there is none.
+ * The beat the mix starts on: the latest downbeat with `mixBeats` beats after
+ * it before `endMs`, half a beat over allowed. That is the track's end, or
+ * where its kick stops; 0 when it is not known. Only the beat that closes the
+ * mix may lie past the grid's own end. -1 when there is none.
  */
-export function mixStartBeat(grid: Beats, endMs: number): number {
+export function mixStartBeat(grid: Beats, endMs: number, mixBeats: number): number {
   const { times, numbers } = grid;
   const last = times.length - 1;
   const lastTime = times[last] ?? 0;
   const beat = lastTime - (times[last - 1] ?? lastTime);
   const end = endMs > 0 ? endMs : Infinity;
-  for (let at = last + 1 - MIX_BEATS; at >= 0; at--) {
-    if (numbers[at] === 1 && (times[at + MIX_BEATS] ?? lastTime + beat) <= end + beat / 2) return at;
+  for (let at = last + 1 - mixBeats; at >= 0; at--) {
+    if (numbers[at] === 1 && (times[at + mixBeats] ?? lastTime + beat) <= end + beat / 2) return at;
   }
   return -1;
 }
@@ -225,22 +232,24 @@ export type Mix = Omit<AutomixPlan, "id">;
 
 /**
  * The part of a mix that keeps the two on the beat, or null when they cannot
- * be. The outgoing track's 32 beats are the last ones before `endMs`.
+ * be. The outgoing track's `mixBeats` beats are the last ones before `endMs`,
+ * and the tempo takes twice as many to reach the new track's own.
  */
 function syncedMix(
-  out: OutgoingDeck, into: MixDeck, doubleHalf: boolean, endMs: number,
-): Pick<Mix, "startMs" | "entryMs" | "fadeMs" | "fromCurve" | "toCurve"> | null {
+  out: OutgoingDeck, into: MixDeck, doubleHalf: boolean, endMs: number, mixBeats: number, lowSwapBeats: number | null,
+): Pick<Mix, "startMs" | "entryMs" | "fadeMs" | "lowSwapMs" | "fromCurve" | "toCurve"> | null {
   if (out.bpmX100 <= 0 || into.bpmX100 <= 0) return null;
   const beats = toTheEnd(out.grid, out.durationMs);
-  const first = mixStartBeat(beats, endMs);
+  const first = mixStartBeat(beats, endMs, mixBeats);
   const entry = into.grid.numbers.indexOf(1);
   if (first < 0 || entry < 0) return null;
 
-  const leaving = beatTimes(beats, first, MIX_BEATS);
+  const rampBeats = 2 * mixBeats;
+  const leaving = beatTimes(beats, first, mixBeats);
   const startMs = leaving[0] ?? 0;
   if (out.positionMs >= startMs) return null;
   const startTempo = tempoAt(out.curve, startMs);
-  const startBpm = (startTempo * MIX_BEATS * 60_000) / ((leaving[MIX_BEATS] ?? 0) - startMs);
+  const startBpm = (startTempo * mixBeats * 60_000) / ((leaving[mixBeats] ?? 0) - startMs);
 
   // Beats of the new track per beat of the old one, chosen as BEAT SYNC does.
   const ratio = tempoFor(
@@ -252,14 +261,17 @@ function syncedMix(
   // None of them: the tempo was cut off at what the deck can play.
   if (factor === undefined) return null;
 
-  const entering = beatTimes(into.grid, entry, RAMP_BEATS * factor);
+  const entering = beatTimes(into.grid, entry, rampBeats * factor);
   const entryMs = entering[0] ?? 0;
   const rampEndMs = entering.at(-1) ?? 0;
-  const fadeEndMs = entering[MIX_BEATS * factor] ?? 0;
-  if (into.durationMs > 0 && fadeEndMs > into.durationMs) return null;
-  const endBpm = (RAMP_BEATS * 60_000) / (rampEndMs - entryMs);
+  // No beat there when the count does not come out whole at half the BPM.
+  const fadeEndMs = entering[mixBeats * factor];
+  if (fadeEndMs === undefined || (into.durationMs > 0 && fadeEndMs > into.durationMs)) return null;
+  // The low band goes over inside the fade, or not at all.
+  const lowSwapAtMs = lowSwapBeats !== null && lowSwapBeats < mixBeats ? entering[lowSwapBeats * factor] : undefined;
+  const endBpm = (rampBeats * 60_000) / (rampEndMs - entryMs);
 
-  const bpmAt = (n: number) => startBpm + ((endBpm - startBpm) * n) / RAMP_BEATS;
+  const bpmAt = (n: number) => startBpm + ((endBpm - startBpm) * n) / rampBeats;
   const leave = curveOver(leaving, bpmAt);
   const toCurve = curveOver(entering, (beat) => factor * bpmAt(beat / factor));
   if ([...leave, ...toCurve].some(({ tempo }) => !(tempo >= MIN_TEMPO && tempo <= MAX_TEMPO))) return null;
@@ -277,6 +289,7 @@ function syncedMix(
     startMs,
     entryMs: Math.max(0, entryMs),
     fadeMs: fadeEndMs - entryMs,
+    lowSwapMs: lowSwapAtMs === undefined ? null : lowSwapAtMs - entryMs,
     fromCurve: [...kept, ...leave],
     toCurve,
   };
@@ -285,19 +298,27 @@ function syncedMix(
 /**
  * How the track on `from` goes over into the one on the other deck: on the
  * beat, or, when that cannot be done, one after the other at its own speed.
- * On the beat it is in the last 32 beats that have a kick, and in the last 32
- * of the track when the kick lasts to the end or the playhead is past them.
+ * On the beat it is in the last `mixBeats` beats that have a kick, and in the
+ * last ones of the track when the kick lasts to the end or the playhead is
+ * past them.
+ *
+ * `mixBeats` is 32, 64, 96 or 128. `lowSwapBeats` is how many beats into the
+ * mix the low band goes over to the new track: 16, 32, 64 or 96. Null, or a
+ * count that is not below `mixBeats`, leaves the lows alone, and so does a
+ * mix that is not on the beat.
  */
-export function planMix(from: DeckId, out: OutgoingDeck, into: MixDeck, doubleHalf: boolean): Mix {
+export function planMix(
+  from: DeckId, out: OutgoingDeck, into: MixDeck, doubleHalf: boolean, mixBeats: number, lowSwapBeats: number | null,
+): Mix {
   const entryMs = entryMsOf(into.grid);
   const kickEnd = out.lows ? kickEndMs(out.lows, toTheEnd(out.grid, out.durationMs)) : null;
-  const toKick = kickEnd === null ? null : syncedMix(out, into, doubleHalf, kickEnd);
+  const mixBefore = (endMs: number) => syncedMix(out, into, doubleHalf, endMs, mixBeats, lowSwapBeats);
   return {
     from,
     fromLoadId: out.loadId,
     toLoadId: into.loadId,
-    ...(toKick ?? syncedMix(out, into, doubleHalf, out.durationMs) ?? {
-      startMs: null, entryMs, fadeMs: 0, fromCurve: [], toCurve: [{ ms: entryMs, tempo: 1 }],
+    ...((kickEnd === null ? null : mixBefore(kickEnd)) ?? mixBefore(out.durationMs) ?? {
+      startMs: null, entryMs, fadeMs: 0, lowSwapMs: null, fromCurve: [], toCurve: [{ ms: entryMs, tempo: 1 }],
     }),
   };
 }
@@ -311,9 +332,9 @@ export interface AutomixState {
   handover: DeckId | null;
   /** What each deck holds, one name per load; null for an empty deck. */
   loads: Readonly<Record<DeckId, string | null>>;
-  /** The load each deck held when AUTOMIX went on, or has played since. */
+  /** The load each deck held when AutoMix went on, or has played since. */
   spent: Readonly<Record<DeckId, string | null>>;
-  /** The queue entry AUTOMIX put on a deck, `byHand` when the user dropped it there. */
+  /** The queue entry AutoMix put on a deck, `byHand` when the user dropped it there. */
   cued: { deck: DeckId; load: string; entryId: string; byHand: boolean } | null;
   queue: readonly QueueEntry[];
 }
@@ -324,9 +345,9 @@ export type AutomixStep =
   | { kind: "mix"; from: DeckId };
 
 /**
- * What AUTOMIX does next. It needs one deck that plays and one that does not.
- * A track loaded by hand on the silent deck since AUTOMIX went on is mixed in
- * before the queue goes on. One AUTOMIX loaded itself stays only while it is
+ * What AutoMix does next. It needs one deck that plays and one that does not.
+ * A track loaded by hand on the silent deck since AutoMix went on is mixed in
+ * before the queue goes on. One AutoMix loaded itself stays only while it is
  * still the first of the queue.
  */
 export function chooseAutomix(state: AutomixState): AutomixStep {

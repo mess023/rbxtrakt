@@ -456,6 +456,8 @@
   margin: 0 -10px 12px -10px;
   font-size: var(--f-size-pref-small);
 }
+/* A stop of the scale that cannot be chosen. */
+.sliderEnds span[data-dim] { color: var(--c-device-disabled); }
 
 /* Pushbutton: the Reset to defaults gradient, also used for the actions
    inside a section at their own width. */

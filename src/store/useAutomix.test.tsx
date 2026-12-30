@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * AUTOMIX's controller against an engine that is a tick and a log. Frames are
+ * AutoMix's controller against an engine that is a tick and a log. Frames are
  * milliseconds here: the sample rate is 1000.
  */
 import { act, useState } from "react";
@@ -38,6 +38,9 @@ interface View {
   queue: readonly QueueEntry[];
   tracks: Record<DeckId, RowDto | null>;
   intents: Record<DeckId, number>;
+  /** Preferences › AutoMix: the length of a mix, and where the low band goes over. */
+  mixBeats: number;
+  lowSwapBeats: number | null;
 }
 
 const silent: DeckTick = {
@@ -106,7 +109,7 @@ const backend = {
   trackWaveform: (trackId: string) => Promise.resolve(waves.get(trackId) ?? new Uint8Array()),
 } as unknown as Backend;
 
-/** What a load does to the app and the engine, by hand or by AUTOMIX. */
+/** What a load does to the app and the engine, by hand or by AutoMix. */
 function give(deck: DeckId, track: RowDto) {
   if (!broken.has(track.id)) {
     const loadId = nextLoadId++;
@@ -130,6 +133,8 @@ function Harness({ start }: { start: View }) {
     tracks: state.tracks,
     intents: state.intents,
     doubleHalf: true,
+    mixBeats: state.mixBeats,
+    lowSwapBeats: state.lowSwapBeats,
     deck: (deck) => {
       const track = state.tracks[deck];
       return track === null ? null : {
@@ -163,10 +168,11 @@ async function tick(a: Partial<DeckTick> = {}, b: Partial<DeckTick> = {}, times 
 const change = (update: (view: View) => View) => act(async () => { setView(update); await settle(); });
 const played = () => view.queue.filter((item) => item.played).map((item) => item.id);
 
-async function start(queue: readonly QueueEntry[], on = true) {
+/** With a mix of 32 beats that leaves the lows alone, unless `preferences` says otherwise. */
+async function start(queue: readonly QueueEntry[], on = true, preferences: Partial<View> = {}) {
   const tracks = { a: row("playing"), b: null };
   await act(async () => {
-    root.render(<Harness start={{ on, queue, tracks, intents: { a: 0, b: 0 } }} />);
+    root.render(<Harness start={{ on, queue, tracks, intents: { a: 0, b: 0 }, mixBeats: 32, lowSwapBeats: null, ...preferences }} />);
     await settle();
   });
 }
@@ -223,7 +229,7 @@ it("loads the next track at once, arms the mix near its start and goes on with t
   expect(plans).toHaveLength(1);
   expect(plans[0]).toMatchObject({
     from: "a", fromLoadId: 1, toLoadId: 2,
-    startMs: expect.closeTo(84_000, 3), entryMs: expect.closeTo(250, 3), fadeMs: expect.closeTo(15_360, 3),
+    startMs: expect.closeTo(84_000, 3), entryMs: expect.closeTo(250, 3), fadeMs: expect.closeTo(15_360, 3), lowSwapMs: null,
   });
   expect(played()).toEqual([]);
 
@@ -254,6 +260,56 @@ it("mixes into the last 32 beats that have a kick, not the last ones of the trac
   await tick({ frames: 40_000 }, {}, 8);
   expect(plans).toHaveLength(1);
   expect(plans[0]).toMatchObject({ from: "a", startMs: expect.closeTo(64_000, 3), fadeMs: expect.closeTo(15_360, 3) });
+});
+
+it("arms the mix with the length and the low swap of the preferences", async () => {
+  await start([entry("one")], true, { mixBeats: 64, lowSwapBeats: 16 });
+  // 64 beats start at 68 s, so the plan goes out from 38 s.
+  await tick({ frames: 37_900 }, {}, 4);
+  expect(plans).toEqual([]);
+  await tick({ frames: 38_100 }, {}, 3);
+  expect(plans).toHaveLength(1);
+  expect(plans[0]).toMatchObject({
+    from: "a", startMs: expect.closeTo(68_000, 3), entryMs: expect.closeTo(250, 3),
+    fadeMs: expect.closeTo(30_720, 3), lowSwapMs: expect.closeTo(7_680, 3),
+  });
+  // The tempo takes twice the 64 beats to reach the new track's own.
+  expect(plans[0]?.toCurve.at(-1)).toEqual({ ms: expect.closeTo(250 + 128 * 480, 3), tempo: 1 });
+});
+
+it("sends a new plan when a preference changes before the mix has started, and none once it runs", async () => {
+  await start([entry("one")]);
+  await tick({ frames: 60_000 }, {}, 4);
+  expect(plans).toHaveLength(1);
+  expect(plans[0]).toMatchObject({ startMs: expect.closeTo(84_000, 3), fadeMs: expect.closeTo(15_360, 3), lowSwapMs: null });
+  log = [];
+
+  // The low swap goes on: the same mix with a place for it, under a new id.
+  await change((now) => ({ ...now, lowSwapBeats: 16 }));
+  await tick({}, {}, 3);
+  expect(plans).toHaveLength(2);
+  expect(plans[1]).toMatchObject({
+    startMs: expect.closeTo(84_000, 3), fadeMs: expect.closeTo(15_360, 3), lowSwapMs: expect.closeTo(7_680, 3),
+  });
+  expect(plans[1]?.id).not.toBe(plans[0]?.id);
+
+  // A longer mix starts earlier, here still ahead of the playhead.
+  await change((now) => ({ ...now, mixBeats: 64 }));
+  await tick({}, {}, 3);
+  expect(plans).toHaveLength(3);
+  expect(plans[2]).toMatchObject({
+    startMs: expect.closeTo(68_000, 3), fadeMs: expect.closeTo(30_720, 3), lowSwapMs: expect.closeTo(7_680, 3),
+  });
+  // The engine replaces a mix that has not started, so nothing is taken back in between.
+  expect(log).toEqual(["arm", "arm"]);
+
+  // A mix that runs is the engine's: what changes now is for the next one.
+  engine = { ...engine, automixRunning: true };
+  await tick({ frames: 70_000 }, { playing: true, frames: 2_000 });
+  await change((now) => ({ ...now, mixBeats: 32, lowSwapBeats: null }));
+  await tick({}, {}, 3);
+  expect(plans).toHaveLength(3);
+  expect(log).toEqual(["arm", "arm"]);
 });
 
 it("plans the next mix on the ramp that the deck is still on", async () => {
@@ -296,7 +352,7 @@ it("starts from the short wait again once the engine has held the plan", async (
   }
 });
 
-it("takes the mix back when AUTOMIX goes off before it starts, and arms it again after", async () => {
+it("takes the mix back when AutoMix goes off before it starts, and arms it again after", async () => {
   await start([entry("one")]);
   await tick({ frames: 60_000 }, {}, 4);
   expect(plans).toHaveLength(1);
@@ -313,7 +369,7 @@ it("takes the mix back when AUTOMIX goes off before it starts, and arms it again
   expect(loads).toEqual(["b one"]);
 });
 
-it("lets a mix that runs finish when AUTOMIX goes off, and loads nothing after it", async () => {
+it("lets a mix that runs finish when AutoMix goes off, and loads nothing after it", async () => {
   await start([entry("one"), entry("two")]);
   await tick({ frames: 60_000 }, {}, 4);
   engine = { ...engine, automixRunning: true };
@@ -339,7 +395,7 @@ it("mixes in a track loaded by hand first and leaves it where it was put", async
   expect(played()).toEqual([]);
 });
 
-it("replaces a track that was on the silent deck before AUTOMIX went on", async () => {
+it("replaces a track that was on the silent deck before AutoMix went on", async () => {
   await start([entry("one")], false);
   await act(async () => { give("b", row("old")); await settle(); });
   await tick({}, {}, 2);
@@ -517,7 +573,7 @@ it("passes over the waiting track for the next-track button on the silent deck",
   expect(loads).toEqual(["b one", "b two"]);
 });
 
-it("leaves the next-track button to the queue while no deck plays or AUTOMIX is off", async () => {
+it("leaves the next-track button to the queue while no deck plays or AutoMix is off", async () => {
   await start([entry("one")]);
   await tick({ playing: false });
   expect(skipNext("a")).toBe(false);

@@ -11,6 +11,10 @@ import {
   formatKey,
   keyDisplayFor,
   keyNotationOf,
+  LOW_SWAP_BEATS,
+  lowSwapChoices,
+  lowSwapWithin,
+  MIX_BEATS,
   quantizeFraction,
   sanitisePreferences,
   savePreferences,
@@ -414,5 +418,48 @@ describe("browseRowScale (#575 rig capture of rekordbox 7.2.14)", () => {
     // Line Space 4 vs 0: 22px / 15px.
     expect(Math.abs(browseRowScale(2, 4) / browseRowScale(2, 0) - 22 / 15)).toBeLessThan(0.02);
     expect(browseRowScale(99, 99)).toBe(1);
+  });
+});
+
+describe("AutoMix", () => {
+  it("mixes over 32 beats and leaves the lows alone by default", () => {
+    expect(DEFAULT_PREFERENCES.automix).toEqual({ mixBeats: 32, lowSwap: false, lowSwapBeats: 16 });
+    expect(sanitisePreferences({}).automix).toEqual(DEFAULT_PREFERENCES.automix);
+    // Stored before the pane existed.
+    expect(sanitisePreferences({ view: {} }).automix).toEqual(DEFAULT_PREFERENCES.automix);
+  });
+
+  it("keeps every stored choice that is one of the stops and replaces each bad one on its own", () => {
+    expect(sanitisePreferences({ automix: { mixBeats: 128, lowSwap: true, lowSwapBeats: 96 } }).automix)
+      .toEqual({ mixBeats: 128, lowSwap: true, lowSwapBeats: 96 });
+    expect(sanitisePreferences({ automix: { mixBeats: 48, lowSwap: "yes", lowSwapBeats: 8 } }).automix)
+      .toEqual(DEFAULT_PREFERENCES.automix);
+    expect(sanitisePreferences({ automix: { mixBeats: "64", lowSwap: true } }).automix)
+      .toEqual({ mixBeats: 32, lowSwap: true, lowSwapBeats: 16 });
+    expect(sanitisePreferences({ automix: { mixBeats: 96, lowSwapBeats: 128 } }).automix)
+      .toEqual({ mixBeats: 96, lowSwap: false, lowSwapBeats: 16 });
+  });
+
+  it("holds a stored swap point below the mix length, at the highest one that fits", () => {
+    const stored = (mixBeats: number, lowSwapBeats: number) =>
+      sanitisePreferences({ automix: { mixBeats, lowSwapBeats } }).automix.lowSwapBeats;
+    expect(stored(128, 96)).toBe(96);
+    expect(stored(96, 96)).toBe(64);
+    expect(stored(64, 96)).toBe(32);
+    expect(stored(64, 64)).toBe(32);
+    expect(stored(32, 32)).toBe(16);
+    expect(stored(64, 16)).toBe(16);
+    for (const mixBeats of MIX_BEATS) {
+      for (const beats of LOW_SWAP_BEATS) expect(stored(mixBeats, beats)).toBeLessThan(mixBeats);
+    }
+  });
+
+  it("offers the swap points before the end of the mix", () => {
+    expect(lowSwapChoices(32)).toEqual([16]);
+    expect(lowSwapChoices(64)).toEqual([16, 32]);
+    expect(lowSwapChoices(96)).toEqual([16, 32, 64]);
+    expect(lowSwapChoices(128)).toEqual([16, 32, 64, 96]);
+    expect(lowSwapWithin(32, 128)).toBe(32);
+    expect(lowSwapWithin(96, 32)).toBe(16);
   });
 });

@@ -29,7 +29,10 @@ function track(bpm: number, count: number, beatMs: number, more: Partial<Outgoin
 const next = (bpm: number, count: number, beatMs: number, more: Partial<MixDeck> = {}): MixDeck =>
   ({ ...track(bpm, count, beatMs), loadId: 2, ...more });
 
-const mixOf = (out: OutgoingDeck, into: MixDeck, doubleHalf = true): Mix => planMix("a", out, into, doubleHalf);
+/** A mix of 32 beats that leaves the lows alone, as it was before either could be set. */
+const mixOf = (
+  out: OutgoingDeck, into: MixDeck, doubleHalf = true, mixBeats = 32, lowSwapBeats: number | null = null,
+): Mix => planMix("a", out, into, doubleHalf, mixBeats, lowSwapBeats);
 
 /** The real time a deck on `curve` takes from one place in its track to another, by adding up small steps. */
 function travel(curve: readonly TempoPoint[], fromMs: number, toMs: number, steps = 200): number {
@@ -40,12 +43,13 @@ function travel(curve: readonly TempoPoint[], fromMs: number, toMs: number, step
 }
 
 /**
- * The most the two decks are apart in real time on any of the 32 beats.
- * `outBeats` and `inBeats` are where the beats of each track are, the first
- * one the start of the mix; `factor` beats of the new track go in one of the
- * old one. Beats between two known ones lie on the line between them.
+ * The most the two decks are apart in real time on any of the mix's beats, 32
+ * unless `beats` says more. `outBeats` and `inBeats` are where the beats of
+ * each track are, the first one the start of the mix; `factor` beats of the
+ * new track go in one of the old one. Beats between two known ones lie on the
+ * line between them.
  */
-function apart(mix: Mix, outBeats: readonly number[], inBeats: readonly number[], factor: number): number {
+function apart(mix: Mix, outBeats: readonly number[], inBeats: readonly number[], factor: number, beats = 32): number {
   const inAt = (beat: number) => {
     const before = Math.min(Math.floor(beat), inBeats.length - 2);
     const from = inBeats[before]!;
@@ -54,7 +58,7 @@ function apart(mix: Mix, outBeats: readonly number[], inBeats: readonly number[]
   let outTime = 0;
   let inTime = 0;
   let most = 0;
-  for (let n = 1; n <= 32; n++) {
+  for (let n = 1; n <= beats; n++) {
     outTime += travel(mix.fromCurve, outBeats[n - 1]!, outBeats[n]!);
     // In halves, so no half holds a beat of the new track inside it.
     inTime += travel(mix.toCurve, inAt((n - 1) * factor), inAt((n - 0.5) * factor));
@@ -81,29 +85,43 @@ describe("tempoAt", () => {
 
 describe("where the mix starts", () => {
   it("is 32 beats before the end of a track that ends on a bar", () => {
-    expect(mixStartBeat(gridOf(200, (n) => n * 500), 100_000)).toBe(168);
+    expect(mixStartBeat(gridOf(200, (n) => n * 500), 100_000, 32)).toBe(168);
   });
 
   it("is the last bar line with 32 beats after it when the track does not end on one", () => {
     // 202 beats: beat 170 has 32 left but is the third of its bar.
-    expect(mixStartBeat(gridOf(202, (n) => n * 500), 101_000)).toBe(168);
+    expect(mixStartBeat(gridOf(202, (n) => n * 500), 101_000, 32)).toBe(168);
   });
 
   it("allows the last beat to be cut off by half a beat and no more", () => {
     const grid = gridOf(200, (n) => n * 500);
-    expect(mixStartBeat(grid, 99_800)).toBe(168);
-    expect(mixStartBeat(grid, 99_700)).toBe(164);
+    expect(mixStartBeat(grid, 99_800, 32)).toBe(168);
+    expect(mixStartBeat(grid, 99_700, 32)).toBe(164);
   });
 
   it("trusts the grid when the length is not known, and finds none in a short or empty one", () => {
-    expect(mixStartBeat(gridOf(200, (n) => n * 500), 0)).toBe(168);
-    expect(mixStartBeat(gridOf(32, (n) => n * 500), 16_000)).toBe(0);
-    expect(mixStartBeat(gridOf(31, (n) => n * 500), 15_500)).toBe(-1);
-    expect(mixStartBeat(NO_BEATS, 100_000)).toBe(-1);
+    expect(mixStartBeat(gridOf(200, (n) => n * 500), 0, 32)).toBe(168);
+    expect(mixStartBeat(gridOf(32, (n) => n * 500), 16_000, 32)).toBe(0);
+    expect(mixStartBeat(gridOf(31, (n) => n * 500), 15_500, 32)).toBe(-1);
+    expect(mixStartBeat(NO_BEATS, 100_000, 32)).toBe(-1);
+  });
+
+  it.each([[64, 136], [96, 104], [128, 72]])("is %i beats before the end for a mix of that length", (mixBeats, start) => {
+    const grid = gridOf(200, (n) => n * 500);
+    expect(mixStartBeat(grid, 100_000, mixBeats)).toBe(start);
+    // 202 beats: the last bar line with that many after it is the same one.
+    expect(mixStartBeat(gridOf(202, (n) => n * 500), 101_000, mixBeats)).toBe(start);
+    // Half a beat may be cut off, and no more.
+    expect(mixStartBeat(grid, 99_800, mixBeats)).toBe(start);
+    expect(mixStartBeat(grid, 99_700, mixBeats)).toBe(start - 4);
+    expect(mixStartBeat(grid, 0, mixBeats)).toBe(start);
+    // A track of just that many beats, and one that is a beat short.
+    expect(mixStartBeat(gridOf(mixBeats, (n) => n * 500), mixBeats * 500, mixBeats)).toBe(0);
+    expect(mixStartBeat(gridOf(mixBeats - 1, (n) => n * 500), 0, mixBeats)).toBe(-1);
   });
 });
 
-describe("the last 32 beats with a kick", () => {
+describe("the last beats with a kick", () => {
   /**
    * The low end of 200 beats of 500 ms, 150 columns a second: a low hum, and
    * a kick at full height on each beat that `kicked` names.
@@ -169,6 +187,29 @@ describe("the last 32 beats with a kick", () => {
   it("does so when the kick stops before there are 32 beats of it", () => {
     expect(mixOf(track(120, 200, 500, { lows: lowEnd((beat) => beat < 24) }), into).startMs).toBeCloseTo(84_000, 6);
   });
+
+  it.each([64, 96, 128])("does all of that with a mix of %i beats", (beats) => {
+    // The kick stops at beat 160 and the track at beat 200.
+    const kicked = track(120, 200, 500, { lows: lowEnd((beat) => beat < 160) });
+    const atKick = (160 - beats) * 500;
+    const atEnd = (200 - beats) * 500;
+    const mix = mixOf(kicked, into, true, beats);
+    expect(mix.startMs).toBeCloseTo(atKick, 6);
+    expect(mix.fadeMs).toBeCloseTo(beats * 480, 6);
+    expect(apart(mix, beatsFrom(atKick, 500, beats), beatsFrom(0, 480, 2 * beats), 1, beats)).toBeLessThan(0.001);
+    // The last ones of the track: the kick lasts to the end, the playhead is
+    // past those with a kick, the kick stops before there are that many.
+    expect(mixOf(track(120, 200, 500, { lows: lowEnd(() => true) }), into, true, beats).startMs).toBeCloseTo(atEnd, 6);
+    expect(mixOf({ ...kicked, positionMs: atKick + 1 }, into, true, beats).startMs).toBeCloseTo(atEnd, 6);
+    expect(mixOf(track(120, 200, 500, { lows: lowEnd((beat) => beat < 24) }), into, true, beats).startMs).toBeCloseTo(atEnd, 6);
+  });
+
+  it("takes the track's last beats for a long mix when the kick is long enough for a short one only", () => {
+    // 100 beats of kick: room for 96 of them, not for 128.
+    const out = track(120, 200, 500, { lows: lowEnd((beat) => beat < 100) });
+    expect(mixOf(out, into, true, 96).startMs).toBeCloseTo(2_000, 6);
+    expect(mixOf(out, into, true, 128).startMs).toBeCloseTo(36_000, 6);
+  });
 });
 
 describe("a grid that stops before the track does", () => {
@@ -223,6 +264,44 @@ describe("a mix on the beat", () => {
     // The new track starts at the old one's BPM, is halfway at 32 beats and at its own speed at 64.
     expect(tempoAt(mix.toCurve, entry)).toBeCloseTo(first, 9);
     expect(tempoAt(mix.toCurve, entry + fade)).toBeCloseTo(half, 9);
+    expect(mix.toCurve.at(-1)?.ms).toBeCloseTo(entry + 2 * fade, 6);
+    expect(mix.toCurve.at(-1)?.tempo).toBe(1);
+  });
+
+  it("is, at 32 beats and without a low swap, the plan it was before either could be set", () => {
+    // 120 into 125 BPM. One point where the deck was, then one a beat: 33 going out and 65 coming in.
+    const bpmAt = (n: number) => 120 + (5 * n) / 64;
+    expect(mixOf(track(120, 200, 500), next(125, 200, 480))).toEqual({
+      from: "a", fromLoadId: 1, toLoadId: 2, startMs: 84_000, entryMs: 0, fadeMs: 15_360, lowSwapMs: null,
+      fromCurve: [
+        { ms: 0, tempo: 1 },
+        ...beatsFrom(84_000, 500, 32).map((ms, n) => ({ ms, tempo: expect.closeTo(bpmAt(n) / 120, 12) })),
+      ],
+      toCurve: beatsFrom(0, 480, 64).map((ms, n) => ({ ms, tempo: expect.closeTo(bpmAt(n) / 125, 12) })),
+    });
+  });
+
+  // Longer tracks, so the longest mix and its ramp fit in both.
+  const longer = [64, 96, 128].flatMap((beats) => cases.map((given) => ({ ...given, beats })));
+
+  it.each(longer)("does so over $beats beats, with the tempo over twice as many: $name", ({ out, into, factor, first, half, beats }) => {
+    const entry = 250 + 2 * into[1];
+    const start = (400 - beats) * out[1];
+    const fade = beats * factor * into[1];
+    const mix = mixOf(
+      track(out[0], 400, out[1]),
+      next(into[0], 600, into[1], { grid: gridOf(600, (n) => 250 + n * into[1], 2) }),
+      true, beats,
+    );
+    expect(mix.startMs).toBeCloseTo(start, 6);
+    expect(mix.entryMs).toBeCloseTo(entry, 6);
+    expect(mix.fadeMs).toBeCloseTo(fade, 6);
+    expect(apart(mix, beatsFrom(start, out[1], beats), beatsFrom(entry, into[1], 2 * beats * factor), factor, beats)).toBeLessThan(0.001);
+
+    // Halfway on both decks when the old one stops, and the new track's own speed after as many beats again.
+    expect(tempoAt(mix.toCurve, entry)).toBeCloseTo(first, 9);
+    expect(tempoAt(mix.toCurve, entry + fade)).toBeCloseTo(half, 9);
+    expect(tempoAt(mix.fromCurve, start + beats * out[1])).toBeCloseTo((half * into[0]) / (factor * out[0]), 9);
     expect(mix.toCurve.at(-1)?.ms).toBeCloseTo(entry + 2 * fade, 6);
     expect(mix.toCurve.at(-1)?.tempo).toBe(1);
   });
@@ -303,7 +382,7 @@ describe("a mix on the beat", () => {
 });
 
 describe("one after the other, when they cannot be on the beat", () => {
-  const plain = { startMs: null, fadeMs: 0, fromCurve: [] };
+  const plain = { startMs: null, fadeMs: 0, lowSwapMs: null, fromCurve: [] };
   const good = track(120, 200, 500);
 
   it.each<[string, OutgoingDeck]>([
@@ -313,8 +392,22 @@ describe("one after the other, when they cannot be on the beat", () => {
     ["the playhead is past the start of the mix", { ...good, positionMs: 84_001 }],
   ])("plays the outgoing track out when %s", (_, out) => {
     const into = next(120, 200, 500, { grid: gridOf(200, (n) => 100 + n * 500, 1) });
-    // The first downbeat is the second beat.
-    expect(mixOf(out, into)).toMatchObject({ ...plain, entryMs: 600, toCurve: [{ ms: 600, tempo: 1 }] });
+    // The first downbeat is the second beat. With the low swap on: there is no fade to do it in.
+    expect(mixOf(out, into, true, 32, 16)).toMatchObject({ ...plain, entryMs: 600, toCurve: [{ ms: 600, tempo: 1 }] });
+  });
+
+  it.each([64, 96, 128])("plays the outgoing track out when it has fewer than the %i beats of the mix", (beats) => {
+    const into = next(120, 600, 500);
+    expect(mixOf(track(120, beats - 1, 500), into, true, beats, 16)).toMatchObject(plain);
+    // With a bar more than the mix it starts on the second bar line.
+    expect(mixOf(track(120, beats + 4, 500), into, true, beats, 16).startMs).toBeCloseTo(2_000, 6);
+  });
+
+  it("does so when the playhead is past the start of a longer mix, where a shorter one is still to come", () => {
+    // 64 beats start at 68 s and 32 beats at 84 s.
+    const out = { ...good, positionMs: 70_000 };
+    expect(mixOf(out, next(120, 600, 500), true, 64)).toMatchObject(plain);
+    expect(mixOf(out, next(120, 600, 500)).startMs).toBeCloseTo(84_000, 6);
   });
 
   it("starts a new track without a grid at its beginning", () => {
@@ -333,6 +426,69 @@ describe("one after the other, when they cannot be on the beat", () => {
 
   it("does so when the new track is over before the 32 beats are", () => {
     expect(mixOf(good, next(120, 20, 500))).toMatchObject(plain);
+  });
+
+  it("does so when the new track is over before a longer mix is, where a shorter one fits", () => {
+    // 60 beats: enough for 32, not for 64.
+    const short = next(120, 60, 500);
+    expect(mixOf(good, short).startMs).toBeCloseTo(84_000, 6);
+    expect(mixOf(good, short, true, 64)).toMatchObject(plain);
+  });
+
+  it("does so when the mix would end between two beats of the new track", () => {
+    // At half the BPM a mix of 33 beats ends 16.5 beats into the new track.
+    const out = track(150, 200, 400);
+    const into = next(75, 200, 800);
+    expect(mixOf(out, into, true, 34).startMs).not.toBeNull();
+    expect(mixOf(out, into, true, 33)).toMatchObject(plain);
+  });
+});
+
+describe("where the low band goes over", () => {
+  // Every pair that can be chosen: a place inside the mix.
+  const pairs = [32, 64, 96, 128].flatMap((beats) =>
+    [16, 32, 64, 96].filter((swap) => swap < beats).map((swap) => ({ beats, swap })));
+  const out = track(120, 400, 500);
+  // The new track's first downbeat is its third beat, 250 ms in plus two beats.
+  const into = next(125, 600, 480, { grid: gridOf(600, (n) => 250 + n * 480, 2) });
+
+  it.each(pairs)("is $swap beats into a mix of $beats, in the new track's own time", ({ beats, swap }) => {
+    const mix = mixOf(out, into, true, beats, swap);
+    expect(mix.lowSwapMs).toBeCloseTo(swap * 480, 6);
+    expect(mix.fadeMs).toBeCloseTo(beats * 480, 6);
+    // Nothing else of the mix moves with it.
+    expect({ ...mix, lowSwapMs: null }).toEqual(mixOf(out, into, true, beats));
+  });
+
+  it.each(pairs)("counts the $swap beats in the old track's beats at double and at half the BPM, in a mix of $beats", ({ beats, swap }) => {
+    // Two beats of the new track in one of the old one, and one in two.
+    const double = mixOf(track(75, 400, 800), next(150, 600, 400), true, beats, swap);
+    expect(double.fadeMs).toBeCloseTo(beats * 2 * 400, 6);
+    expect(double.lowSwapMs).toBeCloseTo(swap * 2 * 400, 6);
+    const half = mixOf(track(150, 400, 400), next(75, 600, 800), true, beats, swap);
+    expect(half.fadeMs).toBeCloseTo(beats * 0.5 * 800, 6);
+    expect(half.lowSwapMs).toBeCloseTo(swap * 0.5 * 800, 6);
+  });
+
+  it("is nowhere when the swap is off, or would come at the end of the mix or after it", () => {
+    expect(mixOf(out, into, true, 64).lowSwapMs).toBeNull();
+    expect(mixOf(out, into, true, 32, 32).lowSwapMs).toBeNull();
+    expect(mixOf(out, into, true, 64, 64).lowSwapMs).toBeNull();
+    expect(mixOf(out, into, true, 64, 96).lowSwapMs).toBeNull();
+    // The mix is the one without a swap.
+    expect(mixOf(out, into, true, 64, 96)).toEqual(mixOf(out, into, true, 64));
+  });
+
+  it("follows the beats of a track played by hand", () => {
+    // Beats of 480, 500, 520, 510 and 490 ms, over and over: the place is where beat 16 is, not a share of the fade.
+    const lengths = [480, 500, 520, 510, 490];
+    const byHand = (n: number) =>
+      40 + Math.floor(n / 5) * 2500 + lengths.slice(0, n % 5).reduce((sum, length) => sum + length, 0);
+    const live = next(120, 201, 500, { grid: gridOf(201, byHand), durationMs: byHand(200) });
+    const mix = mixOf(track(125, 200, 480), live, true, 32, 16);
+    expect(mix.entryMs).toBe(40);
+    expect(mix.lowSwapMs).toBe(byHand(16) - 40);
+    expect(mix.fadeMs).toBe(byHand(32) - 40);
   });
 });
 
@@ -380,7 +536,7 @@ describe("chooseAutomix", () => {
     expect(chooseAutomix(state({ loads: { a: "1:x", b: "4:hand" }, queue: [] }))).toEqual({ kind: "mix", from: "a" });
   });
 
-  it("replaces a track that has played, or was there before AUTOMIX went on", () => {
+  it("replaces a track that has played, or was there before AutoMix went on", () => {
     expect(chooseAutomix(state({ loads: { a: "1:x", b: "3:old" }, spent: { a: "1:x", b: "3:old" } })))
       .toMatchObject({ kind: "load", deck: "b" });
   });

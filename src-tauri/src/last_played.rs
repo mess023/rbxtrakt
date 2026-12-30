@@ -798,6 +798,7 @@ mod tests {
                 crossfade: 0.5,
                 automix_id: 0,
                 automix_running: false,
+                low_kill: [false; 2],
             };
             found.extend(due(&player, &snapshot, start + Duration::from_millis(step * 100), wall + step * 100));
         }

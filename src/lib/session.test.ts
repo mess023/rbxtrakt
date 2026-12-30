@@ -61,7 +61,7 @@ describe("sanitiseSession", () => {
     expect(sanitiseSession(session)).toEqual(session);
   });
 
-  it("brings AUTOMIX back only with two decks and without Play queue", () => {
+  it("brings AutoMix back only with two decks and without Play queue", () => {
     expect(DEFAULT_SESSION.automix).toBe(false);
     expect(sanitiseSession({ layout: "two", automix: true }).automix).toBe(true);
     expect(sanitiseSession({ layout: "one", automix: true }).automix).toBe(false);

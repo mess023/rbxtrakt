@@ -67,9 +67,12 @@ pub struct DeckTickDto {
     /// Stopped because the track ran out, rather than paused: what Continuous
     /// play goes on to the next track from.
     pub ended: bool,
+    /// Whether the low band of this deck's channel is killed right now, by
+    /// hand or by an automatic mix that swaps the lows.
+    pub low_kill: bool,
 }
 
-/// Both decks, which is what one tick carries: about 750 bytes, inside the
+/// Both decks, which is what one tick carries: about 800 bytes, inside the
 /// 1 KB event cap.
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -115,6 +118,7 @@ impl TickDto {
             loop_out_frames: 0,
             looping: false,
             ended: false,
+            low_kill: false,
         };
         Self {
             a: empty,
@@ -533,7 +537,7 @@ pub fn start_ticker<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub fn tick_of(snapshot: &rbl_deck::Snapshot, master: &rbl_deck::Master) -> TickDto {
-    let deck = |s: &rbl_deck::DeckSnapshot| DeckTickDto {
+    let deck = |s: &rbl_deck::DeckSnapshot, low_kill: bool| DeckTickDto {
         frames: if s.pre_roll_frames > 0 {
             -i64::try_from(s.pre_roll_frames).unwrap_or(i64::MAX)
         } else {
@@ -553,11 +557,13 @@ pub fn tick_of(snapshot: &rbl_deck::Snapshot, master: &rbl_deck::Master) -> Tick
         loop_out_frames: s.loop_out_frames,
         looping: s.looping,
         ended: s.played_out,
+        low_kill,
     };
     let (peak_left, peak_right) = master.peaks();
+    let [low_a, low_b] = snapshot.low_kill;
     TickDto {
-        a: deck(&snapshot.a),
-        b: deck(&snapshot.b),
+        a: deck(&snapshot.a, low_a),
+        b: deck(&snapshot.b, low_b),
         sample_rate: snapshot.sample_rate,
         peak_left,
         peak_right,
@@ -596,6 +602,7 @@ pub fn mix_of(plan: crate::dto::AutomixPlanDto) -> Result<rbl_deck::AutomixPlan,
         start_ms: plan.start_ms,
         entry_ms: plan.entry_ms,
         fade_ms: plan.fade_ms,
+        low_swap_ms: plan.low_swap_ms,
         from_curve: curve(plan.from_curve),
         to_curve: curve(plan.to_curve),
     };
@@ -707,6 +714,44 @@ mod tests {
         ] {
             assert!(sent(name, value).is_err(), "a wrong {name} was let through");
         }
+    }
+
+    #[test]
+    fn an_automix_plan_brings_its_low_swap_or_none() {
+        let with = serde_json::json!({
+            "id": 5, "from": "a", "fromLoadId": 3, "toLoadId": 4,
+            "startMs": 2_000, "entryMs": 100.5, "fadeMs": 15_000, "lowSwapMs": 7_500.25,
+            "fromCurve": [], "toCurve": [{ "ms": 100.5, "tempo": 1 }],
+        });
+        let plan = mix_of(serde_json::from_value(with).unwrap()).unwrap();
+        assert_eq!((plan.fade_ms, plan.low_swap_ms), (15_000.0, Some(7_500.25)));
+        // A plan without the field, as `sent` has it, and one that has it empty.
+        assert_eq!(sent("id", serde_json::json!(6)).unwrap().low_swap_ms, None);
+        assert_eq!(sent("lowSwapMs", serde_json::Value::Null).unwrap().low_swap_ms, None);
+        // That plan is a jump, which has no fade for the lows to go over in.
+        for swap in [1.0, -1.0] {
+            assert!(sent("lowSwapMs", serde_json::json!(swap)).is_err(), "a low swap of {swap} was let through");
+        }
+    }
+
+    #[test]
+    fn a_tick_says_which_low_is_killed() {
+        let engine = Engine::with_sink(
+            |render| Ok(Arc::new(rbl_deck::NullSink::new(44_100, render)) as Arc<dyn Sink>),
+            &(Arc::new(|_: DeckEvent| {}) as rbl_deck::EventSink),
+        )
+        .unwrap();
+        let tick = tick_of(&engine.snapshot(), engine.master());
+        assert!(!tick.a.low_kill && !tick.b.low_kill);
+        // By hand here. A mix that swaps the lows moves the same switch.
+        engine.mixer().channels[1].set_kill(rbl_deck::Band::Low, true);
+        let tick = serde_json::to_value(tick_of(&engine.snapshot(), engine.master())).unwrap();
+        assert_eq!(tick["a"]["lowKill"], false);
+        assert_eq!(tick["b"]["lowKill"], true);
+        // And before there is an engine, neither is.
+        let silent = serde_json::to_value(TickDto::silent()).unwrap();
+        assert_eq!(silent["a"]["lowKill"], false);
+        assert_eq!(silent["b"]["lowKill"], false);
     }
 
     #[test]

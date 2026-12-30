@@ -85,7 +85,7 @@ async function onStage(run: (stage: Stage) => Promise<void>) {
   }
 }
 
-it("draws AUTOMIX next to PLAY QUEUE, and keeps one of each while they are switched", async () => {
+it("draws AutoMix next to PLAY QUEUE, and keeps one of each while they are switched", async () => {
   const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
   try {
     await onStage(async ({ render, buttons }) => {
@@ -94,14 +94,14 @@ it("draws AUTOMIX next to PLAY QUEUE, and keeps one of each while they are switc
       for (const [playQueue, automix] of [[false, false], [false, true], [true, false], [false, false]] as const) {
         await render({ ...props, playQueue, automix });
         const [queue, ...moreQueues] = buttons("Play queue");
-        const [mix, ...moreMixes] = buttons("Automix");
+        const [mix, ...moreMixes] = buttons("AutoMix");
         expect([...moreQueues, ...moreMixes]).toEqual([]);
         expect(queue?.nextElementSibling).toBe(mix);
         expect(queue?.getAttribute("aria-pressed")).toBe(String(playQueue));
         expect(mix?.getAttribute("aria-pressed")).toBe(String(automix));
         expect(mix?.disabled).toBe(false);
       }
-      await flush(() => buttons("Automix")[0]?.click());
+      await flush(() => buttons("AutoMix")[0]?.click());
       expect(onAutomix).toHaveBeenCalledTimes(1);
     });
     // Two children of one name are reported here, and only here.
@@ -111,19 +111,19 @@ it("draws AUTOMIX next to PLAY QUEUE, and keeps one of each while they are switc
   }
 });
 
-it("cannot switch AUTOMIX on without a second player", async () => {
+it("cannot switch AutoMix on without a second player", async () => {
   await onStage(async ({ render, buttons }) => {
     const onAutomix = vi.fn();
     await render({ track: row, onPlayQueue: vi.fn(), onAutomix });
-    expect(buttons("Automix")[0]?.disabled).toBe(true);
-    await flush(() => buttons("Automix")[0]?.click());
+    expect(buttons("AutoMix")[0]?.disabled).toBe(true);
+    await flush(() => buttons("AutoMix")[0]?.click());
     expect(onAutomix).not.toHaveBeenCalled();
     // Play queue works with one player.
     expect(buttons("Play queue")[0]?.disabled).toBe(false);
   });
 });
 
-it("switches BEAT SYNC off while AUTOMIX keeps the decks together", async () => {
+it("switches BEAT SYNC off while AutoMix keeps the decks together", async () => {
   await onStage(async ({ render, buttons }) => {
     const onSyncToggle = vi.fn();
     const props: PlayerProps = { track: row, dual: true, onSyncToggle };

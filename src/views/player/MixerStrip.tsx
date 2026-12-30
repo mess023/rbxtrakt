@@ -13,7 +13,8 @@
  *
  * Nothing here holds audio state of its own. The engine owns the strip — see
  * `crates/rbl-deck/src/mixer.rs` — and these are the knobs that reach it. The
- * crossfader also moves by itself, in an AUTOMIX mix, and the strip follows.
+ * crossfader also moves by itself, in an AutoMix mix, and the strip follows;
+ * so does a LOW kill, when the mix swaps the lows.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -48,7 +49,7 @@ const DETENT = 3;
 /** Closer than this is one crossfader position: the engine keeps it as an f32. */
 const SAME_POSITION = 1e-4;
 
-/** Ticks that may still be from before a position was sent, about 0.3 s. */
+/** Ticks that may still be from before a position or a kill was sent, about 0.3 s. */
 const STALE_TICKS = 3;
 
 /**
@@ -92,12 +93,49 @@ const Channel = memo(function Channel({
   const [trim, setTrim] = useState(1);
   const [killed, setKilled] = useState<ReadonlySet<EqBand>>(() => new Set());
   const drag = useRef<{ y: number; from: number } | null>(null);
+  /** The last LOW kill sent, until a tick reports it back or enough others have come. */
+  const sentLow = useRef<{ killed: boolean; ticks: number } | null>(null);
 
   // The strip starts flat, so the engine has to as well; and it is left flat,
   // because the layouts without a strip have nothing to show a kill with.
   useEffect(() => {
     flatten(deck);
+    sentLow.current = { killed: false, ticks: 0 };
     return () => flatten(deck);
+  }, [deck]);
+  // An AutoMix mix with a low swap kills and frees the low band in the engine.
+  // A LOW kill this strip did not send is such a move: the button follows it,
+  // and nothing is sent back. An engine that does not say changes nothing.
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void getBackend().then((backend) => {
+      const off = backend.onDeckTick((tick) => {
+        // `?.`: a tick may come without its decks, from a test or an older build.
+        const reported = tick[deck]?.lowKill;
+        if (reported === undefined) return;
+        const waiting = sentLow.current;
+        if (waiting !== null) {
+          waiting.ticks += 1;
+          const landed = reported === waiting.killed;
+          if (landed || waiting.ticks >= STALE_TICKS) sentLow.current = null;
+          if (landed || waiting.ticks < STALE_TICKS) return;
+        }
+        setKilled((current) => {
+          if (current.has("low") === reported) return current;
+          const next = new Set(current);
+          if (reported) next.add("low");
+          else next.delete("low");
+          return next;
+        });
+      });
+      if (live) stop = off;
+      else off();
+    }).catch(() => {});
+    return () => {
+      live = false;
+      stop?.();
+    };
   }, [deck]);
   const muted = trim === 0;
   useEffect(() => { onTrimMute?.(deck, muted); }, [deck, muted, onTrimMute]);
@@ -122,6 +160,7 @@ const Channel = memo(function Channel({
       setKilled((current) => {
         const next = new Set(current);
         if (!next.delete(band)) next.add(band);
+        if (band === "low") sentLow.current = { killed: next.has(band), ticks: 0 };
         void (async () => {
           const backend = await getBackend();
           await backend.setChannelKill(deck, band, next.has(band));
@@ -279,7 +318,7 @@ export function MixerStrip({ crossfade = 0.5, onCrossfade, onOffAirChange, onTri
     setAt(next);
     send(next);
   }, [air, send]);
-  // AUTOMIX moves the crossfader in the engine. Any position this strip did
+  // AutoMix moves the crossfader in the engine. Any position this strip did
   // not send is such a move: the handle and the on-air report follow it, and
   // nothing is sent back, because a sent position ends the engine's fade.
   useEffect(() => {

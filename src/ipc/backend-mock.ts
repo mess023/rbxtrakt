@@ -2276,10 +2276,21 @@ export function createMockBackend(options: MockOptions = {}): Backend {
   };
   /** The deck that a command names. */
   const deckOf = (deck: DeckId) => (deck === "a" ? deckA : deckB);
-  // AUTOMIX as the engine does it, at this clock's ten steps a second: the
+  // AutoMix as the engine does it, at this clock's ten steps a second: the
   // decks' tempos are shown, not played, as everywhere in this mock.
   let crossfade = 0.5;
-  let mix: { plan: AutomixPlan; running: boolean; fadeFrom: number } | null = null;
+  // The low kill of each channel, which the tick reports and a mix with
+  // `lowSwapMs` moves. No other band is held: nothing shows it.
+  const lowKills: Record<DeckId, boolean> = { a: false, b: false };
+  let mix: {
+    plan: AutomixPlan; running: boolean; fadeFrom: number;
+    /**
+     * A running mix with `lowSwapMs`: each channel's low kill `before` the
+     * mix, what the mix last `put` there (null once a hand has moved it), and
+     * where the low band goes over (null once it has).
+     */
+    lows: { before: Record<DeckId, boolean>; put: Record<DeckId, boolean | null>; swapMs: number | null } | null;
+  } | null = null;
   const tempoCurves: Record<DeckId, readonly TempoPoint[]> = { a: [], b: [] };
   const headMs = (deck: DeckId): number => (deckOf(deck).frames / SAMPLE_RATE) * 1000;
   /** The curve's tempo at the head; a curve whose last point is passed goes. */
@@ -2291,28 +2302,69 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       if (headMs(deck) >= (curve.at(-1)?.ms ?? 0)) tempoCurves[deck] = [];
     }
   };
+  /** Moves a channel's low kill for the mix. A hand on it wins: the mix then leaves that channel alone. */
+  const putLow = (deck: DeckId, killed: boolean) => {
+    const lows = mix?.lows;
+    if (!lows || lows.put[deck] === null) return;
+    lowKills[deck] = killed;
+    lows.put[deck] = killed;
+  };
+  /**
+   * Lets the mix go, however it ends. The outgoing channel gets the low kill
+   * it had before. The incoming one gets it only while the low band has not
+   * gone over: after that its low stays on.
+   */
+  const endMix = () => {
+    if (mix?.lows) {
+      const { from } = mix.plan;
+      const to = otherDeck(from);
+      const { before, swapMs } = mix.lows;
+      putLow(from, before[from]);
+      if (swapMs !== null) putLow(to, before[to]);
+    }
+    mix = null;
+  };
   const runMix = () => {
     if (mix === null) return;
     const { plan } = mix;
+    const to = otherDeck(plan.from);
     const from = deckOf(plan.from);
-    const into = deckOf(otherDeck(plan.from));
+    const into = deckOf(to);
     if (from.loadId !== plan.fromLoadId || into.loadId !== plan.toLoadId) {
-      mix = null;
+      endMix();
       return;
     }
+    const gone = headMs(to) - plan.entryMs;
     if (!mix.running) {
       const startFrame = plan.startMs === null ? from.totalFrames : (plan.startMs / 1000) * SAMPLE_RATE;
       if (from.frames < startFrame) return;
-      mix = { plan, running: true, fadeFrom: crossfade };
+      // A plan without the field swaps nothing, as in the engine.
+      const swapMs = plan.lowSwapMs ?? null;
+      mix = {
+        plan, running: true, fadeFrom: crossfade,
+        lows: swapMs === null ? null : { before: { ...lowKills }, put: { ...lowKills }, swapMs },
+      };
+      // The new track comes in without its low end.
+      putLow(to, true);
       into.playing = true;
       into.startsAt = performance.now();
+    } else if (!into.playing && gone < plan.fadeMs) {
+      // The incoming deck was paused, or ran out before the fade did: the mix ends there and the outgoing deck plays on.
+      endMix();
+      return;
     }
-    const gone = headMs(otherDeck(plan.from)) - plan.entryMs;
+    const { lows } = mix;
+    if (lows !== null && lows.swapMs !== null && gone >= lows.swapMs) {
+      // Once: a seek back on the incoming deck does not take the low band back.
+      lows.swapMs = null;
+      putLow(to, false);
+      putLow(plan.from, true);
+    }
     const share = plan.fadeMs > 0 ? Math.min(Math.max(gone / plan.fadeMs, 0), 1) : 1;
     crossfade = mix.fadeFrom + ((plan.from === "a" ? 1 : 0) - mix.fadeFrom) * share;
     if (share < 1) return;
     from.playing = false;
-    mix = null;
+    endMix();
   };
   const loadedSources: Partial<Record<DeckId, { path: string; track: string; request: number }>> = {};
   /** The beat of the track on each deck, in seconds, or 0 for none. */
@@ -2383,8 +2435,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
   const ended = (deck: typeof deckA): boolean =>
     !deck.playing && deck.loaded && deck.totalFrames > 0 && deck.frames >= deck.totalFrames;
   const tick = (): Tick => ({
-    a: { ...deckA, ended: ended(deckA), ramping: tempoCurves.a.length > 0 },
-    b: { ...deckB, ended: ended(deckB), ramping: tempoCurves.b.length > 0 },
+    a: { ...deckA, ended: ended(deckA), ramping: tempoCurves.a.length > 0, lowKill: lowKills.a },
+    b: { ...deckB, ended: ended(deckB), ramping: tempoCurves.b.length > 0, lowKill: lowKills.b },
     crossfade,
     automixId: mix?.plan.id ?? 0,
     automixRunning: mix?.running ?? false,
@@ -2407,6 +2459,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
   const stopClock = () => {
     if (clock !== null) clearTimeout(clock);
     clock = null;
+    // No deck plays and no step follows, so a running mix sees here that its incoming deck stands still.
+    if (mix?.running) runMix();
   };
 
   const startClock = () => {
@@ -3386,12 +3440,19 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     setMetronome: () => wait(undefined),
     setAudioConfig: () => wait(undefined),
     setChannelBand: () => wait(undefined),
-    setChannelKill: () => wait(undefined),
+    // The low kill is held, because the tick reports it and a mix moves it.
+    setChannelKill: (deck, band, killed) => {
+      if (band !== "low") return wait(undefined);
+      // A hand that moves a kill off what the mix put there has that channel from then on.
+      if (mix?.lows && killed !== mix.lows.put[deck]) mix.lows.put[deck] = null;
+      lowKills[deck] = killed;
+      return wait(undefined);
+    },
     setChannelTrim: () => wait(undefined),
     setCrossfade: (position) => {
       crossfade = Math.min(Math.max(position, 0), 1);
       // The hand on the crossfader ends the fade, and the pause at its end.
-      if (mix?.running) mix = null;
+      if (mix?.running) endMix();
       return wait(undefined);
     },
     automixArm: (plan) => {
@@ -3405,7 +3466,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       d.generation += 1;
       tempoCurves[into] = plan.toCurve;
       if (plan.fromCurve.length > 0) tempoCurves[plan.from] = plan.fromCurve;
-      mix = { plan, running: false, fadeFrom: crossfade };
+      // No kill is touched before the mix starts.
+      mix = { plan, running: false, fadeFrom: crossfade, lows: null };
       followTempoCurves();
       sendTick();
       return wait(undefined);
