@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { RowDto, TempoPoint } from "@/ipc/types";
 import {
-  chooseAutomix, entryMsOf, mixStartBeat, planMix, tempoAt, type AutomixState, type Mix, type MixDeck, type OutgoingDeck,
+  chooseAutomix, entryMsOf, kickEndMs, lowsOf, mixStartBeat, planMix, tempoAt,
+  type AutomixState, type Mix, type MixDeck, type OutgoingDeck,
 } from "./automix";
 import { NO_BEATS, type BeatGrid } from "./player";
 import type { QueueEntry } from "./playQueue";
@@ -99,6 +100,74 @@ describe("where the mix starts", () => {
     expect(mixStartBeat(gridOf(32, (n) => n * 500), 16_000)).toBe(0);
     expect(mixStartBeat(gridOf(31, (n) => n * 500), 15_500)).toBe(-1);
     expect(mixStartBeat(NO_BEATS, 100_000)).toBe(-1);
+  });
+});
+
+describe("the last 32 beats with a kick", () => {
+  /**
+   * The low end of 200 beats of 500 ms, 150 columns a second: a low hum, and
+   * a kick at full height on each beat that `kicked` names.
+   */
+  const lowEnd = (kicked: (beat: number) => boolean, hum = 8): Uint8Array => {
+    const lows = new Uint8Array(15_000).fill(hum);
+    for (let beat = 0; beat < 200; beat++) {
+      if (kicked(beat)) lows.fill(120, beat * 75, beat * 75 + 6);
+    }
+    return lows;
+  };
+  const grid = gridOf(200, (n) => n * 500);
+  const into = next(125, 200, 480);
+
+  it("finds the bar line after the last bar with a kick", () => {
+    expect(kickEndMs(lowEnd((beat) => beat < 160), grid)).toBe(80_000);
+    // The same bar with its last kick left out for a fill.
+    expect(kickEndMs(lowEnd((beat) => beat < 159), grid)).toBe(80_000);
+    // One more hit on the bar line, as a track ends, is not a bar with a kick.
+    expect(kickEndMs(lowEnd((beat) => beat <= 160), grid)).toBe(80_000);
+    // A kick that comes back counts: it is the last one that matters.
+    expect(kickEndMs(lowEnd((beat) => beat < 100 || (beat >= 120 && beat < 180)), grid)).toBe(90_000);
+  });
+
+  it("finds none when the kick lasts to the end, or there is nothing to find it in", () => {
+    expect(kickEndMs(lowEnd(() => true), grid)).toBeNull();
+    expect(kickEndMs(lowEnd(() => false, 0), grid)).toBeNull();
+    expect(kickEndMs(new Uint8Array(), grid)).toBeNull();
+    expect(kickEndMs(lowEnd((beat) => beat < 160), NO_BEATS)).toBeNull();
+  });
+
+  it("reads the low end from three bands, and from a colour detail without them", () => {
+    // Low, mid, high.
+    expect(Array.from(lowsOf(Uint8Array.of(90, 1, 2, 0, 3, 4, 127, 5, 6), "bandsDetail"))).toEqual([90, 0, 127]);
+    // rrrgggbbbhhhhh00: red 7 at height 31, red 2 at height 10, green alone, red without height.
+    const words = [0b111_000_000_11111_00, 0b010_111_111_01010_00, 0b000_111_000_11111_00, 0b111_000_000_00000_00];
+    const colour = Uint8Array.from(words.flatMap((word) => [word >> 8, word & 0xff]));
+    expect(Array.from(lowsOf(colour, "colourDetail"))).toEqual([217, 20, 0, 0]);
+    expect(lowsOf(new Uint8Array(), "colourDetail")).toHaveLength(0);
+  });
+
+  it("counts the bars as the grid does", () => {
+    // The third beat is the first 1: bar lines are on 2 + 4n.
+    expect(kickEndMs(lowEnd((beat) => beat < 160), gridOf(200, (n) => n * 500, 2))).toBe(81_000);
+  });
+
+  it("mixes there, on the beat, and leaves what comes after unheard", () => {
+    const mix = mixOf(track(120, 200, 500, { lows: lowEnd((beat) => beat < 160) }), into);
+    expect(mix.startMs).toBeCloseTo(64_000, 6);
+    expect(mix.fadeMs).toBeCloseTo(15_360, 6);
+    expect(apart(mix, beatsFrom(64_000, 500, 32), beatsFrom(0, 480, 64), 1)).toBeLessThan(0.001);
+  });
+
+  it("mixes in the track's last 32 beats when the kick lasts to the end", () => {
+    expect(mixOf(track(120, 200, 500, { lows: lowEnd(() => true) }), into).startMs).toBeCloseTo(84_000, 6);
+  });
+
+  it("mixes in the track's last 32 beats when the playhead is past those with a kick", () => {
+    const out = track(120, 200, 500, { lows: lowEnd((beat) => beat < 160), positionMs: 64_001 });
+    expect(mixOf(out, into).startMs).toBeCloseTo(84_000, 6);
+  });
+
+  it("does so when the kick stops before there are 32 beats of it", () => {
+    expect(mixOf(track(120, 200, 500, { lows: lowEnd((beat) => beat < 24) }), into).startMs).toBeCloseTo(84_000, 6);
   });
 });
 

@@ -15,8 +15,9 @@ import { useEffect, useState } from "react";
 
 import { getBackend } from "@/ipc/client";
 import type { AutomixPlan, DeckId, RowDto, TempoPoint, Tick } from "@/ipc/types";
-import { chooseAutomix, entryMsOf, otherDeck, planMix, type Mix } from "@/lib/automix";
+import { chooseAutomix, entryMsOf, lowsOf, otherDeck, planMix, type Mix } from "@/lib/automix";
 import { playedToEnd } from "@/lib/continuousPlay";
+import { loadDetailWaveform } from "@/lib/detailWaveformCache";
 import { markPlayed, type QueueEntry } from "@/lib/playQueue";
 import { deckControls } from "@/lib/scripting";
 import type { Deck } from "@/lib/sync";
@@ -88,6 +89,8 @@ interface Memory {
   /** The curve each deck was given, by its load. */
   curves: Record<DeckId, { loadId: number; points: readonly TempoPoint[] } | null>;
   handover: { deck: DeckId; skip: boolean } | null;
+  /** The low end of the track that plays, by waveform column; empty until it is read. */
+  lows: { key: string; columns: Uint8Array } | null;
 }
 
 let lastPlanId = 0;
@@ -96,7 +99,7 @@ export function useAutomix({ on, queue, tracks, intents, doubleHalf, deck, load,
   // Kept across renders and never drawn, so it is changed in place.
   const [memory] = useState<Memory>(() => ({
     tick: null, spent: { a: null, b: null }, cued: null, marked: new Set(), placed: null, loading: null, failed: 0,
-    settled: null, held: null, curves: { a: null, b: null }, handover: null,
+    settled: null, held: null, curves: { a: null, b: null }, handover: null, lows: null,
   }));
 
   /** One name per load of a deck: the same track loaded again is another one. */
@@ -201,6 +204,29 @@ export function useAutomix({ on, queue, tracks, intents, doubleHalf, deck, load,
     if (held.patience <= 0) arm(wanted, key, held.tries + 1);
   };
 
+  /**
+   * What the planner finds the end of the kick in: the track's three-band
+   * detail waveform, or its colour detail when it has no three bands. Read
+   * once for a load and its grid; until it is there the mix is planned at the
+   * track's end.
+   */
+  const lowEnd = (key: string, trackId: string): Uint8Array => {
+    const known = memory.lows;
+    if (known !== null && known.key === key) return known.columns;
+    const read: NonNullable<Memory["lows"]> = { key, columns: new Uint8Array() };
+    memory.lows = read;
+    void (async () => {
+      for (const kind of ["bandsDetail", "colourDetail"] as const) {
+        const detail = await loadDetailWaveform(trackId, kind);
+        if (detail.length > 0) {
+          read.columns = lowsOf(detail, kind);
+          return;
+        }
+      }
+    })().catch(() => undefined);
+    return read.columns;
+  };
+
   /** The mix out of `from`, "later" before it is time, or "moving" while a tempo is being changed. */
   const planFrom = (tick: Tick, from: DeckId): Wanted | "later" | "moving" => {
     const to = otherDeck(from);
@@ -218,9 +244,11 @@ export function useAutomix({ on, queue, tracks, intents, doubleHalf, deck, load,
     const inMs = (frames: number) => (frames / tick.sampleRate) * 1000;
     const positionMs = inMs(head.frames);
     const durationMs = inMs(head.totalFrames);
+    const trackId = tracks[from]?.id ?? "";
+    const lows = lowEnd(`${fromLoadId}:${trackId}:${out.grid.times.length}`, trackId);
     const mix = planMix(
       from,
-      { loadId: fromLoadId, grid: out.grid, bpmX100: out.bpmX100, durationMs, positionMs, curve: base },
+      { loadId: fromLoadId, grid: out.grid, bpmX100: out.bpmX100, durationMs, positionMs, curve: base, lows },
       { loadId: toLoadId, grid: into.grid, bpmX100: into.bpmX100, durationMs: inMs(tick[to].totalFrames) },
       doubleHalf,
     );

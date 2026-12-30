@@ -1,6 +1,6 @@
 /**
  * AUTOMIX: the next track of the queue, mixed into the last 32 beats of the
- * one that plays.
+ * one that plays that still have a kick.
  *
  * Nothing here is timed. A deck gets its tempo as a function of its own track
  * position (a tempo curve), so two decks whose curves follow the same BPM, and
@@ -16,8 +16,8 @@
  * Pure functions only, so the arithmetic is testable without a deck. The
  * controller that sends the plans is `useAutomix`.
  */
-import type { AutomixPlan, DeckId, TempoPoint } from "@/ipc/types";
-import { NO_BEATS, type BeatGrid } from "./player";
+import type { AutomixPlan, DeckId, TempoPoint, WaveformKind } from "@/ipc/types";
+import { DETAIL_WAVE_COLUMNS_PER_SECOND, NO_BEATS, type BeatGrid } from "./player";
 import { nextUnplayed, type QueueEntry } from "./playQueue";
 import { MAX_TEMPO, MIN_TEMPO, tempoFor } from "./sync";
 
@@ -133,17 +133,70 @@ function toTheEnd(grid: BeatGrid, durationMs: number): Beats {
   };
 }
 
+/** A beat has a kick when its low end reaches this share of the track's loud level, */
+const KICK_SHARE = 0.5;
+/** which is the level this share of its beats stay under. */
+const LOUD_BEATS = 0.9;
+/** A bar has a kick when this many of its beats do: one last hit on a bar line is no bar. */
+const KICK_BEATS = 2;
+
+/**
+ * How much low end each column of a detail waveform has, 150 columns a second:
+ * the low band of the three-band detail (`PWV7`, three bytes a column: low,
+ * mid, high), or the height times the red of the colour detail (`PWV5`, two
+ * bytes: `rrrgggbbbhhhhh00`), whose red runs with the low band. A track that
+ * rekordbox analysed before it had three bands has the colour detail alone.
+ */
+export function lowsOf(detail: Uint8Array, kind: Extract<WaveformKind, "bandsDetail" | "colourDetail">): Uint8Array {
+  if (kind === "bandsDetail") return detail.filter((_, at) => at % 3 === 0);
+  return Uint8Array.from({ length: detail.length >> 1 }, (_, at) => {
+    const word = ((detail[at * 2] ?? 0) << 8) | (detail[at * 2 + 1] ?? 0);
+    return ((word >> 2) & 0x1f) * (word >> 13);
+  });
+}
+
+/**
+ * Where the kick stops, in ms: the bar line that closes the last bar with a
+ * kick in it. Null when that bar is the last one there is, so the kick lasts
+ * to the end, and when there is no waveform to find it in.
+ *
+ * `lows` is the low end of each column, from `lowsOf`. The loudest column
+ * inside a beat stands for its kick.
+ */
+// ponytail: a level and nothing else, so a bass note on the beat counts as a
+// kick. The beat score of the build-up rule (`crates/rbl-index`) tells the two
+// apart, if this is ever heard.
+export function kickEndMs(lows: Uint8Array, grid: Beats): number | null {
+  const { times, numbers } = grid;
+  const column = (ms: number) => Math.round((ms * DETAIL_WAVE_COLUMNS_PER_SECOND) / 1000);
+  const beats = Array.from(times, (time, n) => {
+    const next = times[n + 1] ?? time + time - (times[n - 1] ?? time);
+    return lows.subarray(column(time), column(next)).reduce((most, low) => Math.max(most, low), 0);
+  });
+  const loud = [...beats].sort((a, b) => a - b)[Math.floor(beats.length * LOUD_BEATS)] ?? 0;
+  if (loud === 0) return null;
+  let close = times.length;
+  for (let at = times.length - 1; at >= 0; at--) {
+    if (numbers[at] !== 1) continue;
+    const kicks = beats.slice(at, close).filter((low) => low >= loud * KICK_SHARE).length;
+    if (kicks >= KICK_BEATS) return times[close] ?? null;
+    close = at;
+  }
+  return null;
+}
+
 /**
  * The beat the mix starts on: the latest downbeat with 32 beats after it
- * before the track's end, half a beat over allowed. Only the beat that closes
- * the 32 may lie past the grid's own end. -1 when there is none.
+ * before `endMs`, half a beat over allowed. That is the track's end, or where
+ * its kick stops; 0 when it is not known. Only the beat that closes the 32 may
+ * lie past the grid's own end. -1 when there is none.
  */
-export function mixStartBeat(grid: Beats, durationMs: number): number {
+export function mixStartBeat(grid: Beats, endMs: number): number {
   const { times, numbers } = grid;
   const last = times.length - 1;
   const lastTime = times[last] ?? 0;
   const beat = lastTime - (times[last - 1] ?? lastTime);
-  const end = durationMs > 0 ? durationMs : Infinity;
+  const end = endMs > 0 ? endMs : Infinity;
   for (let at = last + 1 - MIX_BEATS; at >= 0; at--) {
     if (numbers[at] === 1 && (times[at + MIX_BEATS] ?? lastTime + beat) <= end + beat / 2) return at;
   }
@@ -164,17 +217,22 @@ export interface OutgoingDeck extends MixDeck {
   positionMs: number;
   /** The tempo it plays at from here to its end: one point for a constant one. */
   curve: readonly TempoPoint[];
+  /** Its low end by column, from `lowsOf`, which the kick is found in; without it the mix is at the track's end. */
+  lows?: Uint8Array;
 }
 
 export type Mix = Omit<AutomixPlan, "id">;
 
-/** The part of a mix that keeps the two on the beat, or null when they cannot be. */
+/**
+ * The part of a mix that keeps the two on the beat, or null when they cannot
+ * be. The outgoing track's 32 beats are the last ones before `endMs`.
+ */
 function syncedMix(
-  out: OutgoingDeck, into: MixDeck, doubleHalf: boolean,
+  out: OutgoingDeck, into: MixDeck, doubleHalf: boolean, endMs: number,
 ): Pick<Mix, "startMs" | "entryMs" | "fadeMs" | "fromCurve" | "toCurve"> | null {
   if (out.bpmX100 <= 0 || into.bpmX100 <= 0) return null;
   const beats = toTheEnd(out.grid, out.durationMs);
-  const first = mixStartBeat(beats, out.durationMs);
+  const first = mixStartBeat(beats, endMs);
   const entry = into.grid.numbers.indexOf(1);
   if (first < 0 || entry < 0) return null;
 
@@ -227,14 +285,18 @@ function syncedMix(
 /**
  * How the track on `from` goes over into the one on the other deck: on the
  * beat, or, when that cannot be done, one after the other at its own speed.
+ * On the beat it is in the last 32 beats that have a kick, and in the last 32
+ * of the track when the kick lasts to the end or the playhead is past them.
  */
 export function planMix(from: DeckId, out: OutgoingDeck, into: MixDeck, doubleHalf: boolean): Mix {
   const entryMs = entryMsOf(into.grid);
+  const kickEnd = out.lows ? kickEndMs(out.lows, toTheEnd(out.grid, out.durationMs)) : null;
+  const toKick = kickEnd === null ? null : syncedMix(out, into, doubleHalf, kickEnd);
   return {
     from,
     fromLoadId: out.loadId,
     toLoadId: into.loadId,
-    ...(syncedMix(out, into, doubleHalf) ?? {
+    ...(toKick ?? syncedMix(out, into, doubleHalf, out.durationMs) ?? {
       startMs: null, entryMs, fadeMs: 0, fromCurve: [], toCurve: [{ ms: entryMs, tempo: 1 }],
     }),
   };

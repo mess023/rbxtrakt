@@ -3,15 +3,15 @@
 [Documentation](../README.md) · [User guide](../user/queue.md#automix)
 
 With AUTOMIX on, the next unplayed track of the Queue panel is loaded on the
-silent deck and mixed into the last 32 beats of the track that plays. The new
-track starts on the frame of a downbeat, both decks move from the old BPM
-towards the new one, and the crossfader goes over by itself. rekordbox's own
-Automix is a different feature and is not copied here.
+silent deck and mixed into the last 32 beats of the track that plays that
+still have a kick. The new track starts on the frame of a downbeat, both decks
+move from the old BPM towards the new one, and the crossfader goes over by
+itself. rekordbox's own Automix is a different feature and is not copied here.
 
 | Part | Where |
 | --- | --- |
-| Planner: where the mix starts, the tempo curves, what to do next | `src/lib/automix.ts` |
-| Controller: loads the queue, sends and checks the plan | `src/store/useAutomix.ts` |
+| Planner: where the kick stops, where the mix starts, the tempo curves, what to do next | `src/lib/automix.ts` |
+| Controller: loads the queue, reads the waveform, sends and checks the plan | `src/store/useAutomix.ts` |
 | Switch, exclusion with PLAY QUEUE, next-track button, layout change | `src/app/App.tsx` |
 | Buttons, the disabled BEAT SYNC | `src/views/player/Player.tsx`, `DualDeck.tsx` |
 | Crossfader handle that follows the engine | `src/views/player/MixerStrip.tsx` |
@@ -85,13 +85,42 @@ An example, 120 BPM into 128 BPM with the outgoing deck at tempo 1:
 | 32 | 124 | 1.0333, then paused | 0.96875 |
 | 64 | 128 | | 1 |
 
+### Where the kick stops
+
+The 32 beats are the last ones that have a kick. `kickEndMs` finds where the
+kick stops in the low end of the outgoing track's detail waveform, 150 columns
+a second. `lowsOf` takes that from the three-band detail (`PWV7`), as its low
+band, or from the colour detail (`PWV5`) of a track that has no three bands,
+as its height times its red:
+
+1. Each beat of the grid gets the loudest column between it and the next
+   beat.
+2. The track's loud level is the level that 90 % of its beats stay under
+   (`LOUD_BEATS`).
+3. A beat has a kick when it reaches half of that level (`KICK_SHARE`).
+4. A bar has a kick when at least two of its beats do (`KICK_BEATS`). A bar
+   that loses a kick to a fill still counts, and one last hit on a bar line
+   does not.
+5. The kick stops on the bar line that closes the last bar with a kick.
+
+| Outcome | The 32 beats end |
+| --- | --- |
+| A bar line before the end of the grid | On that bar line. |
+| The last bar of the grid has a kick | At the end of the track. |
+| No waveform, or it has not been read yet | At the end of the track. |
+| No mix on the beat can be made there: the playhead is past its start, or the kick stops within the first 32 beats | At the end of the track, when a mix can be made there. |
+
+The grid is carried on to the end of the track before this (see below), so a
+kick that outlasts the grid is found as well. What the track has after the
+32 beats is not heard: the outgoing deck is paused at the end of the fade.
+
 ### Where the mix starts
 
 `mixStartBeat` takes the latest downbeat (`numbers[i] === 1`) with 32 beats
-after it. The beat that closes the 32 may lie up to half a beat past the end
-of the track, and it may be the one beat past the end of the grid. The
-incoming track is entered at its own first downbeat, so bar lines fall on bar
-lines.
+after it before that end. The beat that closes the 32 may lie up to half a
+beat past the end of the track, and it may be the one beat past the end of the
+grid. The incoming track is entered at its own first downbeat, so bar lines
+fall on bar lines.
 
 A grid can stop before the track does. `toTheEnd` then carries it on to the end
 of the track first, with the beat length and the bar count of its last beats, as
@@ -205,8 +234,11 @@ From a loaded track to a mix:
    and `deck_seek`. A track loaded by hand stays where it was put until the
    plan is armed.
 2. The plan is made on every tick, once both grids are those of the loaded
-   tracks. It is sent from `ARM_AHEAD_MS` (30 s of the outgoing track) before
-   the start, when two ticks in a row give the same plan.
+   tracks. The outgoing track's detail waveform is read once for a load and
+   its grid (`lowEnd`, through `loadDetailWaveform`); until it is there the
+   plan is the one at the track's end. The plan is sent from `ARM_AHEAD_MS`
+   (30 s of the outgoing track) before the start, when two ticks in a row give
+   the same plan.
 3. The engine holds the plan when `automixId` is its id and `ramping` is not
    false on a deck that got a curve of two points or more. If it does not hold
    it, the plan is sent again after 3 ticks, and the wait doubles with each
@@ -295,7 +327,7 @@ first downbeat or at 0 without a grid, and the crossfader jumps.
 | --- | --- |
 | A BPM is 0 or a grid is missing | On either track. |
 | There is no downbeat with 32 beats after it | In the outgoing track. |
-| The playhead is at or past the start | The next track came too late, or somebody seeked. |
+| The playhead is at or past the start | The next track came too late, or somebody seeked. Past the start of the last 32 beats with a kick, the last 32 beats of the track are tried first. |
 | The incoming track ends before the fade does | Only checked when its length is known. |
 | A tempo in either curve is outside 0.5 to 2 | Or no `f` fits. |
 
@@ -335,8 +367,8 @@ All data is synthetic.
 
 | File | Covers |
 | --- | --- |
-| `src/lib/automix.test.ts` | `tempoAt`; the start of the mix; the distance between the decks on each of the 32 beats, added up along both curves, for equal, faster, slower, double and half BPM; grids rounded to whole milliseconds; grids that stop before the track does; grids played by hand; a mix that starts on an unfinished ramp; the fallbacks; `chooseAutomix`. |
-| `src/store/useAutomix.test.tsx` | The controller against a scripted engine: load, arm once, played marks, the next mix, sending again with growing waits and the short wait after that, switching off before and during a mix, a track loaded by hand, a queue row dropped on the deck, a waiting track started by hand, a changed queue, entries that will not load, one track after the other in a single tick, the late start, a reset of the audio device, the next-track button. |
+| `src/lib/automix.test.ts` | `tempoAt`; the start of the mix; the low end of both waveforms; where the kick stops, and the mix in the last 32 beats with a kick or, when that cannot be, of the track; the distance between the decks on each of the 32 beats, added up along both curves, for equal, faster, slower, double and half BPM; grids rounded to whole milliseconds; grids that stop before the track does; grids played by hand; a mix that starts on an unfinished ramp; the fallbacks; `chooseAutomix`. |
+| `src/store/useAutomix.test.tsx` | The controller against a scripted engine: load, arm once, played marks, a mix in the last 32 beats with a kick, the next mix, sending again with growing waits and the short wait after that, switching off before and during a mix, a track loaded by hand, a queue row dropped on the deck, a waiting track started by hand, a changed queue, entries that will not load, one track after the other in a single tick, the late start, a reset of the audio device, the next-track button. |
 | `src/app/App.automix.test.tsx` | The switch in the app: PLAY QUEUE and AUTOMIX exclude each other, BEAT SYNC goes off, a layout change switches it off, the end of a track on deck 1, a queue row dropped or double-clicked while deck 2 plays. |
 | `src/views/player/PlayerAutomix.test.tsx` | The buttons, the disabled states, a deck that the engine starts and stops. |
 | `src/views/player/MixerStrip.test.tsx` | The handle follows the engine and sends nothing back; a move by hand wins over older ticks, and is not waited for longer than that. |
@@ -350,8 +382,12 @@ load, or while a mix runs, where the engine answers without an error.
 
 ## Known limits
 
-- **The end is the end of the file.** Silence or a fade-out at the end is part
-  of the last 32 beats, so such a track is mixed while it is already quiet.
+- **The kick is a level.** A beat has a kick when the low end of the waveform
+  is high enough there. A bass note on the beat counts as a kick, and a kick
+  that plays on at less than half the track's loud level does not.
+- **No waveform, no kick.** A track with neither a three-band nor a colour
+  detail waveform is mixed in the last 32 beats of the file, silence and
+  fade-out included.
 - **As good as the grids.** Both tracks are placed by their beat grids. A grid
   that is off, or whose downbeat is on the wrong beat, is heard in the mix.
 - **An uneven grid that stops early.** When the last beats of a grid are not

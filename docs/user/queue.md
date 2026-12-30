@@ -54,8 +54,8 @@ previous-track button still moves through the track list.
 ## AUTOMIX
 
 With **AUTOMIX** on, RBXport mixes the next track into the one that plays. The
-new track comes in over the last 32 beats (8 bars) of the old one, on the
-beat, while the crossfader and the tempo move over to it.
+new track comes in over the last 32 beats (8 bars) of the old one that still
+have a kick, on the beat, while the crossfader and the tempo move over to it.
 
 The **AUTOMIX** chip sits next to PLAY QUEUE. Only one of the two can be on:
 switching one on switches the other off.
@@ -73,8 +73,8 @@ AUTOMIX never starts music by itself. Play a track on one player first.
 1. One player plays and the other is silent. AUTOMIX loads the first unplayed
    row of the queue on the silent player and leaves it paused on its first
    downbeat, the first beat 1 of its beat grid.
-2. The old track reaches the start of its last 32 beats. The new track starts
-   there, and its queue row is marked played.
+2. The old track reaches the start of its last 32 beats with a kick. The new
+   track starts there, and its queue row is marked played.
 3. The two tracks play together for 32 beats; see the table below.
 4. The old player stops. AUTOMIX loads the next unplayed row on it, and the
    new track goes on to its own BPM.
@@ -89,10 +89,14 @@ crossfader at the side of the old track:
 | 32 | Stops | Plays | 124 BPM | At the new track |
 | 64 | | Plays at its own speed, pitch 0% | 128 BPM | At the new track |
 
-- **The last 32 beats start on a bar line.** AUTOMIX takes the last beat 1 in
-  the old track's beat grid that still has 32 beats after it, so the bars of
-  both tracks fall together. What the old track has after those 32 beats is
-  not heard.
+- **The 32 beats are the last ones with a kick.** AUTOMIX finds the last bar
+  of the old track that still has a kick, and the 32 beats end on the bar line
+  after it. An outro without a kick, a fade-out or silence comes after the mix
+  and is not heard. If the kick lasts to the end of the track, the 32 beats
+  are the last ones of the track.
+- **The 32 beats start on a bar line.** AUTOMIX takes the last beat 1 in the
+  old track's beat grid that still has 32 beats after it before the kick
+  stops, so the bars of both tracks fall together.
 - **A beat grid that stops before the track ends** is carried on to the end at
   the same tempo, so the mix is still in the last 32 beats. If its last beats
   are unevenly spaced, the mix is in the last 32 beats of the grid instead.
@@ -101,9 +105,11 @@ crossfader at the side of the old track:
 - **The crossfader starts from where you left it.** From the middle, it has
   only half the way to go, and the new track is at full volume from its first
   beat.
-- **The end is the end of the file.** Silence or a fade-out at the end counts
-  as part of the last 32 beats, so such a track is mixed while it is already
-  quiet.
+- **The kick is read from the waveform.** A beat has a kick when the low band
+  of the waveform is at least half as high there as in the loud parts of the
+  track. A bar has a kick when at least two of its beats do. A bass note on
+  the beat counts as a kick too. A track without a waveform is mixed in the
+  last 32 beats of the file.
 - **Master Tempo stays as you set it on each player.** With it off, the pitch
   moves along with the tempo.
 - **A track at double or half the BPM** is mixed at its double or half, so 75
@@ -120,7 +126,7 @@ first downbeat, or at its beginning if it has no beat grid.
 | --- | --- |
 | No beat grid or no BPM | Either track is enough. Analyze your tracks before you use AUTOMIX. |
 | Short track | The old track has no bar line with 32 beats after it, or the new track ends before the 32 beats are over. |
-| Too late | The old track is already in its last 32 beats when the next track is ready. |
+| Too late | The old track is already in its last 32 beats when the next track is ready. If only the last 32 beats with a kick have gone by, the mix is in the last 32 beats of the track instead. |
 | Tempos too far apart | A player would have to go slower than half speed or faster than double speed. |
 
 ### When you step in

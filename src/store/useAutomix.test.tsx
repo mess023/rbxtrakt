@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { __setBackend } from "@/ipc/client";
 import type { AutomixPlan, Backend, DeckId, DeckTick, RowDto, Tick } from "@/ipc/types";
 import { otherDeck } from "@/lib/automix";
+import { forgetDetailWaveform } from "@/lib/detailWaveformCache";
 import type { BeatGrid } from "@/lib/player";
 import { markPlayed, type QueueEntry } from "@/lib/playQueue";
 import { registerDeck } from "@/lib/scripting";
@@ -65,6 +66,8 @@ let broken: Set<string>;
 let gate: Promise<void>;
 /** Whether the engine keeps a plan it is given. */
 let holdsPlans: boolean;
+/** The three-band detail waveform of a track; none unless a test gives one. */
+let waves: Map<string, Uint8Array>;
 let nextLoadId: number;
 
 const setDeck = (deck: DeckId, change: Partial<DeckTick>) => {
@@ -100,6 +103,7 @@ const backend = {
     return say("arm");
   },
   automixCancel: () => { engine = { ...engine, automixId: 0 }; return say("cancel"); },
+  trackWaveform: (trackId: string) => Promise.resolve(waves.get(trackId) ?? new Uint8Array()),
 } as unknown as Backend;
 
 /** What a load does to the app and the engine, by hand or by AUTOMIX. */
@@ -183,6 +187,7 @@ beforeEach(() => {
   broken = new Set();
   gate = Promise.resolve();
   holdsPlans = true;
+  waves = new Map();
   nextLoadId = 2;
   confirmedLoads.set("a", ["playing", 1]);
   __setBackend(backend);
@@ -194,6 +199,8 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   confirmedLoads.clear();
+  // The waveforms are kept by track for the whole file.
+  forgetDetailWaveform("playing");
   __setBackend(null);
   vi.useRealTimers();
 });
@@ -236,6 +243,17 @@ it("loads the next track at once, arms the mix near its start and goes on with t
   expect(log).toEqual(["tempo a 1", "seek a 250"]);
   // One subscription through every render of this.
   expect(subscriptions).toBe(1);
+});
+
+it("mixes into the last 32 beats that have a kick, not the last ones of the track", async () => {
+  // A kick on the first 160 of the 200 beats: 75 columns a beat, three bytes a column.
+  const bands = new Uint8Array(15_000 * 3);
+  for (let beat = 0; beat < 160; beat++) bands[beat * 75 * 3] = 100;
+  waves.set("playing", bands);
+  await start([entry("one")]);
+  await tick({ frames: 40_000 }, {}, 8);
+  expect(plans).toHaveLength(1);
+  expect(plans[0]).toMatchObject({ from: "a", startMs: expect.closeTo(64_000, 3), fadeMs: expect.closeTo(15_360, 3) });
 });
 
 it("plans the next mix on the ramp that the deck is still on", async () => {
