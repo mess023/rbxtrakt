@@ -30,7 +30,7 @@ const entry = (id: string, played = false): QueueEntry =>
 
 const spies = () => ({
   change: vi.fn(), sort: vi.fn(), dropTracks: vi.fn(), play: vi.fn(), dragEntry: vi.fn(),
-  toggleKeepFlow: vi.fn(), save: vi.fn(), deleteFiles: vi.fn(), rate: vi.fn(),
+  toggleKeepFlow: vi.fn(), save: vi.fn(), deleteFiles: vi.fn(), rate: vi.fn(), refuse: vi.fn(),
 }) satisfies QueueActions;
 
 function render(extra: Partial<QueuePanelProps> = {}) {
@@ -179,7 +179,7 @@ describe("QueuePanel", () => {
     const { actions } = render({ entries: [] });
     expect(button("Keep this flow going").getAttribute("aria-pressed")).toBe("false");
     act(() => { button("Keep this flow going").click(); });
-    expect(actions.toggleKeepFlow).toHaveBeenCalledTimes(1);
+    expect(actions.toggleKeepFlow.mock.calls).toEqual([[]]);
     render({ keepFlow: true });
     expect(button("Keep this flow going").getAttribute("aria-pressed")).toBe("true");
   });

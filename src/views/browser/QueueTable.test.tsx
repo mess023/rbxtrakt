@@ -17,7 +17,7 @@ let backend: Backend;
 let trackRows: MockInstance<Backend["trackRows"]>;
 const actions = {
   change: vi.fn(), sort: vi.fn(), dropTracks: vi.fn(), play: vi.fn(), dragEntry: vi.fn(),
-  toggleKeepFlow: vi.fn(), save: vi.fn(), deleteFiles: vi.fn(), rate: vi.fn(),
+  toggleKeepFlow: vi.fn(), save: vi.fn(), deleteFiles: vi.fn(), rate: vi.fn(), refuse: vi.fn(),
 } satisfies QueueActions;
 
 /** What the library answers `trackRows` with, by track id. */
@@ -63,6 +63,15 @@ const heading = (label: string) => [...host.querySelectorAll<HTMLElement>('[role
 const headings = () => [...host.querySelectorAll('[role="columnheader"]')].map((h) => h.textContent);
 const mouse = (target: EventTarget, type: string, init: MouseEventInit = {}) =>
   act(() => { target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...init })); });
+const menuItem = (label: string) => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((item) => item.textContent === label)!;
+const press = (key: string) =>
+  act(() => { host.querySelector('[role="grid"]')!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
+const drag = (target: Element, type: string, clientY = 0) => act(() => {
+  target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+    clientX: 0, clientY, dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: "", dropEffect: "" },
+  }));
+});
+const scroller = () => host.querySelector<HTMLElement>('[data-testid="queue-drop"]')!;
 const requests = () => trackRows.mock.calls;
 
 const pending: QueueTableProps["pending"] = new Map();
@@ -95,6 +104,9 @@ describe("QueueTable columns", () => {
     expect(width()).toBe("160px");
     mouse(grip, "dblclick");
     expect(width()).toBe("387px");
+    mouse(heading("Track Title"), "contextmenu");
+    mouse(menuItem("Auto-size all columns"), "click");
+    expect(width()).toBe("110px");
     expect(actions.sort).not.toHaveBeenCalled();
   });
 
@@ -207,16 +219,69 @@ describe("QueueTable rows", () => {
     expect(stars(0)).toHaveLength(0);
   });
 
+  it("keeps a new rating shown while the library's rows are read again", async () => {
+    const star = () => rows()[0]!.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute("aria-label");
+    await render();
+    const old = star();
+    await render({ pending: new Map([["1", { rating: 5 }]]) });
+    const rated = star();
+    expect(rated).not.toBe(old);
+    // The shell drops the edit as the library changes; the rows come later.
+    let answer!: (rows: (RowDto | null)[]) => void;
+    trackRows.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await render({ libraryGeneration: 1 });
+    expect(star()).toBe(rated);
+    await act(async () => { answer([row("1", { rating: 3 }), null]); await Promise.resolve(); });
+    expect(star()).toBe(old);
+  });
+
+  it("reads the rows again when a cue of a queued track changes", async () => {
+    let cueChanged!: (track: string) => void;
+    vi.spyOn(backend, "onCuesChanged").mockImplementation((listener) => { cueChanged = listener as typeof cueChanged; return () => {}; });
+    await render();
+    act(() => cueChanged("9"));
+    expect(requests()).toHaveLength(1);
+    library["1"] = { title: "Newer 1" };
+    await act(async () => { cueChanged("1"); await Promise.resolve(); });
+    expect(cells("title")[0]).toBe("Newer 1");
+  });
+
+  it("plays the selected row with Enter, and marks a right-clicked one as unplayed", async () => {
+    await render();
+    mouse(rows()[2]!, "mousedown");
+    press("Enter");
+    expect(actions.play).toHaveBeenCalledExactlyOnceWith("c");
+    mouse(rows()[1]!, "contextmenu");
+    expect(rows().map((r) => r.getAttribute("aria-selected"))).toEqual(["false", "true", "false"]);
+    mouse(menuItem("Mark as unplayed"), "click");
+    expect(actions.change).toHaveBeenCalledExactlyOnceWith({ kind: "unplayed", ids: ["b"] });
+  });
+
+  it("scrolls while a row is dragged to the edge, and keeps that row until it is let go", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+    entries = Array.from({ length: 300 }, (_, at) => entry(`e${at}`, String(at + 10)));
+    await render();
+    const source = rows()[0]!;
+    drag(source, "dragstart");
+    drag(scroller(), "dragover", 590);
+    expect(scroller().scrollTop).toBeGreaterThan(0);
+    act(() => { scroller().scrollTop = 4000; scroller().dispatchEvent(new Event("scroll")); });
+    await render();
+    expect(rows().length).toBeLessThan(80);
+    expect(source.isConnected).toBe(true);
+    drag(source, "dragend");
+    expect(actions.dragEntry).toHaveBeenLastCalledWith(null);
+    expect(source.isConnected).toBe(false);
+  });
+
   it("draws only the rows in view of a full queue, and brings the row the keys reach into view", async () => {
     entries = Array.from({ length: 1000 }, (_, at) => entry(`e${at}`, String(at + 10)));
     const scrolled = vi.fn();
-    HTMLElement.prototype.scrollTo = scrolled as typeof HTMLElement.prototype.scrollTo;
     await render();
+    scroller().scrollTo = scrolled;
     expect(rows().length).toBeLessThan(80);
     expect(requests()).toHaveLength(1);
-    act(() => {
-      host.querySelector('[role="grid"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
-    });
+    press("ArrowUp");
     expect(scrolled).toHaveBeenCalled();
   });
 });

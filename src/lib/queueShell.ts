@@ -42,4 +42,6 @@ export interface QueueActions {
   deleteFiles: (trackIds: string[]) => void;
   /** Sets a track's rating. */
   rate: (trackId: string, stars: number) => void;
+  /** Shows why something could not be done, in the main window. */
+  refuse: (message: string) => void;
 }

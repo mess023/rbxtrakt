@@ -17,6 +17,7 @@ import type { QueueActions, QueueState } from "@/lib/queueShell";
 import { detectPlatform } from "@/lib/shortcuts";
 import { startWindowDrag } from "@/lib/windowDrag";
 import { useShowWindowWhenReady } from "@/lib/windowReady";
+import { onPreviewError } from "@/store/usePreview";
 import { PreferencesProvider, usePreferencesStore } from "@/store/usePreferences";
 import { QueuePanel } from "@/views/browser/QueuePanel";
 import styles from "./QueueWindow.module.css";
@@ -34,7 +35,8 @@ export function QueueWindow() {
   useEffect(() => {
     const link = connectQueue(setState, () => { void getBackend().then((backend) => backend.closeWindow()); });
     setRemote(link.actions);
-    return link.close;
+    const stop = onPreviewError((message) => link.actions.refuse(message));
+    return () => { stop(); link.close(); };
   }, []);
 
   // Each opened window starts unpinned.

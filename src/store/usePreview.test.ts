@@ -85,6 +85,13 @@ describe("startPreview refusal", () => {
     expect(__previewSnapshot()).toMatchObject({ trackId: "A", playing: true, positionMs: 1234, durationMs: 5000 });
   });
 
+  it("goes idle when another window's preview takes over", async () => {
+    await startPreview("A", 0, 5000);
+    backendTrack = "B";
+    await vi.advanceTimersByTimeAsync(PREVIEW_POLL_MS + 1);
+    expect(__previewSnapshot()).toMatchObject({ trackId: null, playing: false });
+  });
+
   it("polls again after restoring the playing track", async () => {
     await startPreview("A", 0, 5000);
     refuse.add("B");

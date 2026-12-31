@@ -156,7 +156,11 @@ export function useColumns(context: ColumnContext, mode: ArtworkMode = "partial"
     [setLayout],
   );
   const autoSize = useCallback((key: ColumnKey) => setLayout((l) => autoSizeColumn(l, key)), [setLayout]);
-  const autoSizeEvery = useCallback(() => setLayout(autoSizeAll), [setLayout]);
+  // The queue's panel is narrow, so its columns go back to its own widths.
+  const autoSizeEvery = useCallback(
+    () => setLayout((l) => (context === "queue" ? { ...l, widths: queueLayout().widths } : autoSizeAll(l))),
+    [setLayout, context],
+  );
   const squeeze = useCallback(
     (available: number) => setLayout((l) => squeezeColumns(l, resolve(l, mode), available)),
     [setLayout, mode],

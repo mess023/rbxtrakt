@@ -67,12 +67,10 @@ export function QueueTable({
     () => [...EXTRA_COLUMNS, "dateAdded", "releaseDate"].filter((key) => columns.some((column) => column.key === key)),
     [columns],
   );
-  const current = useQueueRows(entries, extraColumns, libraryGeneration);
+  const current = useQueueRows(entries, extraColumns, libraryGeneration, pending);
   const rows = useMemo(
-    () => entries.map((entry, index): RowDto => ({
-      ...BLANK, ...(current.get(entry.row.id) ?? entry.row), ...pending.get(entry.row.id), trackNo: index + 1,
-    })),
-    [entries, current, pending],
+    () => entries.map((entry, index): RowDto => ({ ...BLANK, ...(current.get(entry.row.id) ?? entry.row), trackNo: index + 1 })),
+    [entries, current],
   );
   const onDeck = useMemo(() => new Set(loaded), [loaded]);
   const colorNames = useColorNames(columns.some((column) => column.key === "color") ? undefined : null);
@@ -109,6 +107,8 @@ export function QueueTable({
     // The sticky headings are in the scroller's flow, over its first rows.
     scrollMargin: COL_HEADER_H,
     scrollPaddingStart: COL_HEADER_H,
+    // The scrollbar along the bottom lies over the last row in view (--s-scrollbar-w).
+    scrollPaddingEnd: 12,
   });
   useEffect(() => { virtualizer.measure(); }, [virtualizer, rowH]);
 

@@ -45,6 +45,7 @@ const ACTIONS: Readonly<Record<keyof QueueActions, (...args: unknown[]) => boole
   save: isText,
   deleteFiles: areIds,
   rate: (id, stars) => isText(id) && isIndex(stars),
+  refuse: isText,
 };
 
 /** The main window's side: sends `state` and runs `actions` while `on`. */

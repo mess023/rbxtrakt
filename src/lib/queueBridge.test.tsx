@@ -15,7 +15,7 @@ const base: QueueState = {
 };
 const actions = {
   change: vi.fn(), sort: vi.fn(), dropTracks: vi.fn(), play: vi.fn(), dragEntry: vi.fn(),
-  toggleKeepFlow: vi.fn(), save: vi.fn(), deleteFiles: vi.fn(), rate: vi.fn(),
+  toggleKeepFlow: vi.fn(), save: vi.fn(), deleteFiles: vi.fn(), rate: vi.fn(), refuse: vi.fn(),
 } satisfies QueueActions;
 
 function Main({ on = true, state }: { on?: boolean; state: QueueState }) {

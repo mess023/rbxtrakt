@@ -3,7 +3,7 @@
  * the moment it was queued; the panel draws these over it, so a rating or a
  * key changed since shows there too.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { getBackend } from "@/ipc/client";
 import type { RowDto } from "@/ipc/types";
@@ -20,11 +20,21 @@ export const inCollection = (trackId: string) => /^\d+$/.test(trackId);
  *
  * Asked again when the library, the set of tracks or `extraColumns` changes,
  * not when the queue only changes its order.
+ *
+ * `pending` lies over the rows, and stays there until the next answer: the
+ * shell drops an edit when the library has it, which is before these do.
  */
 export function useQueueRows(
   entries: readonly QueueEntry[], extraColumns: readonly string[], libraryGeneration: number,
+  pending: ReadonlyMap<string, Partial<RowDto>>,
 ): ReadonlyMap<string, RowDto> {
   const [rows, setRows] = useState(NONE);
+  const latest = useRef(pending);
+  const held = useRef(new Map<string, Partial<RowDto>>());
+  useEffect(() => {
+    latest.current = pending;
+    for (const [id, edit] of pending) held.current.set(id, { ...held.current.get(id), ...edit });
+  }, [pending]);
   const asked = useMemo(() => JSON.stringify([
     [...new Set(entries.map((entry) => entry.row.id).filter(inCollection))].sort(), extraColumns,
   ]), [entries, extraColumns]);
@@ -33,17 +43,18 @@ export function useQueueRows(
     const [ids, extra] = JSON.parse(asked) as [string[], string[]];
     if (ids.length === 0) return;
     let live = true;
-    let latest = 0;
+    let asks = 0;
     let answered = false;
     let stop = () => {};
     void getBackend().then(async (backend) => {
       if (!live) return;
       const read = async () => {
-        const mine = ++latest;
+        const mine = ++asks;
         try {
           const found = await backend.trackRows(ids, extra);
-          if (!live || mine !== latest) return;
+          if (!live || mine !== asks) return;
           answered = true;
+          held.current = new Map(latest.current);
           setRows(new Map(found.flatMap((row) => (row ? [[row.id, row] as const] : []))));
         } catch {
           // The library is still loading, or cannot be read: the snapshots stand.
@@ -64,5 +75,6 @@ export function useQueueRows(
     };
   }, [asked, libraryGeneration]);
 
-  return rows;
+  return useMemo(() => new Map([...rows].map(([id, row]) =>
+    [id, { ...row, ...held.current.get(id), ...pending.get(id) }])), [rows, pending]);
 }

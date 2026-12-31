@@ -2106,7 +2106,7 @@
   "Click to put the unplayed tracks in this order; click again to reverse it. Played rows stay where they are.": "Çalınmamış parçaları bu düzene koymak için tıklayın; ters çevirmek için yeniden tıklayın. Çalınan satırlar yerinde kalır.",
   "The Queue can only have a window of its own in the desktop app.": "Sıranın yalnızca masaüstü uygulamasında kendi penceresi olabilir.",
   "The Queue's window could not be opened.": "Sıra penceresi açılamadı.",
-  "The queue could not be sorted.": "Sıra düzenlenemedi.",
+  "The queue could not be sorted.": "Sıra sıralanamadı.",
   "Hide iTunes panel": "iTunes panelini gizle",
   "Leave the iTunes column out of Sync Manager.": "iTunes sütununu Sync Manager'dan çıkarır.",
   "iTunes Library File": "iTunes arşiv dosyası",

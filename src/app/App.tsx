@@ -2770,7 +2770,8 @@ function AppBody() {
     save: saveQueueAsPlaylist,
     deleteFiles: deleteQueuedFiles,
     rate: rateQueued,
-  }), [sortQueue, addDraggedToQueue, playQueueEntry, saveQueueAsPlaylist, deleteQueuedFiles, rateQueued]);
+    refuse,
+  }), [sortQueue, addDraggedToQueue, playQueueEntry, saveQueueAsPlaylist, deleteQueuedFiles, rateQueued, refuse]);
   const draggingTracks = draggedTracks !== null;
   const queueState = useMemo<QueueState>(() => ({
     entries: queue, dragging: draggingTracks, keepFlow, readOnly, libraryGeneration, pending: pendingEdits,
@@ -2778,7 +2779,9 @@ function AppBody() {
   }), [queue, draggingTracks, keepFlow, readOnly, libraryGeneration, pendingEdits, playerTrack?.id, playerTrackB?.id, queueSort]);
   useQueueWindowLink(queueDetached, queueState, queueActions);
 
+  // A preview is stopped with either change: its Stop button is on the page that goes.
   const dockQueue = useCallback(() => {
+    void stopPreview();
     setQueueDetached(false);
     setQueueDrag(null);
     setQueueOpen(true);
@@ -2792,6 +2795,7 @@ function AppBody() {
     openingQueueWindow.current = true;
     try {
       if (!await (await getBackend()).openQueueWindow()) throw new Error(t("The Queue can only have a window of its own in the desktop app."));
+      if (!queueDetached) void stopPreview();
       setQueueDetached(true);
       setQueueOpen(false);
     } catch (error) {

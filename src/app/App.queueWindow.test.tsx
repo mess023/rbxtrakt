@@ -109,7 +109,10 @@ afterEach(() => {
 it("detaches the Queue, brings its window to the front from the Queue box, and docks it when that closes", async () => {
   await mount();
   expect(docked()).toBe(true);
+  const previewStop = vi.spyOn(backend, "previewStop");
   const queue = await detach();
+  // The Stop button of a preview goes with the panel.
+  expect(previewStop).toHaveBeenCalledTimes(1);
   expect(docked()).toBe(false);
   expect(queueBox().getAttribute("aria-pressed")).toBe("true");
   expect(queue.ids()).toEqual(["100000", "100001", "100002"]);
@@ -119,6 +122,8 @@ it("detaches the Queue, brings its window to the front from the Queue box, and d
   expect(openQueueWindow).toHaveBeenCalledTimes(2);
   expect(docked()).toBe(false);
   act(() => windowClosed());
+  await settle();
+  expect(previewStop).toHaveBeenCalledTimes(2);
   expect(docked()).toBe(true);
   expect(loadSession()).toMatchObject({ queueOpen: true, queueDetached: false });
 });

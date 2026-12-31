@@ -299,14 +299,14 @@ jobs:
         shell: bash
         run: |
           failed=0
-          tests="src/lib/automix.test.ts src/store/useAutomix.test.tsx src/ipc/mock-automix.test.ts src/views/player/PlayerAutomix.test.tsx src/views/player/MixerStrip.test.tsx src/lib/sync.test.ts src/store/usePlayback.test.ts src/store/usePlaybackLoad.test.tsx src/store/usePlaybackLoop.test.tsx src/views/settings/AutomixPane.test.tsx"
+          tests="src/lib/automix.test.ts src/app/App.automix.test.tsx src/store/useAutomix.test.tsx src/ipc/mock-automix.test.ts src/views/player/PlayerAutomix.test.tsx src/views/player/MixerStrip.test.tsx src/lib/sync.test.ts src/store/usePlayback.test.ts src/store/usePlaybackLoad.test.tsx src/store/usePlaybackLoop.test.tsx src/views/settings/AutomixPane.test.tsx"
           for file in $tests; do
             if [ ! -f "$file" ]; then
               echo "::error::Test file not found: $file"
               failed=1
             fi
           done
-          pnpm exec eslint src/lib/automix.ts src/store/useAutomix.ts src/lib/sync.ts src/store/usePlayback.ts src/views/player/MixerStrip.tsx src/views/settings/AutomixPane.tsx src/views/settings/controls.tsx src/views/settings/Preferences.tsx src/app/App.automix.test.tsx $tests --max-warnings 0 || failed=1
+          pnpm exec eslint src/lib/automix.ts src/store/useAutomix.ts src/lib/sync.ts src/store/usePlayback.ts src/views/player/MixerStrip.tsx src/views/settings/AutomixPane.tsx src/views/settings/controls.tsx src/views/settings/Preferences.tsx $tests --max-warnings 0 || failed=1
           pnpm exec vitest run $tests || failed=1
           exit "$failed"
 

@@ -62,7 +62,8 @@ function schedulePoll(asked: number): void {
       .then((backend) => backend.previewState())
       .then((state) => {
         if (asked !== generation) return;
-        if (state.track !== current.trackId) return;
+        // Stopped, or replaced by another window's: the button here has nothing to stop.
+        if (state.track !== current.trackId) { publish(IDLE); return; }
         publish({
           trackId: state.track,
           playing: state.playing,

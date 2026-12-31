@@ -97,7 +97,8 @@ export function QueuePanel({ actions, detached, onDetach, pinned = false, onPin,
           className={styles.save}
           aria-pressed={keepFlow}
           title={tip("Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Each is in a key that mixes with the track before it. Tracks with a My Tag in common come first.")}
-          onClick={actions.toggleKeepFlow}
+          // Without the click event, which cannot be posted to another window.
+          onClick={() => actions.toggleKeepFlow()}
         >
           Keep this flow going
         </button>

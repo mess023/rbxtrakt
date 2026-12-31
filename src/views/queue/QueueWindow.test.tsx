@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { __setBackend } from "@/ipc/client";
 import type { Backend } from "@/ipc/types";
 import type { QueueState } from "@/lib/queueShell";
+import { startPreview } from "@/store/usePreview";
 import type { QueuePanelProps } from "@/views/browser/QueuePanel";
 import { QueueWindow } from "./QueueWindow";
 
@@ -56,6 +57,14 @@ it("asks for the state, draws the panel once it is there, and puts it back in th
   held.panel!.onDetach();
   await settle();
   expect(closeQueueWindow).toHaveBeenCalledTimes(1);
+});
+
+it("has the main window say why a preview could not start", async () => {
+  __setBackend({ pinQueueWindow, previewPlay: () => Promise.reject(new Error("The file is missing.")) } as unknown as Backend);
+  await mount();
+  await act(() => startPreview("1", 0, 1000));
+  await settle();
+  expect(received.at(-1)).toMatchObject({ name: "refuse", args: ["The file is missing."] });
 });
 
 it("remembers the pin for the next time the window opens", async () => {
