@@ -2701,6 +2701,20 @@ export function createMockBackend(options: MockOptions = {}): Backend {
       return wait<ViewHandle>({ viewId, len: sorted.length, gen: 1, ...(totals ? { totals } : {}) });
     },
 
+    trackRatings: (tracks) => wait(tracks.map((track) => all.find((row) => row.id === track)?.rating ?? null)),
+
+    // Genre and average BPM as the backend compares them; the mock's rows
+    // carry no My Tags to compare.
+    flowTracks: (seeds, exclude, count) => {
+      const from = all.filter((row) => seeds.includes(row.id));
+      const bpms = from.map((row) => row.bpmX100).filter((bpm) => bpm > 0);
+      const average = bpms.reduce((sum, bpm) => sum + bpm, 0) / Math.max(1, bpms.length);
+      return wait(all.filter((row) =>
+        !seeds.includes(row.id) && !exclude.includes(row.id) && !removedAway.has(row.id)
+        && from.some((seed) => seed.genre === row.genre)
+        && (average === 0 || Math.abs(row.bpmX100 - average) <= average * 0.05)).slice(0, count));
+    },
+
     fetchRows: (viewId, offset, len, extraColumns = []) => {
       const project = (row: RowDto): RowDto => {
         const { extra, ...base } = row;

@@ -2039,7 +2039,7 @@
   "Playlist name": "Όνομα λίστας αναπαραγωγής",
   "Save": "Αποθήκευση",
   "Play queue": "Αναπαραγωγή ουράς",
-  "PLAY QUEUE": "ΑΝΑΠΑΡΑΓΩΓΗ ΟΥΡΑΣ",
+  "Play Queue": "Αναπαραγωγή ουράς",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Αναπαραγωγή ουράς: όταν τελειώνει ένα κομμάτι, φορτώνεται και αναπαράγεται το επόμενο μη αναπαραγμένο κομμάτι από το πλαίσιο Ουρά.",
   "Those tracks could not be added to the queue.": "Αυτά τα κομμάτια δεν ήταν δυνατό να προστεθούν στην ουρά.",
   "Saved the queue as {name}.": "Η ουρά αποθηκεύτηκε ως {name}.",
@@ -2122,5 +2122,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Υπήρχε ήδη λίστα με το όνομα {name}, οπότε το αρχείο λίστας αναπαραγωγής εισήχθη ως {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "Δεν δημιουργήθηκε λίστα αναπαραγωγής: δεν βρέθηκε κανένα από τα κομμάτια της λίστας.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Διατήρηση αυτού του flow",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Διατήρηση αυτού του flow: όσο παίζει μια συσκευή αναπαραγωγής και στην ουρά απομένουν λιγότερα από 5 κομμάτια που δεν έχουν παιχτεί, προστίθενται 3 νέα από τη συλλογή σας. Ταιριάζουν με τα τελευταία 6 κομμάτια της ουράς: ίδιο είδος, εντός 5% από το μέσο BPM τους και τουλάχιστον ένα κοινό My Tag.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Διατήρηση αυτού του flow: δεν βρέθηκε άλλο κομμάτι που να ταιριάζει με το τέλος της ουράς."
 }

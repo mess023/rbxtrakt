@@ -26,7 +26,7 @@ import { TimeReadouts, type PositionSource } from "./TimeReadouts";
 import type { PressProps } from "./usePress";
 import { CueMarkers, OverviewTempoMarkers } from "./Player";
 import { WaveformDetail } from "./WaveformDetail";
-import { RatingStar } from "@/components/RatingStar";
+import { RatingStars } from "@/components/RatingStars";
 import styles from "./SimplePlayer.module.css";
 import { usePreferences, useTooltip } from "@/store/usePreferences";
 import { formatKey, keyNotationOf } from "@/lib/preferences";
@@ -68,6 +68,8 @@ export interface SimplePlayerProps {
   onLoadSelected?: (() => void) | undefined;
   /** Whether the track has a waveform to draw, finished or being drawn. */
   drawn: boolean;
+  /** Rates the loaded track. Absent, the stars cannot be pressed. */
+  onRate: ((stars: number) => void) | undefined;
   /** Deck 1's Play queue and AutoMix buttons, drawn after the title in the readout row. */
   queueToggle?: React.ReactNode;
 }
@@ -76,7 +78,7 @@ export const SimplePlayer = memo(function SimplePlayer({
   track, loadIntent, deck, shell, armed, droppable, onDragOver, onDrop,
   playing, idle, onToggle, positionSource, total, bpmX100, baseBpmX100, onBpmChange, cues, grid, cuePoint,
   overviewRef, overview, overviewHead, scrubFill, scrubPress,
-  onEject, onLoadSelected, drawn, queueToggle,
+  onEject, onLoadSelected, drawn, onRate, queueToggle,
 }: SimplePlayerProps) {
 
   const tip = useTooltip();
@@ -207,16 +209,10 @@ export const SimplePlayer = memo(function SimplePlayer({
       </div>
 
       {/* The rating box: a dark field with the stars in its first row and an
-          empty row under a hairline. Read-only — the star's writer is the
-          browser's, and the row the deck holds is a snapshot that would not
-          follow the edit. */}
-      <div className={styles.rating} aria-label="Rating">
+          empty row under a hairline. */}
+      <div className={styles.rating} data-testid="simple-player-rating">
         <div className={styles.field}>
-          <span className={styles.stars} data-testid="simple-player-stars" aria-label={`${track?.rating ?? 0} of 5`}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <span key={star}><RatingStar lit={(track?.rating ?? 0) >= star} className={styles.starIcon} /></span>
-            ))}
-          </span>
+          <RatingStars rating={track?.rating ?? 0} onRate={onRate} className={styles.stars} starClassName={styles.starIcon} />
           <span className={styles.fieldRow} aria-hidden />
         </div>
       </div>

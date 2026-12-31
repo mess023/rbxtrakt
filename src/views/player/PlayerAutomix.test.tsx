@@ -85,7 +85,7 @@ async function onStage(run: (stage: Stage) => Promise<void>) {
   }
 }
 
-it("draws AutoMix next to PLAY QUEUE, and keeps one of each while they are switched", async () => {
+it("draws AutoMix next to Play Queue, and keeps one of each while they are switched", async () => {
   const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
   try {
     await onStage(async ({ render, buttons }) => {
@@ -149,5 +149,27 @@ it("shows a deck the engine starts and stops by itself, and sends it nothing", a
     await tick({ playing: false, frames: 3 * rate, tempo: 1, ramping: false });
     expect(buttons("Play")).toHaveLength(1);
     for (const command of Object.values(commands)) expect(command).not.toHaveBeenCalled();
+  });
+});
+
+it("rates the loaded track in every layout, and shows the rating it has now", async () => {
+  await onStage(async ({ render, buttons }) => {
+    const layouts: Partial<PlayerProps>[] = [{ dual: true }, { dual: false }, { simple: true }];
+    for (const layout of layouts) {
+      const onRate = vi.fn();
+      await render({ track: row, onRate, rating: 3, ...layout });
+      expect([1, 2, 3, 4, 5].map((star) => buttons(`${star} of 5`)[0]?.getAttribute("aria-checked")))
+        .toEqual(["false", "false", "true", "false", "false"]);
+      await flush(() => buttons("5 of 5")[0]?.click());
+      expect(onRate).toHaveBeenLastCalledWith("10000", 5);
+      // The star that is set clears the rating.
+      await flush(() => buttons("3 of 5")[0]?.click());
+      expect(onRate).toHaveBeenLastCalledWith("10000", 0);
+      // A library that cannot be written to, and a file that is not in it.
+      await render({ track: row, ...layout });
+      expect(buttons("5 of 5")[0]?.disabled).toBe(true);
+      await render({ track: { ...row, id: "file:/fixture.mp3" }, onRate, ...layout });
+      expect(buttons("5 of 5")[0]?.disabled).toBe(true);
+    }
   });
 });

@@ -2037,7 +2037,7 @@
   "Playlist name": "Lejátszási sorrend neve",
   "Save": "Mentés",
   "Play queue": "Várólista lejátszása",
-  "PLAY QUEUE": "VÁRÓLISTA LEJÁTSZÁSA",
+  "Play Queue": "Várólista lejátszása",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Várólista lejátszása: ha egy szám véget ér, betölti és lejátssza a következő, még le nem játszott számot a Várólista panelről.",
   "Those tracks could not be added to the queue.": "Ezeket a számokat nem sikerült hozzáadni a várólistához.",
   "Saved the queue as {name}.": "A várólista mentve {name} néven.",
@@ -2120,5 +2120,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Már létezett {name} nevű lista, ezért a lejátszási lista fájl {copy} néven lett importálva.",
   "No playlist was made: none of the listed tracks could be found.": "Nem jött létre lejátszási lista: a felsorolt számok egyike sem található.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Maradjon ez a flow",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Maradjon ez a flow: amíg egy lejátszó szól, és a várólistán 5-nél kevesebb le nem játszott szám van, 3 új kerül hozzá a gyűjteményedből. Illenek a várólista utolsó 6 számához: azonos műfaj, legfeljebb 5% eltérés az átlagos BPM-jüktől és legalább egy közös My Tag.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Maradjon ez a flow: nincs más szám, amely illik a várólista végéhez."
 }

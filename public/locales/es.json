@@ -2041,7 +2041,7 @@
   "Playlist name": "Nombre de la lista de reproducción",
   "Save": "Guardar",
   "Play queue": "Reproducir cola",
-  "PLAY QUEUE": "REPRODUCIR COLA",
+  "Play Queue": "Reproducir cola",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Reproducir cola: cuando termina una pista, carga y reproduce la siguiente pista no reproducida del panel Cola.",
   "Those tracks could not be added to the queue.": "No se pudieron añadir esas pistas a la cola.",
   "Saved the queue as {name}.": "Cola guardada como {name}.",
@@ -2124,5 +2124,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Ya había una lista llamada {name}, así que el archivo de lista de reproducción se importó como {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "No se creó ninguna lista de reproducción: no se encontró ninguna de las pistas indicadas.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Mantener este flow",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Mantener este flow: mientras un reproductor suena y quedan menos de 5 pistas sin reproducir en la cola, se añaden 3 nuevas de tu colección. Encajan con las últimas 6 pistas de la cola: el mismo género, a menos del 5 % de su BPM medio y al menos un My Tag en común.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Mantener este flow no encontró ninguna otra pista que encaje con el final de la cola."
 }

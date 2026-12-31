@@ -614,6 +614,8 @@ pub fn run() {
             commands::playlist_tree_snapshot,
             commands::open_view,
             commands::fetch_rows,
+            commands::track_ratings,
+            commands::flow_tracks,
             commands::view_ids_in_range,
             commands::track_waveform,
             commands::track_pcm_waveform,

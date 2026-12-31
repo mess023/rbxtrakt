@@ -2042,7 +2042,7 @@
   "Playlist name": "播放列表名称",
   "Save": "保存",
   "Play queue": "播放队列",
-  "PLAY QUEUE": "播放队列",
+  "Play Queue": "播放队列",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "播放队列：曲目结束时，从“队列”面板加载并播放下一首未播放的曲目。",
   "Those tracks could not be added to the queue.": "无法将这些曲目添加到队列。",
   "Saved the queue as {name}.": "已将队列另存为 {name}。",
@@ -2125,5 +2125,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "已存在名为 {name} 的列表，因此该播放列表文件已作为 {copy} 导入。",
   "No playlist was made: none of the listed tracks could be found.": "未创建播放列表：找不到文件中列出的任何曲目。",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "保持这个节奏",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "保持这个节奏：当播放器正在播放且队列中未播放的曲目少于 5 首时，会从您的收藏中添加 3 首新曲目。它们与队列中最后 6 首曲目相配：流派相同，与其平均 BPM 相差不超过 5%，并且至少有一个相同的 My Tag。",
+  "Keep this flow going found no other track that fits the end of the queue.": "保持这个节奏：未找到与队列末尾相配的其他曲目。"
 }

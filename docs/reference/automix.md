@@ -15,7 +15,7 @@ rekordbox's own Automix is a different feature and is not copied here.
 | --- | --- |
 | Planner: where the kick stops, where the mix starts, the tempo curves, where the low band goes over, what to do next | `src/lib/automix.ts` |
 | Controller: loads the queue, reads the waveform, sends and checks the plan | `src/store/useAutomix.ts` |
-| Switch, exclusion with PLAY QUEUE, next-track button, layout change, the two settings passed to the controller | `src/app/App.tsx` |
+| Switch, exclusion with Play Queue, next-track button, layout change, the two settings passed to the controller | `src/app/App.tsx` |
 | Buttons, the disabled BEAT SYNC | `src/views/player/Player.tsx`, `DualDeck.tsx` |
 | Crossfader handle and LOW kill buttons that follow the engine | `src/views/player/MixerStrip.tsx` |
 | Stored switch (`automix`) | `src/lib/session.ts` |
@@ -503,12 +503,12 @@ for at most 75 times (15 s), and starts the track itself: `automix_cancel`,
 | Next track on deck 1 while it plays | `skipNext`: the other deck starts at once, as in the late start above, and deck 1 is paused. |
 | Next track on deck 1 while only deck 2 plays | The waiting entry is marked played and replaced. |
 | Next track during a mix | Nothing. |
-| Next track with no deck playing, or with both and no mix | The queue plays on deck 1, as PLAY QUEUE does. |
+| Next track with no deck playing, or with both and no mix | The queue plays on deck 1, as Play Queue does. |
 | A layout with fewer than two decks | AutoMix goes off. `hidesSecondDeck` pauses deck 2, and the mixer strip puts the crossfader back in the middle. |
 
 At the end of a track `trackEndedA` does nothing while AutoMix is on, so
 neither the queue nor the track list continues on deck 1. The stored switch
-comes back only with the 2 PLAYER layout and with PLAY QUEUE off
+comes back only with the 2 PLAYER layout and with Play Queue off
 (`sanitiseSession`).
 
 ## Tests
@@ -519,7 +519,7 @@ All data is synthetic.
 | --- | --- |
 | `src/lib/automix.test.ts` | `tempoAt`; the start of the mix at each length; the low end of both waveforms; where the kick stops, and the mix in the last beats with a kick or, when that cannot be, of the track, at each length; the distance between the decks on each beat of the mix, added up along both curves, for equal, faster, slower, double and half BPM, at each length; a mix of 32 beats without a low swap is the plan it was before the settings existed; where the low band goes over for every pair of length and swap point, at double and half BPM and on a grid played by hand, and when it is `null`; grids rounded to whole milliseconds; grids that stop before the track does; grids played by hand; a mix that starts on an unfinished ramp; the fallbacks, with a track too short or a playhead too far for a longer mix, and a length whose fade would end between two beats of the new track; `chooseAutomix`. |
 | `src/store/useAutomix.test.tsx` | The controller against a scripted engine: load, arm once, played marks, a mix in the last 32 beats with a kick, a plan with the length and the low swap of the settings, a new plan when a setting changes before the start and none once the mix runs, the next mix, sending again with growing waits and the short wait after that, switching off before and during a mix, a track loaded by hand, a queue row dropped on the deck, a waiting track started by hand, a changed queue, entries that will not load, one track after the other in a single tick, the late start, a reset of the audio device, the next-track button. |
-| `src/app/App.automix.test.tsx` | The switch in the app: PLAY QUEUE and AutoMix exclude each other, BEAT SYNC goes off, a layout change switches it off, the end of a track on deck 1, a queue row dropped or double-clicked while deck 2 plays. |
+| `src/app/App.automix.test.tsx` | The switch in the app: Play Queue and AutoMix exclude each other, BEAT SYNC goes off, a layout change switches it off, the end of a track on deck 1, a queue row dropped or double-clicked while deck 2 plays. |
 | `src/views/player/PlayerAutomix.test.tsx` | The buttons, the disabled states, a deck that the engine starts and stops. |
 | `src/views/player/MixerStrip.test.tsx` | The handle follows the engine and sends nothing back; a move by hand wins over older ticks, and is not waited for longer than that. The same for the LOW button and `lowKill`; the flat channel the strip starts with counts as its own; a tick without `lowKill` changes nothing. |
 | `src/lib/preferences.test.ts` | The defaults of the `automix` settings; stored values that are not one of the stops; a stored swap point held below the mix length; the swap points each length offers. |

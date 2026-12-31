@@ -263,6 +263,7 @@ describe("queue restoration", () => {
       ...DEFAULT_SESSION,
       queueOpen: true,
       playQueue: true,
+      keepFlow: true,
       queue: [
         { id: "q-1", row: { id: "7", title: "One", artist: "A" }, played: true },
         { id: "q-2", row: { id: "7", title: "One", artist: "A" }, played: false },
@@ -273,11 +274,12 @@ describe("queue restoration", () => {
     const restored = sanitiseSession(JSON.parse(written));
     expect(restored.queueOpen).toBe(true);
     expect(restored.playQueue).toBe(true);
+    expect(restored.keepFlow).toBe(true);
     expect(restored.queue).toEqual(stored.queue);
   });
 
   it("starts with an empty queue, Play queue off and the panel closed", () => {
-    expect(sanitiseSession({})).toMatchObject({ queueOpen: false, queue: [], playQueue: false });
+    expect(sanitiseSession({})).toMatchObject({ queueOpen: false, queue: [], playQueue: false, keepFlow: false });
     expect(sanitiseSession({ queueOpen: "yes", queue: "x", playQueue: 1 })).toMatchObject({ queueOpen: false, queue: [], playQueue: false });
   });
 

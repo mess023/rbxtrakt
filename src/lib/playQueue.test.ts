@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RowDto } from "@/ipc/types";
 import {
-  clearPlayed, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, type QueueEntry,
+  clearPlayed, flowSeeds, flowWanted, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, type QueueEntry,
 } from "./playQueue";
 
 const row = (id: string) => ({ id, title: `Title ${id}`, artist: `Artist ${id}` }) as RowDto;
@@ -37,6 +37,21 @@ describe("queueRows", () => {
   it("clamps a drop point past either end", () => {
     expect(queueRows([entry("a")], [row("7")], 9).map((e) => e.row.id)).toEqual(["ta", "7"]);
     expect(queueRows([entry("a")], [row("7")], -1).map((e) => e.row.id)).toEqual(["7", "ta"]);
+  });
+});
+
+describe("Keep this flow going", () => {
+  it("wants tracks while fewer than five are unplayed", () => {
+    const five = ["a", "b", "c", "d", "e"].map((id) => entry(id));
+    expect(flowWanted([entry("x", true), ...five])).toBe(false);
+    expect(flowWanted(markPlayed(five, ["a"]))).toBe(true);
+    expect(flowWanted([])).toBe(true);
+  });
+
+  it("goes on from the last six tracks, played or not", () => {
+    const list = ["a", "b", "c", "d", "e", "f", "g"].map((id, at) => entry(id, at < 4));
+    expect(flowSeeds(list)).toEqual(["tb", "tc", "td", "te", "tf", "tg"]);
+    expect(flowSeeds(list.slice(0, 2))).toEqual(["ta", "tb"]);
   });
 });
 

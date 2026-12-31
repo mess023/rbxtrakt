@@ -105,6 +105,7 @@ import { useCommands } from "@/store/useCommands";
 import { keyMap } from "@/lib/keyPresets";
 import { WaveformDetail, type WaveformSourceOpening } from "./WaveformDetail";
 import { SimplePlayer } from "./SimplePlayer";
+import { RatingStars } from "@/components/RatingStars";
 import { JumpMenu } from "./JumpMenu";
 import { VocalStrip } from "./VocalStrip";
 import { useTrackCues } from "./useTrackCues";
@@ -295,6 +296,13 @@ export interface PlayerProps {
    * never comes here. Absent, the buttons are inert.
    */
   onSkipTrack?: ((direction: "previous" | "next", playing: boolean) => void) | undefined;
+  /**
+   * The loaded track's rating now. Beside `track`, which stays the row the
+   * deck was loaded with: a new row would load its cues and grid again.
+   */
+  rating?: number | undefined;
+  /** Rates the loaded track. Absent, the stars cannot be pressed. */
+  onRate?: ((id: string, stars: number) => void) | undefined;
   /**
    * Deck 1's Play queue switch: on, the end of a track loads and plays the
    * next unplayed track of the Queue panel. The button is drawn only with
@@ -927,7 +935,7 @@ export const Player = memo(function Player({
   bars: linkedBars, onBars, jumpSize: linkedJump, onJumpSize,
   publishSync, peerSync, isMaster = false, onMaster, synced = false, syncOn = synced, onSyncToggle, onStartPlaying, onMasterPlayback, onLoadedTrack,
   leaderBpmX100 = null, onPlayingBpm, onKeyShift, onGridNudge, publishGridFollow, readOnly = false,
-  drawing = false, playQueue = false, onPlayQueue, automix = false, onAutomix, syncLocked = false,
+  drawing = false, rating, onRate, playQueue = false, onPlayQueue, automix = false, onAutomix, syncLocked = false,
 }: PlayerProps) {
   const playback = usePlayback(track?.id ?? null, deck, false, loadIntent);
   useEffect(() => { onLoadedTrack?.(playback.loadedTrack); }, [onLoadedTrack, playback.loadedTrack]);
@@ -2393,6 +2401,15 @@ export const Player = memo(function Player({
     onDropTrack?.();
   };
 
+  /** The loaded track with the rating it has now, for what draws it. */
+  const rated = useMemo(() => (track && rating !== undefined ? { ...track, rating } : track), [track, rating]);
+  // Only the library's own tracks (numeric ids) have a rating to write.
+  const ratedId = track && !track.deviceSource && /^\d+$/.test(track.id) ? track.id : null;
+  const rate = useMemo(
+    () => (onRate && ratedId !== null ? (stars: number) => onRate(ratedId, stars) : undefined),
+    [onRate, ratedId],
+  );
+
   // Play queue and AutoMix: deck 1 only, in every layout that shows it.
   // Memoized so the memoized simple player and two-deck head keep their props
   // stable.
@@ -2408,7 +2425,7 @@ export const Player = memo(function Player({
           title={tip("Play queue: when a track ends, load and play the next unplayed track from the Queue panel.")}
           onClick={onPlayQueue}
         >
-          PLAY QUEUE
+          Play Queue
         </button>
       ) : null}
       {onAutomix ? (
@@ -2436,7 +2453,8 @@ export const Player = memo(function Player({
   if (simple) {
     return (
       <SimplePlayer
-        track={track}
+        track={rated}
+        onRate={rate}
         loadIntent={loadIntent}
         deck={deck}
         shell={shell}
@@ -2706,7 +2724,8 @@ export const Player = memo(function Player({
       <div className={styles.main}>
         {dual ? (
           <DualHead
-            track={track}
+            track={rated}
+            onRate={rate}
             positionSource={playback}
             total={total}
             sleeve={sleeve}
@@ -2730,6 +2749,7 @@ export const Player = memo(function Player({
           {track ? (
             <>
               <span className={styles.artist}>{track.artist}</span>
+              <RatingStars rating={rated?.rating ?? 0} onRate={rate} className={styles.stars} starClassName={styles.starIcon} />
               <TimeReadouts source={playback} total={total} classes={styles} />
               <div className={styles.keyControl}>
                 <KeyShift musicalKey={track.key} notation={keyNotationOf(viewPrefs)} shift={playback.keyShift}
@@ -3227,7 +3247,7 @@ export const Player = memo(function Player({
       </div>
       <aside className={styles.side} aria-label="Cue list">
         {panel === "info" ? (
-          <DeckInfo track={track} details={details} />
+          <DeckInfo track={rated} details={details} />
         ) : panel === "hotCue" ? (
           /* Eight slots, always: an empty one is a slot you can fill, and
              hiding it makes the list read as a shorter track. A row rather

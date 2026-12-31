@@ -2046,7 +2046,7 @@
   "Playlist name": "プレイリスト名",
   "Save": "保存",
   "Play queue": "キュー再生",
-  "PLAY QUEUE": "キュー再生",
+  "Play Queue": "キュー再生",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "キュー再生：トラックが終わると、キューパネルにある次の未再生トラックを読み込んで再生します。",
   "Those tracks could not be added to the queue.": "これらのトラックをキューに追加できませんでした。",
   "Saved the queue as {name}.": "キューを {name} として保存しました。",
@@ -2129,5 +2129,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "{name} という名前のリストがすでにあったため、プレイリストファイルを {copy} としてインポートしました。",
   "No playlist was made: none of the listed tracks could be found.": "プレイリストは作成されませんでした。リスト内のトラックが 1 つも見つかりません。",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "このフローを続ける",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "このフローを続ける: プレーヤーの再生中にキューの未再生トラックが 5 曲未満になると、コレクションから新しい 3 曲を追加します。キューの最後の 6 曲に合う曲、つまり同じジャンルで、平均 BPM の 5% 以内、共通の My Tag が 1 つ以上ある曲が選ばれます。",
+  "Keep this flow going found no other track that fits the end of the queue.": "このフローを続ける: キューの最後に合う曲はほかに見つかりませんでした。"
 }

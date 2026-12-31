@@ -28,6 +28,8 @@ function render(extra: Partial<QueuePanelProps> = {}) {
     onDropTracks: vi.fn(),
     onPlay: vi.fn(),
     onDragEntry: vi.fn(),
+    keepFlow: false,
+    onKeepFlow: vi.fn(),
     onSave: vi.fn(),
     readOnly: false,
     ...extra,
@@ -128,6 +130,15 @@ describe("QueuePanel", () => {
     window.removeEventListener("keydown", heard);
     expect(rows().map((row) => row.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
     expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("switches Keep this flow going, also with nothing in the queue", () => {
+    const props = render({ entries: [] });
+    expect(button("Keep this flow going").getAttribute("aria-pressed")).toBe("false");
+    act(() => { button("Keep this flow going").click(); });
+    expect(props.onKeepFlow).toHaveBeenCalledTimes(1);
+    render({ keepFlow: true });
+    expect(button("Keep this flow going").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("cannot save an empty queue or into a read-only library", () => {

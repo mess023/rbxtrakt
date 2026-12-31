@@ -39,7 +39,16 @@
 }
 .save:hover:not(:disabled) { border-color: var(--c-accent); }
 .save:disabled { color: var(--c-mytag-text-off); }
+.save[aria-pressed="true"] { background: var(--c-pad-active); border-color: var(--c-pad-active); color: var(--c-icon-on); }
 .save:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
+
+/* The switch under the heading, on the heading's ground. */
+.flow {
+  display: flex;
+  flex: none;
+  padding: 0 4px 4px var(--s-mytag-heading-x);
+  background: var(--c-mytag-heading);
+}
 
 .list {
   flex: 1;

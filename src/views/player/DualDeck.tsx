@@ -18,6 +18,7 @@ import type { GridEditorActions } from "./useGridEditor";
 import { memo, type ReactNode } from "react";
 
 import type { RowDto } from "@/ipc/types";
+import { RatingStars } from "@/components/RatingStars";
 import { LoopInIcon, LoopOutIcon, MagnifierMinusIcon, MagnifierPlusIcon } from "@/components/icons";
 import { LOOP_BEATS_MAX, LOOP_BEATS_MIN, loopBeatsLabel } from "@/lib/player";
 import { READ_ONLY_REASON } from "./useMemoryCues";
@@ -47,6 +48,8 @@ export interface DualHeadProps {
   syncLocked?: boolean;
   isMaster: boolean;
   onMaster: (() => void) | undefined;
+  /** Rates the loaded track. Absent, the stars cannot be pressed. */
+  onRate: ((stars: number) => void) | undefined;
   /** Deck 1's Play queue and AutoMix buttons, in the free cell above the readouts. */
   queueToggle?: ReactNode;
 }
@@ -60,7 +63,7 @@ export interface DualHeadProps {
  * it there, and the row itself is the same either way up.
  */
 export const DualHead = memo(function DualHead({
-  track, positionSource, total, sleeve, keyControl, bpmX100, baseBpmX100, onBpmChange, onBeatSync, synced, syncLocked = false, isMaster, onMaster, queueToggle,
+  track, positionSource, total, sleeve, keyControl, bpmX100, baseBpmX100, onBpmChange, onBeatSync, synced, syncLocked = false, isMaster, onMaster, onRate, queueToggle,
 }: DualHeadProps) {
   const tip = useTooltip();
   return (
@@ -70,9 +73,14 @@ export const DualHead = memo(function DualHead({
         <span className={styles.title} data-testid="player-title">
           {track ? track.title : ""}
         </span>
-        <span className={styles.artist} data-testid="player-artist">
-          {track ? track.artist : ""}
-        </span>
+        <div className={styles.artistRow}>
+          <span className={styles.artist} data-testid="player-artist">
+            {track ? track.artist : ""}
+          </span>
+          {track ? (
+            <RatingStars rating={track.rating} onRate={onRate} className={styles.stars} starClassName={styles.starIcon} />
+          ) : null}
+        </div>
       </div>
       <div className={styles.right}>
         <div className={styles.upper}>

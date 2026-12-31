@@ -104,6 +104,8 @@ export interface Session {
   queue: QueueEntry[];
   /** Deck 1's Play queue switch. */
   playQueue: boolean;
+  /** The Queue panel's Keep this flow going switch. */
+  keepFlow: boolean;
   /** The AutoMix switch: never on together with Play queue, or with one deck. */
   automix: boolean;
 }
@@ -172,6 +174,7 @@ export const DEFAULT_SESSION: Session = {
   queueWidth: null,
   queue: [],
   playQueue: false,
+  keepFlow: false,
   automix: false,
 };
 
@@ -304,6 +307,7 @@ export function sanitiseSession(value: unknown): Session {
     queueWidth: raw.queueWidth === null ? null : widthOrDefault(raw.queueWidth, 0) || null,
     queue: sanitiseQueue(raw.queue),
     playQueue: raw.playQueue === true,
+    keepFlow: raw.keepFlow === true,
     automix: raw.automix === true && raw.playQueue !== true && deckCount(asLayout(raw.layout)) > 1,
   };
 }

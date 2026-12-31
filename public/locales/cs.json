@@ -2038,7 +2038,7 @@
   "Playlist name": "Název seznamu skladeb",
   "Save": "Uložit",
   "Play queue": "Přehrávat frontu",
-  "PLAY QUEUE": "PŘEHRÁVAT FRONTU",
+  "Play Queue": "Přehrávat frontu",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Přehrávat frontu: když skladba skončí, načte a přehraje další nepřehranou skladbu z panelu Fronta.",
   "Those tracks could not be added to the queue.": "Tyto skladby nebylo možné přidat do fronty.",
   "Saved the queue as {name}.": "Fronta uložena jako {name}.",
@@ -2121,5 +2121,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Seznam s názvem {name} již existoval, proto byl soubor seznamu skladeb importován jako {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "Nebyl vytvořen žádný seznam skladeb: žádná z uvedených skladeb nebyla nalezena.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Udržet tento flow",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Udržet tento flow: dokud některý přehrávač hraje a ve frontě je méně než 5 nepřehraných skladeb, přidají se 3 nové z vaší kolekce. Hodí se k posledním 6 skladbám ve frontě: stejný žánr, do 5 % od jejich průměrného BPM a alespoň jeden společný My Tag.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Udržet tento flow: nebyla nalezena žádná další skladba, která se hodí ke konci fronty."
 }

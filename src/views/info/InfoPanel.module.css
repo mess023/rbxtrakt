@@ -280,7 +280,7 @@
 .input:disabled,
 .select:disabled,
 .comments:disabled,
-.star:disabled { color: var(--c-field-placeholder); }
+.stars > :disabled { color: var(--c-field-placeholder); }
 
 /* A field the writer will not take: drawn as the others, with the reason
    in its tooltip and its text a shade dimmer. */
@@ -330,16 +330,6 @@
   padding: 0 0 0 2px;
 }
 .starIcon { height: var(--s-info-star-h); }
-.star {
-  display: flex;
-  border: 0;
-  padding: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: default;
-}
-.star:not(:disabled):hover { color: var(--c-accent); }
 
 .checkRow {
   display: grid;

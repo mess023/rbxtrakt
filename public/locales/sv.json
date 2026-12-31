@@ -2035,7 +2035,7 @@
   "Playlist name": "Spellistans namn",
   "Save": "Spara",
   "Play queue": "Spela kö",
-  "PLAY QUEUE": "SPELA KÖ",
+  "Play Queue": "Spela kö",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Spela kö: när ett spår tar slut läses nästa ospelade spår från panelen Kö in och spelas.",
   "Those tracks could not be added to the queue.": "De spåren kunde inte läggas till i kön.",
   "Saved the queue as {name}.": "Kön sparades som {name}.",
@@ -2118,5 +2118,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Det fanns redan en lista med namnet {name}, så spellistfilen importerades som {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "Ingen spellista skapades: inget av de angivna spåren hittades.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Behåll det här flowet",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Behåll det här flowet: så länge en spelare spelar och färre än 5 spår i kön är ospelade läggs 3 nya till från din samling. De passar till köns 6 sista spår: samma genre, inom 5 % av deras genomsnittliga BPM och minst en gemensam My Tag.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Behåll det här flowet hittade inget annat spår som passar till slutet av kön."
 }

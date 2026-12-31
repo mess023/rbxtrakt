@@ -2039,7 +2039,7 @@
   "Playlist name": "Nom de la liste de lecture",
   "Save": "Enregistrer",
   "Play queue": "Lire la file d'attente",
-  "PLAY QUEUE": "LIRE LA FILE D'ATTENTE",
+  "Play Queue": "Lire la file d'attente",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Lire la file d'attente : à la fin d'un morceau, charge et lit le morceau non lu suivant du panneau File d'attente.",
   "Those tracks could not be added to the queue.": "Ces morceaux n'ont pas pu être ajoutés à la file d'attente.",
   "Saved the queue as {name}.": "File d'attente enregistrée sous {name}.",
@@ -2122,5 +2122,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Une liste nommée {name} existait déjà, le fichier de liste de lecture a donc été importé sous le nom {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "Aucune liste de lecture n'a été créée : aucun des morceaux répertoriés n'a été trouvé.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Garder ce flow",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Garder ce flow : tant qu'un lecteur joue et que moins de 5 morceaux de la file d'attente n'ont pas été lus, 3 nouveaux morceaux de votre collection sont ajoutés. Ils correspondent aux 6 derniers morceaux de la file : même genre, à moins de 5 % de leur BPM moyen et au moins un My Tag en commun.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Garder ce flow n'a trouvé aucun autre morceau qui corresponde à la fin de la file d'attente."
 }

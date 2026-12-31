@@ -2039,7 +2039,7 @@
   "Playlist name": "Nome della playlist",
   "Save": "Salva",
   "Play queue": "Riproduci coda",
-  "PLAY QUEUE": "RIPRODUCI CODA",
+  "Play Queue": "Riproduci coda",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Riproduci coda: quando un brano finisce, carica e riproduce il brano successivo non ancora riprodotto dal pannello Coda.",
   "Those tracks could not be added to the queue.": "Impossibile aggiungere quei brani alla coda.",
   "Saved the queue as {name}.": "Coda salvata come {name}.",
@@ -2122,5 +2122,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Esisteva già una lista chiamata {name}, quindi il file di playlist è stato importato come {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "Nessuna playlist creata: nessuno dei brani elencati è stato trovato.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Mantieni questo flow",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Mantieni questo flow: mentre un lettore suona e nella coda restano meno di 5 brani non riprodotti, ne vengono aggiunti 3 nuovi dalla tua collezione. Sono adatti agli ultimi 6 brani della coda: stesso genere, entro il 5% del loro BPM medio e almeno un My Tag in comune.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Mantieni questo flow non ha trovato altri brani adatti alla fine della coda."
 }

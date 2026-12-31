@@ -22,6 +22,7 @@ import { useShowWindowWhenReady } from "@/lib/windowReady";
 import { waveformKindOf } from "@/canvas";
 import { useAutoJoinLink } from "@/store/useAutoJoinLink";
 import { useEventCallback } from "@/store/useEventCallback";
+import { useDeckRatings } from "@/store/useDeckRatings";
 import { useCommands } from "@/store/useCommands";
 import { useReportWindow } from "@/store/useReportWindow";
 /**
@@ -88,7 +89,7 @@ import { RightRail } from "@/views/browser/RightRail";
 import { InfoSlot } from "@/views/info/InfoSlot";
 import { MyTagPanel } from "@/views/browser/MyTagPanel";
 import { QueuePanel } from "@/views/browser/QueuePanel";
-import { markPlayed, nextUnplayed, QUEUE_LIMIT, queueRows, type QueueEntry } from "@/lib/playQueue";
+import { FLOW_ADD, flowSeeds, flowWanted, markPlayed, nextUnplayed, QUEUE_LIMIT, queueRows, type QueueEntry } from "@/lib/playQueue";
 import { PAGE_SIZE } from "@/lib/rowCache";
 import { columnContextFor, useColumns, type ColumnContext } from "@/store/useColumns";
 import { useAutomix, type AutomixLoad } from "@/store/useAutomix";
@@ -307,6 +308,7 @@ function AppBody() {
   const [queueWidth, setQueueWidth] = useState<number | null>(restored.queueWidth);
   const [queue, setQueue] = useState<QueueEntry[]>(restored.queue);
   const [playQueue, setPlayQueue] = useState(restored.playQueue);
+  const [keepFlow, setKeepFlow] = useState(restored.keepFlow);
   // One of the two at most: both decide what the queue's next track does.
   const [automix, setAutomix] = useState(restored.automix);
   const togglePlayQueue = useCallback(() => {
@@ -1295,16 +1297,22 @@ function AppBody() {
     [refuse],
   );
 
-  /** Rates one track from the list, or the information panel's whole selection. */
+  const { ratings: deckRatings, show: showDeckRating, read: readDeckRatings } = useDeckRatings(playerTrack?.id ?? null, playerTrackB?.id ?? null);
+  /** Rates one track from the list or a deck, or the information panel's whole selection. */
   const rateTracks = useCallback(
     (ids: readonly string[], stars: number) => {
       if (ids.some(refuseLoose)) return;
       for (const id of ids) showPending(id, { rating: stars });
+      showDeckRating(ids, stars);
       void runEdit(stars === 0 ? "Rating cleared." : `Rated ${stars} of 5.`, (b) =>
-        b.edits.setTrackRating(ids, stars),
+        b.edits.setTrackRating(ids, stars).catch((error: unknown) => {
+          // Not written: the decks go back to the rating the track has.
+          void readDeckRatings();
+          throw error;
+        }),
       );
     },
-    [runEdit, showPending, refuseLoose],
+    [runEdit, showPending, showDeckRating, readDeckRatings, refuseLoose],
   );
   const rateTrack = useCallback((id: string, stars: number) => rateTracks([id], stars), [rateTracks]);
 
@@ -1964,6 +1972,41 @@ function AppBody() {
     setDraggedTracks(null);
     if (drag) addToQueue(drag, at);
   }, [draggedTracks, addToQueue]);
+
+  /**
+   * Keep this flow going: while a deck plays and few queued tracks are left
+   * unplayed, tracks that fit the end of the queue are added to it. An empty
+   * queue goes on from what the decks hold. Each change to the queue asks
+   * again, so a search that found nothing is repeated at the next track.
+   */
+  const [anyPlaying, setAnyPlaying] = useState(false);
+  const flowSearching = useRef(false);
+  const addToFlow = useEventCallback(async () => {
+    if (flowSearching.current) return;
+    flowSearching.current = true;
+    const loaded = [playerTrack, playerTrackB].flatMap((row) => row?.id ?? []);
+    try {
+      const rows = await (await getBackend()).flowTracks(
+        queue.length > 0 ? flowSeeds(queue) : loaded,
+        [...queue.map((entry) => entry.row.id), ...loaded],
+        FLOW_ADD,
+      );
+      flowSearching.current = false;
+      if (rows.length === 0) {
+        refuse(t("Keep this flow going found no other track that fits the end of the queue."));
+        return;
+      }
+      // One queued by hand while the search ran is not added a second time.
+      setQueue((list) => queueRows(list, rows.filter((row) => !list.some((entry) => entry.row.id === row.id)), list.length));
+    } catch (error) {
+      flowSearching.current = false;
+      refuse(error instanceof Error ? error.message : t("Those tracks could not be added to the queue."));
+    }
+  });
+  useEffect(() => {
+    if (keepFlow && anyPlaying && flowWanted(queue)) void addToFlow();
+  }, [keepFlow, anyPlaying, queue, addToFlow]);
+
   const playQueueEntry = useCallback((entry: QueueEntry) => { void playFromQueue(entry, true, true); }, [playFromQueue]);
 
   /**
@@ -1988,6 +2031,7 @@ function AppBody() {
       const off = backend.onDeckTick((tick) => {
         const ended = playedToEnd(before, tick.a);
         before = tick.a;
+        setAnyPlaying(tick.a.playing || tick.b.playing);
         if (ended) void trackEndedA();
       });
       if (live) stop = off;
@@ -3863,9 +3907,10 @@ function AppBody() {
       queueWidth,
       queue,
       playQueue,
+      keepFlow,
       automix,
     });
-  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queueWidth, queue, playQueue, automix]);
+  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queueWidth, queue, playQueue, keepFlow, automix]);
 
   // The last screen, handed to the table until the backend answers. Dropped as
   // soon as the library is up, so a stale row cannot outlive its replacement —
@@ -4023,6 +4068,8 @@ function AppBody() {
             loadIntent={loadIntents.a}
             drawing={playerTrack !== null && drawingIds.has(playerTrack.id)}
             onEject={ejectA}
+            rating={playerTrack ? deckRatings.get(playerTrack.id) : undefined}
+            onRate={readOnly ? undefined : rateTrack}
             onError={setPlayerError}
             onAnalyse={analyseOne}
             onExportTrack={exportDeckTrack}
@@ -4071,6 +4118,8 @@ function AppBody() {
               loadIntent={loadIntents.b}
               drawing={playerTrackB !== null && drawingIds.has(playerTrackB.id)}
               onEject={ejectB}
+              rating={playerTrackB ? deckRatings.get(playerTrackB.id) : undefined}
+              onRate={readOnly ? undefined : rateTrack}
               onAnalyse={analyseOne}
               onExportTrack={exportDeckTrack}
               devices={menuDevices}
@@ -4379,6 +4428,8 @@ function AppBody() {
               onDropTracks={addDraggedToQueue}
               onPlay={playQueueEntry}
               onDragEntry={setQueueDrag}
+              keepFlow={keepFlow}
+              onKeepFlow={() => setKeepFlow((on) => !on)}
               onSave={saveQueueAsPlaylist}
               readOnly={readOnly}
             />

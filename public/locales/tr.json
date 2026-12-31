@@ -2038,7 +2038,7 @@
   "Playlist name": "Çalma listesi adı",
   "Save": "Kaydet",
   "Play queue": "Sırayı çal",
-  "PLAY QUEUE": "SIRAYI ÇAL",
+  "Play Queue": "Sırayı çal",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Sırayı çal: bir parça bittiğinde Sıra panelindeki çalınmamış sonraki parça yüklenir ve çalınır.",
   "Those tracks could not be added to the queue.": "Bu parçalar sıraya eklenemedi.",
   "Saved the queue as {name}.": "Sıra {name} olarak kaydedildi.",
@@ -2121,5 +2121,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "{name} adlı bir liste zaten vardı, bu yüzden çalma listesi dosyası {copy} olarak içe aktarıldı.",
   "No playlist was made: none of the listed tracks could be found.": "Çalma listesi oluşturulmadı: listelenen parçaların hiçbiri bulunamadı.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Bu flow devam etsin",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Bu flow devam etsin: bir oynatıcı çalarken ve sırada çalınmamış 5'ten az parça varken koleksiyonunuzdan 3 yeni parça eklenir. Sıradaki son 6 parçaya uyarlar: aynı tür, ortalama BPM değerlerinin %5'i içinde ve en az bir ortak My Tag.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Bu flow devam etsin: sıranın sonuna uyan başka parça bulunamadı."
 }

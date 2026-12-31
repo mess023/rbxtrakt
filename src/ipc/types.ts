@@ -305,6 +305,14 @@ export interface Backend {
   playlistTreeSnapshot(): Promise<{ nodes: TreeNode[]; context: string | null }>;
   openView(spec: ViewSpec): Promise<ViewHandle>;
   fetchRows(viewId: number, offset: number, len: number, extraColumns?: readonly string[]): Promise<RowDto[]>;
+  /** The rating of each track now, 0 to 5; null for one the library does not hold. */
+  trackRatings(tracks: readonly string[]): Promise<(number | null)[]>;
+  /**
+   * At most `count` tracks that go on from `seeds`: in a genre of theirs,
+   * near their average BPM and sharing a My Tag, the most shared tags first.
+   * Tracks in `exclude` and tracks whose file is gone are left out.
+   */
+  flowTracks(seeds: readonly string[], exclude: readonly string[], count: number): Promise<RowDto[]>;
   /** Ids between two row indices inclusive; used for shift-click across unfetched rows. */
   viewIdsInRange(viewId: number, from: number, to: number): Promise<string[]>;
   /**

@@ -6,10 +6,15 @@
 //! opens as fast as a playlist does. The track itself is left out: it is
 //! related to nothing but itself.
 
+use std::cmp::Reverse;
+use std::collections::hash_map::RandomState;
+use std::collections::HashSet;
+use std::hash::BuildHasher;
+
 use crate::key::camelot_rank;
 use crate::smart::Date;
 use crate::view::RelatedCriterion;
-use crate::{Library, Row};
+use crate::{Library, Row, NO_ID};
 
 /// How far either side of the track's BPM `BPM + KEY` reaches, in percent.
 /// [OBS] rekordbox's `BPM + KEY` preset stores `"BPM": {"Type": 1, "Diff":
@@ -174,6 +179,45 @@ impl Library {
         }
     }
 
+    /// The rows that go on from `seeds`, for the queue's "Keep this flow
+    /// going": in a genre one of the seeds has, within [`BPM_DIFF_PERCENT`]
+    /// of the seeds' average BPM, and sharing a My Tag with one of them. What
+    /// no seed has — a genre, a BPM, a tag — is not asked for.
+    ///
+    /// The rows sharing the most tags come first, in a random order among
+    /// equals, so the same seeds do not always lead to the same tracks. The
+    /// seeds and `exclude` are left out.
+    #[must_use]
+    pub fn flow_rows(&self, seeds: &[Row], exclude: &[Row]) -> Vec<Row> {
+        // By folded name: two genre records may carry the same name.
+        let genre_of = |row: Row| self.genres.folded(self.genre.get(row as usize).copied().unwrap_or(NO_ID));
+        let bpm_of = |row: Row| self.bpm_x100.get(row as usize).copied().unwrap_or(0);
+        let genres: HashSet<&str> = seeds.iter().map(|&row| genre_of(row)).filter(|name| !name.is_empty()).collect();
+        let tags: HashSet<i32> = seeds.iter().flat_map(|&row| self.my_tag_keys(row as usize)).copied().collect();
+        let (sum, count) = seeds
+            .iter()
+            .map(|&row| u64::from(bpm_of(row)))
+            .filter(|&bpm| bpm > 0)
+            .fold((0_u64, 0_u64), |(sum, count), bpm| (sum + bpm, count + 1));
+        let average = u32::try_from(sum.checked_div(count).unwrap_or(0)).unwrap_or(0);
+        if genres.is_empty() && tags.is_empty() && average == 0 {
+            return Vec::new();
+        }
+        let left_out: HashSet<Row> = seeds.iter().chain(exclude).copied().collect();
+        let random = RandomState::new();
+        let mut fits: Vec<(Reverse<usize>, u64, Row)> = (0..u32::try_from(self.len()).unwrap_or(u32::MAX))
+            .filter(|&row| genres.is_empty() || genres.contains(genre_of(row)))
+            .filter(|&row| average == 0 || bpm_matches(average, bpm_of(row), BPM_DIFF_PERCENT, false))
+            .filter(|row| !left_out.contains(row))
+            .filter_map(|row| {
+                let shared = self.my_tag_keys(row as usize).iter().filter(|&tag| tags.contains(tag)).count();
+                (tags.is_empty() || shared > 0).then(|| (Reverse(shared), random.hash_one(row), row))
+            })
+            .collect();
+        fits.sort_unstable();
+        fits.into_iter().map(|(_, _, row)| row).collect()
+    }
+
     /// The tracks that came right after `track` in the history sessions,
     /// the most often first and, among equals, the one played that way
     /// most recently first. Sessions are in the histories' order, which is
@@ -263,6 +307,38 @@ mod tests {
             track(8, 18271, "Am"), // just past it
         ]);
         assert_eq!(lib.related_rows(0, RelatedCriterion::BpmAndKey), vec![1, 2, 3, 6]);
+    }
+
+    #[test]
+    fn the_flow_goes_on_in_the_genre_the_average_bpm_and_a_shared_tag() {
+        use crate::testing::{library_from, set_track_my_tags, TestTrack};
+        let track = |id: u64, genre: &'static str, bpm_x100: u32| TestTrack { id, genre, bpm_x100, ..TestTrack::default() };
+        let tracks = [
+            track(1, "House", 12800), // the seeds: 126 BPM on average
+            track(2, "house", 12400),
+            track(3, "House", 12600),
+            track(4, "House", 12600),
+            track(5, "Techno", 12600), // another genre
+            track(6, "House", 13300),  // past 5% of 126
+            track(7, "House", 12600),  // no tag
+            track(8, "House", 12600),  // already in the queue
+            track(9, "House", 0),      // no BPM
+        ];
+        let sorted = |mut rows: Vec<Row>| {
+            rows.sort_unstable();
+            rows
+        };
+        let mut lib = library_from(&tracks);
+        // Nobody tagged anything: genre and BPM decide.
+        assert_eq!(sorted(lib.flow_rows(&[0, 1], &[7])), vec![2, 3, 6]);
+        // Row 3 shares both tags of the seeds, row 2 one of them.
+        set_track_my_tags(&mut lib, vec![(0, 7), (1, 9), (2, 7), (3, 7), (3, 9), (4, 7), (5, 7), (7, 7), (8, 7)]);
+        assert_eq!(lib.flow_rows(&[0, 1], &[7]), vec![3, 2]);
+        // A seed without genre or BPM of its own asks for its tag alone.
+        let mut bare = library_from(&[track(1, "", 0), track(2, "Techno", 9000), track(3, "House", 12600)]);
+        set_track_my_tags(&mut bare, vec![(0, 7), (1, 7)]);
+        assert_eq!(bare.flow_rows(&[0], &[]), vec![1]);
+        assert_eq!(bare.flow_rows(&[], &[]).first(), None);
     }
 
     #[test]

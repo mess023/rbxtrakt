@@ -36,6 +36,23 @@ export function nextUnplayed(entries: readonly QueueEntry[]): QueueEntry | null 
   return entries.find((entry) => !entry.played) ?? null;
 }
 
+/** Keep this flow going adds tracks while fewer than this many are unplayed, */
+const FLOW_BELOW = 5;
+/** this many at a time, */
+export const FLOW_ADD = 3;
+/** that fit this many tracks at the end of the queue. */
+const FLOW_SEEDS = 6;
+
+/** Whether Keep this flow going has to add tracks. */
+export function flowWanted(entries: readonly QueueEntry[]): boolean {
+  return entries.filter((entry) => !entry.played).length < FLOW_BELOW;
+}
+
+/** The ids of the tracks the next ones have to fit: the last of the queue, played or not. */
+export function flowSeeds(entries: readonly QueueEntry[]): string[] {
+  return entries.slice(-FLOW_SEEDS).map((entry) => entry.row.id);
+}
+
 /**
  * `rows` as new, unplayed entries, inserted before index `at`: as many as fit
  * under `QUEUE_LIMIT`.

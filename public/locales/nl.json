@@ -2036,7 +2036,7 @@
   "Playlist name": "Naam afspeellijst",
   "Save": "Opslaan",
   "Play queue": "Wachtrij afspelen",
-  "PLAY QUEUE": "WACHTRIJ AFSPELEN",
+  "Play Queue": "Wachtrij afspelen",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Wachtrij afspelen: als een nummer eindigt, wordt het volgende niet-afgespeelde nummer uit het paneel Wachtrij geladen en afgespeeld.",
   "Those tracks could not be added to the queue.": "Die nummers konden niet aan de wachtrij worden toegevoegd.",
   "Saved the queue as {name}.": "Wachtrij opgeslagen als {name}.",
@@ -2119,5 +2119,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Er was al een lijst met de naam {name}, dus het afspeellijstbestand is geïmporteerd als {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "Er is geen afspeellijst gemaakt: geen van de nummers in het bestand is gevonden.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Deze flow vasthouden",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Deze flow vasthouden: zolang een speler speelt en minder dan 5 nummers in de wachtrij nog niet zijn afgespeeld, worden er 3 nieuwe uit je collectie toegevoegd. Ze passen bij de laatste 6 nummers in de wachtrij: hetzelfde genre, binnen 5% van hun gemiddelde BPM en minstens één My Tag gemeen.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Deze flow vasthouden heeft geen ander nummer gevonden dat bij het einde van de wachtrij past."
 }

@@ -3072,7 +3072,7 @@ test("the simple player is one strip, the way rekordbox draws it", async ({ page
   await expect(page.getByTestId("simple-player-artist")).not.toHaveText("");
   await expect(page.getByTestId("simple-player-key")).not.toHaveText("");
   await expect(page.getByTestId("simple-player-bpm")).toHaveText(/^\d+\.\d\d$/);
-  await expect(page.getByTestId("simple-player-stars").locator("svg")).toHaveCount(5);
+  await expect(page.getByTestId("simple-player-rating").locator("svg")).toHaveCount(5);
   const overview = page.getByTestId("simple-player-overview");
   await expect(overview).toHaveAttribute("role", "progressbar");
   // Four lettered badges and the memory cue's head beside the first.
@@ -3110,7 +3110,7 @@ test("the simple player is one strip, the way rekordbox draws it", async ({ page
   expect(wave?.height).toBeCloseTo(16.5, 0);
   expect((wave?.x ?? 0) - (box?.x ?? 0)).toBeCloseTo(119, 0);
   expect((wave?.y ?? 0) - (box?.y ?? 0)).toBeCloseTo(31, 0);
-  const rating = await strip.getByLabel("Rating").boundingBox();
+  const rating = await strip.getByTestId("simple-player-rating").boundingBox();
   expect(rating?.width).toBeCloseTo(206, 0);
   expect((box?.x ?? 0) + (box?.width ?? 0) - ((rating?.x ?? 0) + (rating?.width ?? 0))).toBeCloseTo(3, 0);
   // The overview stops 13pt short of the rating box; the readouts run to it.

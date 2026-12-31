@@ -247,7 +247,7 @@ jobs:
         shell: bash
         run: |
           failed=0
-          pnpm exec eslint src/lib/playQueue.ts src/lib/playQueue.test.ts src/views/browser/QueuePanel.tsx src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.tsx src/views/browser/RightRail.test.tsx src/components/icons.tsx src/views/player/DualDeck.tsx src/lib/splitter.ts src/lib/splitter.test.ts src/views/info/InfoSlot.tsx src/views/browser/TrackTable.addToQueue.test.tsx e2e/browser-chrome.spec.ts --max-warnings 0 || failed=1
+          pnpm exec eslint src/lib/playQueue.ts src/lib/playQueue.test.ts src/components/RatingStars.tsx src/store/useDeckRatings.ts src/views/browser/QueuePanel.tsx src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.tsx src/views/browser/RightRail.test.tsx src/components/icons.tsx src/views/player/DualDeck.tsx src/lib/splitter.ts src/lib/splitter.test.ts src/views/info/InfoSlot.tsx src/views/browser/TrackTable.addToQueue.test.tsx e2e/browser-chrome.spec.ts --max-warnings 0 || failed=1
           pnpm exec vitest run src/lib/playQueue.test.ts src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.test.tsx src/views/info/InfoSlot.test.tsx src/views/browser/TrackTable.addToQueue.test.tsx || failed=1
           exit "$failed"
 
@@ -316,7 +316,7 @@ jobs:
           cargo clippy --locked -p rbl-index -p rbl-db -p rbl-deck -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
-          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\](playlist_file|write)|tests[/\\]writes)|crates[/\\]rbl-deck[/\\][^:]+|src-tauri[/\\]src[/\\](all_duplicates|automix|buildup|commands|delete_files|drop_override|dto|last_played|lib|menu|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
+          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|related|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\](playlist_file|write)|tests[/\\]writes)|crates[/\\]rbl-deck[/\\][^:]+|src-tauri[/\\]src[/\\](all_duplicates|automix|buildup|commands|delete_files|drop_override|dto|last_played|lib|menu|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
           failed=0
           if grep -E "$touched" "$log"; then
             echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File, build-up sort, All Duplicates or AutoMix work touched."
@@ -387,6 +387,8 @@ jobs:
           check --config 'profile.dev.package.rbl-deck.opt-level=2' -p rbl-deck --test allocations -- an_automatic_mix || failed=1
           # The build-up sort: where the drop is, and the index's sort by it.
           check -p rbl-index --lib -- buildup:: || failed=1
+          # The queue's Keep this flow going, beside the Related Tracks.
+          check -p rbl-index --lib -- related:: || failed=1
           check -p rbl-index --test buildup || failed=1
           # The sort by a file's creation time, whose read on worker threads
           # the build-up sort now shares.

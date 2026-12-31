@@ -47,7 +47,7 @@ import { getBackend } from "@/ipc/client";
 import { DropOverride } from "./DropOverride";
 import { FIELD_LABEL } from "./fieldLabel";
 import type { Backend, RelatedPlaylist, RowDto, SelectionDetails, TrackDetails, TrackField, TrackLookups } from "@/ipc/types";
-import { RatingStar } from "@/components/RatingStar";
+import { RatingStars } from "@/components/RatingStars";
 import { useTranslation } from "@/i18n";
 import { tagWriteOptions } from "@/lib/tagWrite";
 import styles from "./InfoPanel.module.css";
@@ -469,7 +469,8 @@ function InfoForm({ view, lookups, readOnly, onRate, onComment, onEdit, colorOwn
           {field("playCount", { numeric: true })}
           <div className={styles.fieldBlock}>
             <span className={styles.formLabel}>Rating</span>
-            <Stars rating={view.rating} disabled={readOnly} onRate={(stars) => onRate(ids, stars)} />
+            <RatingStars rating={view.rating} onRate={readOnly ? undefined : (stars) => onRate(ids, stars)}
+              className={styles.stars} starClassName={styles.starIcon} />
           </div>
           <Check label="Allow to auto load HotCue on CDJ/XDJ" name="hotCueAutoLoad" checked={view.hotCueAutoLoad} />
           <Check label="Publish track information" name="publish" checked={view.publish} />
@@ -774,35 +775,6 @@ function CommentBox({
         }}
       />
     </div>
-  );
-}
-
-function Stars({
-  rating, disabled, onRate,
-}: {
-  rating: number;
-  disabled: boolean;
-  onRate: (stars: number) => void;
-}) {
-  return (
-    <span className={styles.stars} role="radiogroup" aria-label="Rating">
-      {[1, 2, 3, 4, 5].map((star) => (
-        <button
-          key={star}
-          type="button"
-          className={styles.star}
-          role="radio"
-          aria-checked={rating === star}
-          aria-label={`${star} of 5`}
-          disabled={disabled}
-          // Clicking the star already set clears the rating, which is how
-          // rekordbox behaves and the only way to get back to none.
-          onClick={() => onRate(rating === star ? 0 : star)}
-        >
-          <RatingStar lit={star <= rating} className={styles.starIcon} />
-        </button>
-      ))}
-    </span>
   );
 }
 

@@ -2,7 +2,7 @@
 
 [Documentation](../README.md)
 
-Line up tracks to play next on PLAYER 1. With **PLAY QUEUE** on, the end of
+Line up tracks to play next on PLAYER 1. With **Play Queue** on, the end of
 a track loads and plays the next track from the queue. With **AutoMix** on,
 the next track is mixed in on the other player instead. The queue is
 RBXport's own; rekordbox has no such panel.
@@ -34,20 +34,45 @@ and artist the track had when it was queued.
 The queue holds at most 1,000 tracks. If not every track fits, only the first
 tracks that do are added, in list order, and a note says how many were not.
 
-## PLAY QUEUE
+## Keep this flow going
 
-The **PLAY QUEUE** chip sits on PLAYER 1 in the 1 PLAYER, 2 PLAYER and SIMPLE
+Switch on **Keep this flow going** under the heading of the panel to have the
+queue fill itself. While a player plays and fewer than 5 rows are unplayed,
+RBXport adds 3 tracks from your collection at the end. It does so again each
+time fewer than 5 are left, until you stop the music or switch it off.
+
+A new track has to fit the last 6 tracks in the queue, played or not:
+
+| Looks at | A track fits when |
+| --- | --- |
+| Genre | Its genre is that of one of the 6. |
+| BPM | It is within 5% of the average BPM of the 6. At 126 BPM that is 120 to 132. |
+| My Tag | It has at least one My Tag in common with the 6. The tracks with the most tags in common come first; among equals the choice is random. |
+
+- What none of the 6 tracks has is not looked at. With no My Tag on any of
+  them, genre and BPM decide.
+- A track that is already in the queue or on a player is not added, and
+  neither is one whose file is gone.
+- With an empty queue, the tracks on the players are used instead of the
+  last 6.
+- If nothing fits, the status bar says so, and RBXport looks again when the
+  queue changes.
+- The switch only fills the queue. **Play Queue** or **AutoMix** plays it.
+
+## Play Queue
+
+The **Play Queue** chip sits on PLAYER 1 in the 1 PLAYER, 2 PLAYER and SIMPLE
 PLAYER layouts.
 
-| PLAY QUEUE | When the track on PLAYER 1 ends |
+| Play Queue | When the track on PLAYER 1 ends |
 | --- | --- |
 | On | The first unplayed row, top to bottom, loads on PLAYER 1 and plays. If no unplayed row is left, playback stops. This replaces the usual continuation with the next row of the track list. |
 | Off | The usual behavior, as without a queue. |
 
-A row that will not load is marked played too, and PLAY QUEUE moves on to the
+A row that will not load is marked played too, and Play Queue moves on to the
 next unplayed row. PLAYER 1 shows why the file would not open.
 
-With PLAY QUEUE on, the next-track button on PLAYER 1 also loads the first
+With Play Queue on, the next-track button on PLAYER 1 also loads the first
 unplayed row, and keeps the deck playing or paused as it was. The
 previous-track button still moves through the track list.
 
@@ -59,7 +84,7 @@ on the beat, while the crossfader and the tempo move over to it. How many
 beats that is, is the **mix length**: 32 beats (8 bars) unless you choose
 another one in the [settings](#settings).
 
-The **AutoMix** chip sits next to PLAY QUEUE. Only one of the two can be on:
+The **AutoMix** chip sits next to Play Queue. Only one of the two can be on:
 switching one on switches the other off.
 
 | Layout | AutoMix |
@@ -217,7 +242,7 @@ What you do by hand goes first.
 | Press the next-track button on PLAYER 1 while it plays | The next track starts at once on PLAYER 2, without a mix, and PLAYER 1 stops. With no next track, nothing happens. |
 | Press it while only PLAYER 2 plays | The track that waits on PLAYER 1 is passed over: its row is marked played and the next one is loaded. |
 | Press it during a mix | Nothing. |
-| Press it while no player plays, or both do without a mix | The first unplayed row loads on PLAYER 1, which stays paused or goes on playing, as with PLAY QUEUE. |
+| Press it while no player plays, or both do without a mix | The first unplayed row loads on PLAYER 1, which stays paused or goes on playing, as with Play Queue. |
 | Switch AutoMix off before the mix starts | No mix starts. The next track stays loaded and paused. |
 | Switch AutoMix off during a mix | That mix is finished, and no other follows. |
 | Choose another layout | AutoMix goes off, and PLAYER 2 is paused as usual. |
@@ -231,21 +256,21 @@ What you do by hand goes first.
 
 ## In FULL BROWSER
 
-FULL BROWSER draws no deck, so it has no PLAY QUEUE or AutoMix chip and
+FULL BROWSER draws no deck, so it has no Play Queue or AutoMix chip and
 nothing plays from the queue:
 
 - A double-click or Enter on a queue row only shows the note "Choose a layout
   with PLAYER 1 to play from the queue." No row is marked played.
-- With PLAY QUEUE on, nothing happens at the end of a track.
+- With Play Queue on, nothing happens at the end of a track.
 
 ## Played rows
 
 A row is marked **played**, drawn in grey, when it starts from the queue:
-through PLAY QUEUE, AutoMix, a double-click, Enter, or a drag onto PLAYER 1.
+through Play Queue, AutoMix, a double-click, Enter, or a drag onto PLAYER 1.
 A track that AutoMix has loaded but not started is not marked yet. A track
 loaded from a track list does not mark a queue row.
 
-Played rows stay in the queue. PLAY QUEUE and AutoMix skip them, but a
+Played rows stay in the queue. Play Queue and AutoMix skip them, but a
 double-click or a drag onto PLAYER 1 plays them again. In the right-click menu, **Mark as
 unplayed** takes the mark off the selected rows and **Clear played marks**
 takes it off every row.
@@ -265,6 +290,6 @@ library is read-only.
 
 ## After a restart
 
-RBXport remembers the queue, the played marks, the PLAY QUEUE and AutoMix
-switches, whether the Queue panel was open, and its width. The mix length and
+RBXport remembers the queue, the played marks, the Play Queue, AutoMix
+and Keep this flow going switches, whether the Queue panel was open, and its width. The mix length and
 the low swap are kept with the other Preferences.

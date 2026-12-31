@@ -2037,7 +2037,7 @@
   "Playlist name": "플레이리스트 이름",
   "Save": "저장",
   "Play queue": "대기열 재생",
-  "PLAY QUEUE": "대기열 재생",
+  "Play Queue": "대기열 재생",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "대기열 재생: 트랙이 끝나면 대기열 패널에서 재생하지 않은 다음 트랙을 불러와 재생합니다.",
   "Those tracks could not be added to the queue.": "해당 트랙을 대기열에 추가할 수 없습니다.",
   "Saved the queue as {name}.": "대기열을 {name}(으)로 저장했습니다.",
@@ -2120,5 +2120,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "{name}(이)라는 목록이 이미 있어서 플레이리스트 파일을 {copy}(으)로 가져왔습니다.",
   "No playlist was made: none of the listed tracks could be found.": "플레이리스트를 만들지 않았습니다. 목록에 있는 트랙을 하나도 찾을 수 없습니다.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "이 플로우 유지",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "이 플로우 유지: 플레이어가 재생 중이고 대기열에 재생하지 않은 트랙이 5개 미만이면 컬렉션에서 새 트랙 3개를 추가합니다. 대기열의 마지막 6개 트랙에 어울리는 트랙으로, 장르가 같고 평균 BPM의 5% 이내이며 공통 My Tag가 하나 이상 있습니다.",
+  "Keep this flow going found no other track that fits the end of the queue.": "이 플로우 유지: 대기열 끝부분에 어울리는 다른 트랙을 찾지 못했습니다."
 }

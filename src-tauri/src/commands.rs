@@ -317,6 +317,43 @@ pub async fn open_view(state: State<'_, Arc<AppState>>, spec: ViewSpecDto) -> Ap
     .await
 }
 
+/// The rating of each of `tracks` now, by id: what the decks draw, since the
+/// row a deck holds is the one it was loaded with. `None` for a track the
+/// library does not hold.
+#[tauri::command]
+pub async fn track_ratings(state: State<'_, Arc<AppState>>, tracks: Vec<String>) -> AppResult<Vec<Option<u8>>> {
+    let library = state.library()?;
+    blocking("track_ratings", move || {
+        let rating = |id: &String| library.rating.get(library.row_of(id)? as usize).copied();
+        Ok(tracks.iter().map(rating).collect())
+    })
+    .await
+}
+
+/// The queue's "Keep this flow going": at most `count` tracks that go on from
+/// `seeds` (see [`rbl_index::Library::flow_rows`]) and whose file is there.
+/// None of them is in `exclude`.
+#[tauri::command]
+pub async fn flow_tracks(
+    state: State<'_, Arc<AppState>>,
+    seeds: Vec<String>,
+    exclude: Vec<String>,
+    count: u32,
+) -> AppResult<Vec<RowDto>> {
+    let library = state.library()?;
+    blocking("flow_tracks", move || {
+        let rows = |ids: &[String]| ids.iter().filter_map(|id| library.row_of(id)).collect::<Vec<_>>();
+        let found: Vec<_> = library
+            .flow_rows(&rows(&seeds), &rows(&exclude))
+            .into_iter()
+            .filter(|&row| std::path::Path::new(library.folder_path.get(row as usize)).is_file())
+            .take(count.min(MAX_ROWS) as usize)
+            .collect();
+        Ok(rows_to_dto(&library, &found, 0))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn fetch_rows(
     state: State<'_, Arc<AppState>>,

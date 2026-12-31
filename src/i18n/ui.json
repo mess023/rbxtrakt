@@ -1977,7 +1977,7 @@
   "Playlist name",
   "Save",
   "Play queue",
-  "PLAY QUEUE",
+  "Play Queue",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.",
   "Those tracks could not be added to the queue.",
   "Saved the queue as {name}.",
@@ -2061,5 +2061,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.",
   "No playlist was made: none of the listed tracks could be found.",
   "m3u",
-  "pls"
+  "pls",
+  "Keep this flow going",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.",
+  "Keep this flow going found no other track that fits the end of the queue."
 ]

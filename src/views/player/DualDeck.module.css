@@ -61,7 +61,20 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
+/* The rating right of the artist: the artist is cut short before the stars
+   are, and the row stays the artist's 14px so the column keeps its height. */
+.artistRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+.stars { display: flex; flex: none; gap: 2px; color: var(--c-simple-dim); }
+.starIcon { height: 12px; }
 
 /* Two rows of three columns: the readouts fill the left of the second row
    with the key shift over them, KEY SYNC and BEAT SYNC take the two right

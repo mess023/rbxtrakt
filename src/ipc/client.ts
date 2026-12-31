@@ -287,6 +287,8 @@ async function realBackend(): Promise<Backend> {
     playlistTreeSnapshot: () => invoke("playlist_tree_snapshot"),
     openView: (spec) => invoke<ViewHandle>("open_view", { spec }),
     fetchRows: (viewId, offset, len, extraColumns) => invoke<RowDto[]>("fetch_rows", { viewId, offset, len, extraColumns }),
+    trackRatings: (tracks) => invoke<(number | null)[]>("track_ratings", { tracks }),
+    flowTracks: (seeds, exclude, count) => invoke<RowDto[]>("flow_tracks", { seeds, exclude, count }),
     viewIdsInRange: (viewId, from, to) => invoke<string[]>("view_ids_in_range", { viewId, from, to }),
     trackWaveform: async (trackId, kind, window) => {
       // Raw bytes rather than a JSON number array: the three-band detail tag

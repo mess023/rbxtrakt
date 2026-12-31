@@ -92,7 +92,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("has at most one of PLAY QUEUE and AutoMix on, and locks BEAT SYNC on both decks", async () => {
+it("has at most one of Play Queue and AutoMix on, and locks BEAT SYNC on both decks", async () => {
   await mount({});
   const press = (button: "onAutomix" | "onPlayQueue") => act(() => { player("a")[button]?.(); });
   const state = () => [player("a").playQueue, player("a").automix, player("a").syncLocked, player("b").syncLocked];
@@ -134,7 +134,7 @@ it("leaves the end of deck 1's track to AutoMix, which uses deck 2", async () =>
   expect(player("a").track).toBeNull();
 });
 
-it("goes on with the queue on deck 1 at the end of its track with PLAY QUEUE", async () => {
+it("goes on with the queue on deck 1 at the end of its track with Play Queue", async () => {
   const togglePlay = vi.fn();
   const off = registerDeck("a", {
     track: () => held.players.a?.track?.id ?? null, idle: () => false, playing: () => false, error: () => null, togglePlay,
@@ -198,4 +198,27 @@ it("lets a double-clicked queue row be heard: deck 1 starts, the crossfader come
   } finally {
     off();
   }
+});
+
+it("keeps the flow going: three fitting tracks whenever fewer than five are unplayed, while a deck plays", async () => {
+  let made = 0;
+  const flowTracks = vi.spyOn(backend, "flowTracks").mockImplementation((_seeds, _exclude, count) =>
+    Promise.resolve(Array.from({ length: count }, () => entry(String(200_000 + made++)).row)));
+  await mount({ keepFlow: true });
+  const listed = () => host.querySelectorAll('[role="option"]').length;
+  await tick({ playing: false });
+  expect(flowTracks).not.toHaveBeenCalled();
+  await tick({ playing: true });
+  expect(flowTracks).toHaveBeenCalledTimes(1);
+  expect(flowTracks).toHaveBeenLastCalledWith(["100000", "100001"], ["100000", "100001"], 3);
+  expect(listed()).toBe(5);
+  // Five are left: nothing more until one of them is played.
+  await tick({ playing: true, frames: 10 });
+  expect(flowTracks).toHaveBeenCalledTimes(1);
+  // One row taken out leaves four.
+  act(() => { queueRow("100000").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
+  act(() => { host.querySelector('[role="listbox"][aria-label="Queue"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
+  await settle();
+  expect(flowTracks).toHaveBeenCalledTimes(2);
+  expect(listed()).toBe(7);
 });

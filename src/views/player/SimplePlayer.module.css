@@ -362,7 +362,7 @@
 }
 /* 10pt of ink on a 16pt pitch: each star at the left of a cell of the pitch,
    so the first one's edge is the measured inset. */
-.stars > span {
+.stars > button {
   flex: none;
   width: var(--s-player-simple-star-pitch);
 }

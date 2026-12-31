@@ -376,6 +376,9 @@
   text-overflow: ellipsis;
   max-width: 240px;
 }
+/* The loaded track's rating, right of the artist. */
+.stars { display: flex; flex: none; gap: 2px; color: var(--c-text-dim); }
+.starIcon { height: 12px; }
 
 .remaining,
 .elapsed,
@@ -1094,7 +1097,7 @@
 .chip[data-on] { border-color: var(--c-pad-active); background: var(--c-pad-active); color: var(--c-icon-on); }
 .chip:hover:not(:disabled) { background: #243062; border-color: #999EB5; color: #fff; }
 .chip[data-on]:hover:not(:disabled) { background: #4a82ed; border-color: #4a82ed; }
-/* PLAY QUEUE and AutoMix are longer than AU, MA or Q. A longer translation is cut short;
+/* Play Queue and AutoMix are longer than AU, MA or Q. A longer translation is cut short;
    the tooltip has the whole of it. */
 .queueChip:disabled { color: var(--c-icon-off); }
 .queueChip {

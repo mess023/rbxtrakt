@@ -2042,7 +2042,7 @@
   "Playlist name": "Nome da lista de reprodução",
   "Save": "Salvar",
   "Play queue": "Tocar fila",
-  "PLAY QUEUE": "TOCAR FILA",
+  "Play Queue": "Tocar fila",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Tocar fila: quando uma faixa termina, carrega e toca a próxima faixa não tocada do painel Fila.",
   "Those tracks could not be added to the queue.": "Não foi possível adicionar essas faixas à fila.",
   "Saved the queue as {name}.": "Fila salva como {name}.",
@@ -2125,5 +2125,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Já existia uma lista chamada {name}, por isso o ficheiro de lista de reprodução foi importado como {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "Não foi criada nenhuma lista de reprodução: nenhuma das faixas indicadas foi encontrada.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Manter este flow",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Manter este flow: enquanto um leitor toca e há menos de 5 faixas por tocar na fila, são adicionadas 3 novas da sua coleção. Combinam com as últimas 6 faixas da fila: o mesmo género, a menos de 5% do BPM médio e pelo menos um My Tag em comum.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Manter este flow não encontrou mais nenhuma faixa que combine com o fim da fila."
 }

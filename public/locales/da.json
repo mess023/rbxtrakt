@@ -2033,7 +2033,7 @@
   "Playlist name": "Navn på afspilningsliste",
   "Save": "Gem",
   "Play queue": "Afspil kø",
-  "PLAY QUEUE": "AFSPIL KØ",
+  "Play Queue": "Afspil kø",
   "Play queue: when a track ends, load and play the next unplayed track from the Queue panel.": "Afspil kø: når et nummer slutter, indlæses og afspilles det næste ikke-afspillede nummer fra panelet Kø.",
   "Those tracks could not be added to the queue.": "Disse numre kunne ikke føjes til køen.",
   "Saved the queue as {name}.": "Køen er gemt som {name}.",
@@ -2116,5 +2116,8 @@
   "A list named {name} was already there, so the playlist file was imported as {copy}.": "Der fandtes allerede en liste med navnet {name}, så afspilningslistefilen blev importeret som {copy}.",
   "No playlist was made: none of the listed tracks could be found.": "Der blev ikke oprettet en afspilningsliste: ingen af de angivne numre blev fundet.",
   "m3u": "m3u",
-  "pls": "pls"
+  "pls": "pls",
+  "Keep this flow going": "Hold dette flow",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Hold dette flow: så længe en afspiller spiller, og færre end 5 numre i køen ikke er afspillet, tilføjes 3 nye fra din samling. De passer til de sidste 6 numre i køen: samme genre, inden for 5 % af deres gennemsnitlige BPM og mindst ét fælles My Tag.",
+  "Keep this flow going found no other track that fits the end of the queue.": "Hold dette flow fandt ikke andre numre, der passer til slutningen af køen."
 }

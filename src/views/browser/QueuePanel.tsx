@@ -12,6 +12,7 @@
  * - A row started on deck 1 from the queue is drawn grey (played) and stays;
  *   Play queue skips it. Mark as unplayed and Clear played marks undo that.
  * - Shuffle puts the unplayed rows in a random order.
+ * - Keep this flow going has the shell add fitting tracks when few are left.
  * - Save as playlist asks for a name and makes an ordinary playlist of every
  *   row, in this order.
  *
@@ -47,6 +48,9 @@ export interface QueuePanelProps {
   onPlay: (entry: QueueEntry) => void;
   /** A queue row is being dragged (its entry id), or no longer is (null). */
   onDragEntry: (id: string | null) => void;
+  /** Keep this flow going is on: the shell adds fitting tracks itself. */
+  keepFlow: boolean;
+  onKeepFlow: () => void;
   /** Saves every entry, in order, as a new playlist with this name. */
   onSave: (name: string) => void;
   /** The library cannot be written to, so no playlist can be made. */
@@ -54,7 +58,7 @@ export interface QueuePanelProps {
 }
 
 export function QueuePanel({
-  entries, onChange, dragging, onDropTracks, onPlay, onDragEntry, onSave, readOnly,
+  entries, onChange, dragging, onDropTracks, onPlay, onDragEntry, keepFlow, onKeepFlow, onSave, readOnly,
 }: QueuePanelProps) {
   const tip = useTooltip();
   const [selection, setSelection] = useState<SelectionState>(emptySelection);
@@ -176,6 +180,17 @@ export function QueuePanel({
           onClick={() => setNaming(true)}
         >
           Save as playlist
+        </button>
+      </div>
+      <div className={styles.flow}>
+        <button
+          type="button"
+          className={styles.save}
+          aria-pressed={keepFlow}
+          title={tip("Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.")}
+          onClick={onKeepFlow}
+        >
+          Keep this flow going
         </button>
       </div>
       <div
