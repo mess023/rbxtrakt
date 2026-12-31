@@ -11,8 +11,11 @@ export function KeyShift({ musicalKey, notation, shift, disabled, onChange }: {
   disabled: boolean;
   onChange: (shift: number) => void;
 }) {
-  // The stored label is shifted as it is, so it stays in the notation it has.
-  const shifted = transposeKey(notation === "database" ? musicalKey : writeKey(musicalKey, "classic"), shift);
+  // The stored label is shifted as it is, so a classic or a Camelot one stays
+  // that. Open Key is not read by `transposeKey`: it moves on as classic.
+  const classic = writeKey(musicalKey, "classic");
+  const stored = transposeKey(musicalKey, shift);
+  const shifted = notation === "database" && (stored !== musicalKey || shift % 12 === 0) ? stored : transposeKey(classic, shift);
   return (
     <div className={styles.keys} role="group" aria-label="Key shift">
       <button type="button" className={styles.key} aria-label="Key down a semitone"

@@ -200,6 +200,25 @@ it("lets a double-clicked queue row be heard: deck 1 starts, the crossfader come
   }
 });
 
+/** A library that can be written to, whose deletions are only noted down. */
+function writableLibrary(extra: string[] = []) {
+  const { onDeckTick } = backend;
+  localStorage.setItem("rbl.preferences", JSON.stringify({ advanced: { protectLibrary: false }, analysis: { auto: false } }));
+  backend = createMockBackend({ trackCount: 4, latencyMs: 0, writable: true });
+  backend.onDeckTick = onDeckTick;
+  held.backend = backend;
+  return vi.spyOn(backend.edits, "removeFromCollectionAndDeleteFiles")
+    .mockResolvedValue({ generation: 1, removed: 1 + extra.length, extra, deleted: ["C:/Fixture.mp3"], failed: [] });
+}
+function deleteWithFile(id: string) {
+  act(() => { queueRow(id).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
+  act(() => { queueRow(id).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  act(() => {
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === "Remove from Collection and Delete File")!.click();
+  });
+}
+
 it("deletes a queued track's file once confirmed: its deck stops at once and the next one plays", async () => {
   let playingId: string | null = null;
   const track = () => held.players.a?.track?.id ?? null;
@@ -207,17 +226,8 @@ it("deletes a queued track's file once confirmed: its deck stops at once and the
   const off = registerDeck("a", {
     track, idle: () => track() === null, playing, error: () => null, togglePlay: () => { playingId = playing() ? null : track(); },
   });
+  const removed = writableLibrary();
   const confirm = vi.spyOn(backend, "confirm").mockResolvedValue(false);
-  const removed = vi.spyOn(backend.edits, "removeFromCollectionAndDeleteFiles")
-    .mockResolvedValue({ generation: 1, removed: 1, extra: [], deleted: ["C:/Fixture.mp3"], failed: [] });
-  const deleteFirst = () => {
-    act(() => { queueRow("100000").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
-    act(() => { queueRow("100000").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
-    act(() => {
-      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-        .find((item) => item.textContent === "Remove from Collection and Delete File")!.click();
-    });
-  };
   try {
     await mount({});
     act(() => { queueRow("100000").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
@@ -225,13 +235,14 @@ it("deletes a queued track's file once confirmed: its deck stops at once and the
     await settle(150);
     expect(playingId).toBe("100000");
     // Not confirmed: nothing changes.
-    deleteFirst();
+    deleteWithFile("100000");
     await settle();
+    expect(confirm).toHaveBeenCalledTimes(1);
     expect(player("a").track?.id).toBe("100000");
     expect(queueRow("100000")).toBeDefined();
     expect(removed).not.toHaveBeenCalled();
     confirm.mockResolvedValue(true);
-    deleteFirst();
+    deleteWithFile("100000");
     await settle();
     await settle(150);
     expect(queueRow("100000")).toBeUndefined();
@@ -245,9 +256,9 @@ it("deletes a queued track's file once confirmed: its deck stops at once and the
 });
 
 it("stops a deleted track in FULL BROWSER too, where no player is drawn", async () => {
+  // The other queued track uses the same file.
+  writableLibrary(["100001"]);
   vi.spyOn(backend, "confirm").mockResolvedValue(true);
-  vi.spyOn(backend.edits, "removeFromCollectionAndDeleteFiles")
-    .mockResolvedValue({ generation: 1, removed: 1, extra: ["100001"], deleted: ["C:/Fixture.mp3"], failed: [] });
   const deckUnload = vi.spyOn(backend, "deckUnload");
   // The player goes away with the layout, and its controls with it.
   const off = registerDeck("a", {
@@ -265,15 +276,9 @@ it("stops a deleted track in FULL BROWSER too, where no player is drawn", async 
   act(() => {
     [...host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((item) => item.textContent === "FULL BROWSER")!.click();
   });
-  act(() => { queueRow("100000").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
-  act(() => { queueRow("100000").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
-  act(() => {
-    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-      .find((item) => item.textContent === "Remove from Collection and Delete File")!.click();
-  });
+  deleteWithFile("100000");
   await settle(150);
   expect(deckUnload).toHaveBeenCalledWith("a");
-  // The other track on that file went along.
   expect(host.querySelectorAll('[role="option"]')).toHaveLength(0);
 });
 
