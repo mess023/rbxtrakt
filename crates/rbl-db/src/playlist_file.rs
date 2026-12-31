@@ -134,8 +134,8 @@ mod tests {
         let text = "[playlist]\nFile10=ten.mp3\nTitle10=Ten\nfile2=two=2.mp3\nFile1=one.mp3\nLength1=-1\n\
                     NumberOfEntries=3\nVersion=2\n";
         let (dir, list) = read_as("set.pls", text.as_bytes());
-        assert_eq!(list.files, [dir.join("one.mp3"), dir.join("two=2.mp3"), dir.join("ten.mp3")]);
-        assert!(list.remote.is_empty());
+        let files = vec![dir.join("one.mp3"), dir.join("two=2.mp3"), dir.join("ten.mp3")];
+        assert_eq!(list, PlaylistFile { files, remote: Vec::new() });
     }
 
     #[test]
