@@ -68,17 +68,22 @@ async function mount(session: Partial<Session>) {
 const queueRow = (id: string) =>
   [...host.querySelectorAll<HTMLElement>('[role="option"]')].find((row) => row.textContent?.includes(`Fixture ${id}`))!;
 
+/** The app's backend from here on, with the ticks `tick` sends. */
+function takeBackend(next: Backend) {
+  next.onDeckTick = (listener) => {
+    tickListeners.add(listener);
+    return () => { tickListeners.delete(listener); };
+  };
+  backend = next;
+  held.backend = next;
+}
+
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   tickListeners = new Set();
-  backend = createMockBackend({ trackCount: 4, latencyMs: 0 });
-  backend.onDeckTick = (listener) => {
-    tickListeners.add(listener);
-    return () => { tickListeners.delete(listener); };
-  };
-  held.backend = backend;
+  takeBackend(createMockBackend({ trackCount: 4, latencyMs: 0 }));
   held.players = {};
   host = document.createElement("div");
   document.body.append(host);
@@ -202,11 +207,8 @@ it("lets a double-clicked queue row be heard: deck 1 starts, the crossfader come
 
 /** A library that can be written to, whose deletions are only noted down. */
 function writableLibrary(extra: string[] = []) {
-  const { onDeckTick } = backend;
   localStorage.setItem("rbl.preferences", JSON.stringify({ advanced: { protectLibrary: false }, analysis: { auto: false } }));
-  backend = createMockBackend({ trackCount: 4, latencyMs: 0, writable: true });
-  backend.onDeckTick = onDeckTick;
-  held.backend = backend;
+  takeBackend(createMockBackend({ trackCount: 4, latencyMs: 0, writable: true }));
   return vi.spyOn(backend.edits, "removeFromCollectionAndDeleteFiles")
     .mockResolvedValue({ generation: 1, removed: 1 + extra.length, extra, deleted: ["C:/Fixture.mp3"], failed: [] });
 }
