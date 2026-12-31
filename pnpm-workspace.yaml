@@ -1,3 +1,9 @@
 allowBuilds:
   '@sentry/cli': set this to true or false
   esbuild: set this to true or false
+
+# The build works without the install scripts of these packages, so pnpm skips
+# them on purpose and does not warn about it.
+ignoredBuiltDependencies:
+  - '@sentry/cli'
+  - esbuild

@@ -37,7 +37,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+      # pnpm at the version package.json pins. Not pnpm/action-setup: on
+      # Windows its newest release starts node in a way Node.js deprecates
+      # (DEP0190), which put a warning in every run.
+      - name: Install pnpm
+        shell: bash
+        run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
       - uses: actions/setup-node@v7
         with:
