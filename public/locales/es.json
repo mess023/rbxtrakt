@@ -2118,5 +2118,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "Cambio de bajos: la siguiente pista entra con su banda de bajos cortada (kill). En el punto de cambio se activan sus bajos y se cortan los de la pista que está sonando hasta el final de la mezcla, de modo que nunca suenen dos líneas de bajo a la vez. El punto de cambio siempre está antes del final de la mezcla.",
   "Swap the low band during the mix": "Cambiar la banda de bajos durante la mezcla",
   "Swap after {count} beats": "Cambio tras {count} tiempos",
-  "Low swap point": "Punto de cambio de bajos"
+  "Low swap point": "Punto de cambio de bajos",
+  "Import playlist files (m3u, m3u8, pls)…": "Importar archivos de lista de reproducción (m3u, m3u8, pls)…",
+  "Importing playlist files…": "Importando archivos de lista de reproducción…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "Ya había una lista llamada {name}, así que el archivo de lista de reproducción se importó como {copy}.",
+  "No playlist was made: none of the listed tracks could be found.": "No se creó ninguna lista de reproducción: no se encontró ninguna de las pistas indicadas.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

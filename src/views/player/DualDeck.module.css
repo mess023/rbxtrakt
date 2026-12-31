@@ -63,9 +63,9 @@
   text-overflow: ellipsis;
 }
 
-/* Two rows of three columns: the readouts fill the left of the second row,
-   KEY SYNC and BEAT SYNC take the two right columns of the first, and the key
-   shift and MASTER sit under them. */
+/* Two rows of three columns: the readouts fill the left of the second row
+   with the key shift over them, KEY SYNC and BEAT SYNC take the two right
+   columns of the first, and MASTER sits under BEAT SYNC. */
 .right {
   display: grid;
   grid-template-columns: auto var(--s-player-dual-sync-w) var(--s-player-dual-sync-w);
@@ -75,14 +75,14 @@
   align-items: stretch;
   flex: none;
 }
-.readouts { grid-row: 2; grid-column: 1; }
+.readouts { grid-row: 2; grid-column: 1; justify-self: end; }
 .syncButton:nth-of-type(1) { grid-row: 1; grid-column: 2; }
 .syncButton:nth-of-type(2) { grid-row: 1; grid-column: 3; }
-.keyShift { grid-row: 2; grid-column: 2; }
 .masterButton { grid-row: 2; grid-column: 3; }
-/* Deck 1's Play queue and AutoMix buttons, in the cell above the readouts that
-   the capture leaves empty. Not rekordbox's. */
-.queue {
+/* The key shift, with deck 1's Play queue and AutoMix buttons (not
+   rekordbox's) before it. The key shift is wider than a sync button's column,
+   so it must stay in this one: in KEY SYNC's it runs under MASTER. */
+.upper {
   grid-row: 1;
   grid-column: 1;
   justify-self: end;
@@ -91,7 +91,7 @@
   align-items: center;
   margin-right: var(--s-player-dual-readout-gap);
 }
-.queue > button { height: 100%; }
+.upper > button { height: 100%; }
 
 /* Hairline-separated cells, each with a hairline at its left and the text
    padded in from it; the group ends a measured gap short of the key shift. */
@@ -146,28 +146,6 @@
   border-color: var(--c-pad-active);
   color: var(--c-icon-on);
 }
-
-.keyShift {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--f-size-sm);
-  font-weight: 700;
-  color: var(--c-text);
-}
-.shiftStep {
-  border: 0;
-  background: none;
-  color: var(--c-text);
-  font: inherit;
-  font-size: var(--f-size-ui);
-  line-height: 1;
-  padding: 0;
-  cursor: default;
-}
-.shiftStep:disabled { color: var(--c-text); }
-.shiftKey { min-width: 0; }
-.shiftAmount { font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------- control row */
 

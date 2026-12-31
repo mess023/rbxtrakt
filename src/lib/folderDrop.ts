@@ -1,5 +1,6 @@
 import { getBackend } from "@/ipc/client";
 import { TREE_ROOT, type Backend } from "@/ipc/types";
+import { PLAYLIST_FILE } from "@/lib/playlistFile";
 import type { FolderDropClash } from "@/lib/preferences";
 
 type Translate = (text: string, values?: Readonly<Record<string, string | number>>) => string;
@@ -61,6 +62,9 @@ export interface FolderClashPolicy {
  * for an answer leaves that folder untouched too. `progress` hears how many
  * folders are done after each.
  *
+ * A playlist file (m3u, m3u8 or pls) goes the same way as a folder: a
+ * playlist named after it, holding the tracks it lists.
+ *
  * Kept out of `App` so the initial bundle does not carry it.
  */
 export async function importFolderDrop(
@@ -73,7 +77,7 @@ export async function importFolderDrop(
   progress: (done: number) => void = () => undefined,
 ): Promise<FolderDropResult> {
   const made: string[] = [];
-  const renamed: { name: string; copy: string }[] = [];
+  const renamed: { name: string; copy: string; file: boolean }[] = [];
   const replaced: { name: string; lists: number; tracks: number }[] = [];
   const tracks: { id: string; title: string }[] = [];
   let folders = 0;
@@ -109,7 +113,7 @@ export async function importFolderDrop(
       }
       if (result.playlist) {
         made.push(result.renamed ?? result.name);
-        if (result.renamed) renamed.push({ name: result.name, copy: result.renamed });
+        if (result.renamed) renamed.push({ name: result.name, copy: result.renamed, file: PLAYLIST_FILE.test(path) });
         if (result.replaced) replaced.push({ name: result.name, ...result.replaced });
       }
       tracks.push(...result.tracks);
@@ -123,7 +127,9 @@ export async function importFolderDrop(
     return { message: t("Drop folders onto Playlists or a playlist folder to make playlists of them."), refused: true, tracks };
   }
   const copies = renamed
-    .map(({ name, copy }) => ` ${t("A list named {name} was already there, so the folder was imported as {copy}.", { name, copy })}`)
+    .map(({ name, copy, file }) => ` ${file
+      ? t("A list named {name} was already there, so the playlist file was imported as {copy}.", { name, copy })
+      : t("A list named {name} was already there, so the folder was imported as {copy}.", { name, copy })}`)
     .join("");
   const replacements = replaced
     .map(({ name, lists, tracks }) => ` ${t(
@@ -135,8 +141,11 @@ export async function importFolderDrop(
   const tail = skipped.length === 0
     ? ""
     : ` ${skipped.length === 1 ? t("1 file skipped.") : t("{count} files skipped.", { count: skipped.length })} ${skipped[0]}.`;
+  const nothing = paths.every((path) => PLAYLIST_FILE.test(path))
+    ? t("No playlist was made: none of the listed tracks could be found.")
+    : t("No playlist was made: the folders hold no audio files.");
   const message = made.length === 0
-    ? `${kept > 0 || signal?.aborted ? t("No playlist was made.") : t("No playlist was made: the folders hold no audio files.")}${tail}`
+    ? `${kept > 0 || signal?.aborted ? t("No playlist was made.") : nothing}${tail}`
     : `${t("Made playlists: {names}.", { names: made.join(", ") })}${replacements}${copies}${tail}`;
   return { message, refused: false, tracks };
 }

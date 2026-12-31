@@ -9,7 +9,7 @@ import { SearchField } from "@/components/SearchField";
 import { TREE_SEARCH_OPTIONS } from "@/lib/search";
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { TREE_ROOT, type TreeNode } from "@/ipc/types";
+import { TREE_ROOT, type PlaylistFileFormat, type TreeNode } from "@/ipc/types";
 import styles from "./TreeView.module.css";
 import { DeviceIcon, EjectIcon, FolderIcon, HistoryIcon, ListIcon, NoteIcon, SmartListIcon } from "@/components/icons";
 import { ContextMenu } from "@/components/ContextMenu";
@@ -406,8 +406,10 @@ export interface TreeViewProps {
   onExport?: (node: TreeNode, path: string) => void;
   /** The sticks Export Playlist and Export Folder list, by mount path. */
   exportDevices?: readonly MenuTarget[];
-  /** Export a playlist to a file: an m3u8 or rekordbox's tab-separated txt. */
-  onExportFile?: (node: TreeNode, format: "m3u8" | "txt") => void;
+  /** Export a playlist to a file: a playlist format or rekordbox's tab-separated txt. */
+  onExportFile?: (node: TreeNode, format: PlaylistFileFormat) => void;
+  /** Import playlist files into the Playlists heading or a folder. */
+  onImportPlaylistFiles?: (parent: TreeNode) => void;
   /** Import an Explorer folder as a named playlist under Playlists. */
   onImportFolderPlaylist?: (node: TreeNode) => void;
   /** Create, delete and rename, which the shell owns because they write. */
@@ -492,7 +494,7 @@ export interface TreeViewProps {
 
 export const TreeView = memo(function TreeView({
   nodes, selectedId, side = "main", onSelect, dragging, canDropToDevicePlaylists, onDropTracks, onDropDeviceTracks,
-  onDropFiles, onExport, exportDevices, onExportFile, onImportFolderPlaylist,
+  onDropFiles, onExport, exportDevices, onExportFile, onImportFolderPlaylist, onImportPlaylistFiles,
   draggingToDevice = false, onDropTracksOnDevice,
   onCreatePlaylist, onCreateFolder, onDeleteNode, onRenameNode, onMoveNode, readOnly = false,
   onExpand, showCounts = false, onOpenSync,
@@ -913,6 +915,15 @@ export const TreeView = memo(function TreeView({
             switch (action) {
               case "exportM3u8":
                 onExportFile?.(menu.node, "m3u8");
+                break;
+              case "exportM3u":
+                onExportFile?.(menu.node, "m3u");
+                break;
+              case "exportPls":
+                onExportFile?.(menu.node, "pls");
+                break;
+              case "importPlaylistFiles":
+                onImportPlaylistFiles?.(menu.node);
                 break;
               case "exportTxt":
                 onExportFile?.(menu.node, "txt");

@@ -2114,5 +2114,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "Basszuscsere: a következő szám lenémított mély sávval (kill) érkezik. A cserepontnál a basszusa bekapcsol, a szóló szám basszusa pedig a keverés végéig elnémul, így soha nem szól egyszerre két basszusmenet. A cserepont mindig a keverés vége előtt van.",
   "Swap the low band during the mix": "Mély sáv cseréje keverés közben",
   "Swap after {count} beats": "Csere {count} ütem után",
-  "Low swap point": "Basszuscsere pontja"
+  "Low swap point": "Basszuscsere pontja",
+  "Import playlist files (m3u, m3u8, pls)…": "Lejátszási lista fájlok importálása (m3u, m3u8, pls)…",
+  "Importing playlist files…": "Lejátszási lista fájlok importálása folyamatban…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "Már létezett {name} nevű lista, ezért a lejátszási lista fájl {copy} néven lett importálva.",
+  "No playlist was made: none of the listed tracks could be found.": "Nem jött létre lejátszási lista: a felsorolt számok egyike sem található.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

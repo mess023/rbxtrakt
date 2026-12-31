@@ -2116,5 +2116,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "Εναλλαγή χαμηλών: το επόμενο κομμάτι μπαίνει με τη ζώνη των χαμηλών κομμένη (kill). Στο σημείο εναλλαγής τα χαμηλά του ανοίγουν και τα χαμηλά του κομματιού που παίζει κόβονται μέχρι το τέλος του μιξ, ώστε να μην ακούγονται ποτέ δύο μπασογραμμές μαζί. Το σημείο εναλλαγής είναι πάντα πριν από το τέλος του μιξ.",
   "Swap the low band during the mix": "Εναλλαγή της ζώνης των χαμηλών κατά τη διάρκεια του μιξ",
   "Swap after {count} beats": "Εναλλαγή μετά από {count} beat",
-  "Low swap point": "Σημείο εναλλαγής χαμηλών"
+  "Low swap point": "Σημείο εναλλαγής χαμηλών",
+  "Import playlist files (m3u, m3u8, pls)…": "Εισαγωγή αρχείων λίστας αναπαραγωγής (m3u, m3u8, pls)…",
+  "Importing playlist files…": "Γίνεται εισαγωγή αρχείων λίστας αναπαραγωγής…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "Υπήρχε ήδη λίστα με το όνομα {name}, οπότε το αρχείο λίστας αναπαραγωγής εισήχθη ως {copy}.",
+  "No playlist was made: none of the listed tracks could be found.": "Δεν δημιουργήθηκε λίστα αναπαραγωγής: δεν βρέθηκε κανένα από τα κομμάτια της λίστας.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

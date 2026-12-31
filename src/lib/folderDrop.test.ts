@@ -151,6 +151,19 @@ describe("importFolderDrop", () => {
     expect(seen).toEqual([1, 2]);
   });
 
+  it("speaks of the file, not of a folder, when playlist files were imported", async () => {
+    const copied = await importFolderDrop({ importFolderPlaylist: vi.fn((path: string) =>
+      Promise.resolve(report("Old", { playlist: `id-${path}`, renamed: "Old (1)" }))) }, "root", ["C:/x/Old.m3u8"], t, policy("copy"));
+    expect(copied.message).toBe(
+      "Made playlists: Old (1). A list named Old was already there, so the playlist file was imported as Old (1).",
+    );
+    const lost = await importFolderDrop({ importFolderPlaylist: vi.fn(() =>
+      Promise.resolve(report("Lost", { skipped: ["a.mp3: the file was not found"] }))) }, "root", ["Lost.PLS"], t, policy("copy"));
+    expect(lost.message).toBe(
+      "No playlist was made: none of the listed tracks could be found. 1 file skipped. a.mp3: the file was not found.",
+    );
+  });
+
   it("refuses a drop with no folder", async () => {
     const loose = await importFolderDrop({
       importFolderPlaylist: (path) => Promise.resolve(report(path, { folder: false })),

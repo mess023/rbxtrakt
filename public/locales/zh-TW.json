@@ -2119,5 +2119,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "低頻切換：下一首曲目進入時其低頻段被切除（kill）。到達切換點時，它的低頻開啟，正在播放曲目的低頻則被切除，直到混音結束，這樣兩條貝斯線不會同時發聲。切換點一律在混音結束之前。",
   "Swap the low band during the mix": "混音期間切換低頻段",
   "Swap after {count} beats": "{count} 拍後切換",
-  "Low swap point": "低頻切換點"
+  "Low swap point": "低頻切換點",
+  "Import playlist files (m3u, m3u8, pls)…": "匯入播放清單檔案 (m3u, m3u8, pls)…",
+  "Importing playlist files…": "正在匯入播放清單檔案…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "已有名為 {name} 的清單，因此該播放清單檔案已以 {copy} 匯入。",
+  "No playlist was made: none of the listed tracks could be found.": "未建立播放清單：找不到檔案中列出的任何曲目。",
+  "m3u": "m3u",
+  "pls": "pls"
 }

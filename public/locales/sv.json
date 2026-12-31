@@ -2112,5 +2112,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "Basbyte: nästa spår kommer in med det låga bandet avstängt (kill). Vid bytespunkten slås dess bas på och basen i spåret som spelas stängs av till mixens slut, så att två basgångar aldrig hörs samtidigt. Bytespunkten ligger alltid före mixens slut.",
   "Swap the low band during the mix": "Byt det låga bandet under mixen",
   "Swap after {count} beats": "Byte efter {count} beats",
-  "Low swap point": "Bytespunkt för basen"
+  "Low swap point": "Bytespunkt för basen",
+  "Import playlist files (m3u, m3u8, pls)…": "Importera spellistfiler (m3u, m3u8, pls)…",
+  "Importing playlist files…": "Importerar spellistfiler…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "Det fanns redan en lista med namnet {name}, så spellistfilen importerades som {copy}.",
+  "No playlist was made: none of the listed tracks could be found.": "Ingen spellista skapades: inget av de angivna spåren hittades.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

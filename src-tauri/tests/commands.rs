@@ -4317,6 +4317,50 @@ fn a_folder_dropped_on_the_playlists_root_becomes_a_playlist() {
     assert_eq!(loose.playlist, None);
 }
 
+/// A playlist file of another app becomes a playlist named after it, in the
+/// file's order: new files are imported, a file that is gone and a stream are
+/// skipped, and exporting the playlist writes a file that reads back the same.
+#[test]
+fn a_playlist_file_becomes_a_playlist_and_exports_to_one() {
+    let s = shell();
+    let dir = s._dir.path().join("Exported");
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    write_wav(&dir.join("b.wav"), 1);
+    write_wav(&dir.join("sub/a.wav"), 1);
+    let file = dir.join("Late Set.m3u8");
+    std::fs::write(&file, "#EXTM3U\nb.wav\ngone.wav\nhttps://radio.example/live\nsub/a.wav\n").unwrap();
+    let import = |path: &std::path::Path| {
+        run(commands::import_folder_playlist(
+            s.handle(), s.state(), path.display().to_string(), ROOT.into(), None, None, None,
+        ))
+        .unwrap()
+    };
+
+    let report = import(&file);
+    assert!(report.folder);
+    assert_eq!((report.name.as_str(), report.imported, report.skipped.len()), ("Late Set", 2, 2));
+    let playlist = report.playlist.unwrap();
+    let titles = |id: &str| s.playlist_rows(id).into_iter().map(|r| r.title).collect::<Vec<_>>();
+    assert_eq!(titles(&playlist), ["b", "a"]);
+
+    for format in ["m3u8", "m3u", "pls"] {
+        let out = dir.join(format!("Back {format}.{format}"));
+        let written = run(commands::export_playlist_file(
+            s.state(), playlist.clone(), out.display().to_string(), format.into(), None,
+        ))
+        .unwrap();
+        assert_eq!(written, 2, "{format}");
+        let back = import(&out);
+        assert_eq!((back.imported, back.existing), (0, 2), "{format}");
+        assert_eq!(titles(&back.playlist.unwrap()), ["b", "a"], "{format}");
+    }
+
+    let lost = dir.join("Lost.pls");
+    std::fs::write(&lost, "[playlist]\nFile1=nowhere.mp3\n").unwrap();
+    let nothing = import(&lost);
+    assert_eq!((nothing.playlist, nothing.skipped.len()), (None, 1));
+}
+
 /// Track › the information panel's "Playlists" row: every playlist (and
 /// intelligent playlist) a track is in, with the folders above each spelled
 /// out as a path, ordered by path then name. A track in no playlist lists

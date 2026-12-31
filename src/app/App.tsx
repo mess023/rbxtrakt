@@ -6,6 +6,7 @@ import { ConfirmHost } from "@/components/ConfirmDialog";
 import type { ColorOwner } from "@/store/useColorNames";
 import type { DuplicateAnswer } from "@/components/DuplicateTracksDialog";
 import { dropFolders, type FolderClashAnswer } from "@/lib/folderDrop";
+import { PLAYLIST_FILE } from "@/lib/playlistFile";
 import { importCollection } from "@/lib/xmlImport";
 import { exportForTraktor, importTraktorCollection, writeIntoTraktor } from "@/lib/traktor";
 import { JobQueue, slices, type JobView } from "@/lib/jobQueue";
@@ -35,7 +36,7 @@ import type { TrackSearchField } from "@/lib/search";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { droppedFilePaths, getBackend, rememberDroppedFileLocations, subscribeNativeFileDrops } from "@/ipc/client";
 import type {
-  Backend, DeckId, DeckTick, Device, ImportReport, LibraryProblem, LibrarySummary, RowDto, SortColumn, TrackField, TreeNode, ViewSpec,
+  Backend, DeckId, DeckTick, Device, ImportReport, LibraryProblem, LibrarySummary, PlaylistFileFormat, RowDto, SortColumn, TrackField, TreeNode, ViewSpec,
 } from "@/ipc/types";
 import { TREE_ROOT } from "@/ipc/types";
 import { TrackTable, type TrackDrag } from "@/views/browser/TrackTable";
@@ -1487,7 +1488,8 @@ function AppBody() {
         // Queued and shown in the status bar like any long import; each
         // folder is one transaction, so Stop lands between folders (#291).
         jobs.add({
-          label: paths.length === 1 ? t("Importing 1 folder…") : t("Importing {count} folders…", { count: paths.length }),
+          label: paths.every((path) => PLAYLIST_FILE.test(path)) ? t("Importing playlist files…")
+            : paths.length === 1 ? t("Importing 1 folder…") : t("Importing {count} folders…", { count: paths.length }),
           total: paths.length,
           stoppable: paths.length > 1,
           run: async ({ signal, update }) => {
@@ -1580,6 +1582,19 @@ function AppBody() {
     if (path === null || readOnly) return;
     importDroppedPathsTo("playlists", [path]);
   }, [readOnly, importDroppedPathsTo]);
+
+  /** Playlist files chosen in a dialog, each a playlist under `parent`. */
+  const importPlaylistFiles = useCallback(async (parent: string) => {
+    if (!requireImportReady()) return;
+    try {
+      const paths = await (await getBackend()).choosePlaylistFiles();
+      // Each lands at the same index, before the one imported ahead of it.
+      if (paths.length > 0) importDroppedPathsTo(parent, paths.reverse());
+    } catch (e) {
+      refuse(e instanceof Error ? e.message : t("No playlist was made."));
+    }
+  }, [requireImportReady, importDroppedPathsTo, refuse, t]);
+  const importPlaylistFilesInto = useCallback((parent: TreeNode) => { void importPlaylistFiles(parent.id); }, [importPlaylistFiles]);
 
   const importDroppedPathsToCollection = useCallback((paths: string[]) => {
     if (!requireImportReady()) return;
@@ -3017,6 +3032,10 @@ function AppBody() {
       void importFolderFromMenu();
       return;
     }
+    if (outcome.action === "import-playlist-files") {
+      void importPlaylistFiles("playlists");
+      return;
+    }
     if (outcome.action === "import-xml") {
       void importXmlFromMenu();
       return;
@@ -3092,7 +3111,7 @@ function AppBody() {
     openPreferences("view");
   }, [
     readOnly, advancedPrefs.protectLibrary, importFromMenu, importFolderFromMenu, importXmlFromMenu, exportXmlFromMenu, refuse,
-    importTraktorFromMenu, t,
+    importPlaylistFiles, importTraktorFromMenu, t,
     openPreferences, checkForUpdates, prefs, viewPrefs.tempoSlider, openReport,
     editHistory, runLibraryHistory, showMissingFiles, analysisDialogOpen, changeLayout,
   ]);
@@ -3746,15 +3765,15 @@ function AppBody() {
     void getBackend().then((backend) => backend.mirrorPreferences(prefs.preferences)).catch(() => undefined);
   }, [prefs.preferences]);
 
-  const exportPlaylistFile = useCallback((node: TreeNode, format: "m3u8" | "txt") => {
+  const exportPlaylistFile = useCallback((node: TreeNode, format: PlaylistFileFormat) => {
     void (async () => {
       const backend = await getBackend();
       report(`Choosing where to write ${node.name}…`);
       try {
         const written = await backend.exportPlaylistFile(node.id, node.name, format, node.kind);
-        // Cancelled, or an empty list as M3U8: rekordbox writes no file for
+        // Cancelled, or an empty list in a playlist format: rekordbox writes no file for
         // zero rows [OBS static: `savePlaylistAsText` @0x1003144ec] and says nothing.
-        if (written === null || (format === "m3u8" && written === 0)) {
+        if (written === null || (format !== "txt" && written === 0)) {
           setNote(null);
           return;
         }
@@ -3885,7 +3904,7 @@ function AppBody() {
     dragging: draggedTracks !== null, onDropTracks: addDraggedTo,
     canDropToDevicePlaylists: Boolean(draggedTracks), onDropDeviceTracks: addDraggedToDevice,
     draggingToDevice: draggedTracks !== null && !hasLooseId(draggedTracks.ids), onDropTracksOnDevice: exportDraggedTo,
-    onImportFolderPlaylist: importExplorerFolder,
+    onImportFolderPlaylist: importExplorerFolder, onImportPlaylistFiles: importPlaylistFilesInto,
     onDropFiles: canDropCollectionFiles ? importDroppedFilesTo : undefined,
     onExport: exportPlaylist, exportDevices: menuDevices, onExportFile: exportPlaylistFile, onCreatePlaylist: createPlaylistIn,
     onCreateFolder: createFolderIn, onDeleteNode: deleteNode, onRenameNode: renameNode,
@@ -3899,7 +3918,7 @@ function AppBody() {
     onEjectDevice: ejectDevice,
     ejectingDeviceId, deviceBusy: syncing || exportRunning || ejectingDeviceId !== null, readOnly,
   }), [
-    draggedTracks, addDraggedTo, addDraggedToDevice, exportDraggedTo, readOnly, canDropCollectionFiles, importDroppedFilesTo, importExplorerFolder, exportPlaylist, menuDevices, exportPlaylistFile,
+    draggedTracks, addDraggedTo, addDraggedToDevice, exportDraggedTo, readOnly, canDropCollectionFiles, importDroppedFilesTo, importExplorerFolder, importPlaylistFilesInto, exportPlaylist, menuDevices, exportPlaylistFile,
     createPlaylistIn, createFolderIn, deleteNode, renameNode, moveNode, expandNode, deviceLibraries.errors,
     viewPrefs.playlistCounts, openSyncManager, createSmartPlaylistIn, editSmartPlaylist,
     addPlaylistArtwork, addToShortcut, sortItems, createOnDevice, renameOnDevice, deleteOnDevice,
@@ -4128,6 +4147,7 @@ function AppBody() {
           draggingToDevice={draggedTracks !== null && !hasLooseId(draggedTracks.ids)}
           onDropTracksOnDevice={exportDraggedTo}
           onImportFolderPlaylist={importExplorerFolder}
+          onImportPlaylistFiles={importPlaylistFilesInto}
           onDropFiles={canDropCollectionFiles ? importDroppedFilesTo : undefined}
           onExport={exportPlaylist}
           exportDevices={menuDevices}

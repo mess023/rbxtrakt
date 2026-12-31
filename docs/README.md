@@ -23,6 +23,7 @@ Commands in these guides run from the repository root unless stated otherwise.
 
 - [Track analysis settings](user/analysis-settings.md): choosing stages and queuing a batch.
 - [USB export](user/usb-export.md): compatibility conversion and playlist cleanup.
+- [Playlist files](user/playlist-files.md): importing m3u, m3u8 and pls playlists, what happens to tracks that are new or gone, and exporting a playlist to a file.
 - [Traktor Pro](user/traktor.md): exporting the collection to Traktor, writing into its collection, and importing a Traktor collection.
 - [Backups](user/backups.md): backup contents, storage, and restoration.
 - [Waveform scrubbing](user/waveform-scrubbing.md): drag behavior and its audio filter.

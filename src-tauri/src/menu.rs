@@ -294,6 +294,12 @@ fn build_with_labels<R: Runtime>(
     let import_itunes =
         MenuItemBuilder::with_id("import-itunes", label(labels, "Import iTunes Library xml…"))
             .build(app)?;
+    // Not rekordbox's: a playlist another app wrote, as a playlist here.
+    let import_playlist_files = MenuItemBuilder::with_id(
+        "import-playlist-files",
+        label(labels, "Import playlist files (m3u, m3u8, pls)…"),
+    )
+    .build(app)?;
     let export_xml = MenuItemBuilder::with_id(
         "export-xml",
         label(labels, "Export Collection in xml format…"),
@@ -357,6 +363,7 @@ fn build_with_labels<R: Runtime>(
     let file = SubmenuBuilder::new(app, label(labels, "File"))
         .item(&import)
         .item(&import_folder)
+        .item(&import_playlist_files)
         .item(&import_xml)
         .item(&import_itunes)
         .item(&import_traktor)

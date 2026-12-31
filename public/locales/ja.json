@@ -2123,5 +2123,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "低域の入れ替え：次のトラックは低域をキルした状態で入ってきます。入れ替えポイントで次のトラックの低域がオンになり、再生中のトラックの低域はミックスの終わりまでキルされるため、2 つのベースラインが同時に鳴ることはありません。入れ替えポイントは必ずミックスの終わりより前になります。",
   "Swap the low band during the mix": "ミックス中に低域を入れ替える",
   "Swap after {count} beats": "{count} ビート後に入れ替え",
-  "Low swap point": "低域の入れ替えポイント"
+  "Low swap point": "低域の入れ替えポイント",
+  "Import playlist files (m3u, m3u8, pls)…": "プレイリストファイルをインポート (m3u, m3u8, pls)…",
+  "Importing playlist files…": "プレイリストファイルをインポート中…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "{name} という名前のリストがすでにあったため、プレイリストファイルを {copy} としてインポートしました。",
+  "No playlist was made: none of the listed tracks could be found.": "プレイリストは作成されませんでした。リスト内のトラックが 1 つも見つかりません。",
+  "m3u": "m3u",
+  "pls": "pls"
 }

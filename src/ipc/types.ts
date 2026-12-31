@@ -290,6 +290,9 @@ export interface AppErrorDto {
 export type WaveformKind = "bands" | "bandsDetail" | "mono" | "monoDetail" | "colour" | "colourDetail";
 
 
+/** The files a playlist can be exported to. */
+export type PlaylistFileFormat = "m3u8" | "m3u" | "pls" | "txt";
+
 export interface Backend {
   /** The installed rekordbox browseSetting.xml, when present. Read-only. */
   rekordboxBrowseSettings(): Promise<string | null>;
@@ -516,7 +519,8 @@ export interface Backend {
    * call does that without stopping. `at` is the drop's insert index under
    * `parent` (omitted: the end); rekordbox puts every folder of one drop at
    * the same index, so pass each folder the `at` the previous one returned.
-   * Each folder is one transaction.
+   * Each folder is one transaction. `path` may also be a playlist file (m3u,
+   * m3u8 or pls), which makes a playlist of the tracks it lists.
    */
   importFolderPlaylist(
     path: string, parent: string, replace?: string, at?: number | null, copy?: boolean,
@@ -527,11 +531,13 @@ export interface Backend {
    */
   exportLoopWav(track: string, title: string, inMs: number, outMs: number): Promise<number | null>;
   /**
-   * Export a playlist to a file, where the platform's save dialog says:
-   * `m3u8`, or rekordbox's tab-separated `txt`. Resolves to how many tracks,
-   * or null when cancelled.
+   * Export a playlist to a file, where the platform's save dialog says: one of
+   * the playlist formats, or rekordbox's tab-separated `txt`. Resolves to how
+   * many tracks, or null when cancelled.
    */
-  exportPlaylistFile(playlistId: string, name: string, format: "m3u8" | "txt", kind?: TreeNode["kind"]): Promise<number | null>;
+  exportPlaylistFile(playlistId: string, name: string, format: PlaylistFileFormat, kind?: TreeNode["kind"]): Promise<number | null>;
+  /** Asks for playlist files to import; empty when cancelled. */
+  choosePlaylistFiles(): Promise<string[]>;
   /**
    * Imports a rekordbox XML collection chosen in the platform's file
    * dialog: its files into the library, its playlists, and the cues of each

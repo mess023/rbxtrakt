@@ -2115,5 +2115,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "Bas değişimi: sonraki parça düşük bandı kapalı (kill) olarak girer. Değişim noktasında onun bası açılır ve çalan parçanın bası miksin sonuna kadar kapatılır; böylece iki bas hattı asla aynı anda duyulmaz. Değişim noktası her zaman miksin bitiminden öncedir.",
   "Swap the low band during the mix": "Miks sırasında düşük bandı değiştir",
   "Swap after {count} beats": "{count} vuruş sonra değiştir",
-  "Low swap point": "Bas değişim noktası"
+  "Low swap point": "Bas değişim noktası",
+  "Import playlist files (m3u, m3u8, pls)…": "Çalma listesi dosyalarını içe aktar (m3u, m3u8, pls)…",
+  "Importing playlist files…": "Çalma listesi dosyaları içe aktarılıyor…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "{name} adlı bir liste zaten vardı, bu yüzden çalma listesi dosyası {copy} olarak içe aktarıldı.",
+  "No playlist was made: none of the listed tracks could be found.": "Çalma listesi oluşturulmadı: listelenen parçaların hiçbiri bulunamadı.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

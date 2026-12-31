@@ -201,8 +201,8 @@ jobs:
         shell: bash
         run: |
           failed=0
-          pnpm exec eslint src/lib/bulkJobs.ts src/lib/bulkJobs.test.ts src/lib/contextMenus.ts src/lib/contextMenus.test.ts --max-warnings 0 || failed=1
-          pnpm exec vitest run src/lib/bulkJobs.test.ts src/lib/contextMenus.test.ts || failed=1
+          pnpm exec eslint src/lib/bulkJobs.ts src/lib/bulkJobs.test.ts src/lib/contextMenus.ts src/lib/contextMenus.test.ts src/lib/folderDrop.ts src/lib/folderDrop.test.ts src/lib/playlistFile.ts src/views/tree/TreeView.tsx src/views/player/DualDeck.tsx --max-warnings 0 || failed=1
+          pnpm exec vitest run src/lib/bulkJobs.test.ts src/lib/contextMenus.test.ts src/lib/folderDrop.test.ts || failed=1
           exit "$failed"
 
       # The files of the build-up sort (the Preview column sorted by the length
@@ -316,7 +316,7 @@ jobs:
           cargo clippy --locked -p rbl-index -p rbl-db -p rbl-deck -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
-          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\]write|tests[/\\]writes)|crates[/\\]rbl-deck[/\\][^:]+|src-tauri[/\\]src[/\\](all_duplicates|automix|buildup|commands|delete_files|drop_override|dto|last_played|lib|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
+          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\](playlist_file|write)|tests[/\\]writes)|crates[/\\]rbl-deck[/\\][^:]+|src-tauri[/\\]src[/\\](all_duplicates|automix|buildup|commands|delete_files|drop_override|dto|last_played|lib|menu|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
           failed=0
           if grep -E "$touched" "$log"; then
             echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File, build-up sort, All Duplicates or AutoMix work touched."
@@ -365,6 +365,8 @@ jobs:
           check -p rbl-db --test writes -- a_play_goes_on_todays_session a_recorded_play_names_the_history_row each_link_session_gets_its_own_history || failed=1
           # All Duplicates: playlists and cues go to the copy that stays.
           check -p rbl-db --test writes -- hand_over_ || failed=1
+          # Playlist files of other apps: m3u, m3u8 and pls.
+          check -p rbl-db --lib -- playlist_file:: || failed=1
           lib last_played:: || failed=1
           # The history edit path, which now also refreshes Last played.
           lib state::edit_refresh_tests::small_edits_refresh_and_persist --exact || failed=1

@@ -44,7 +44,10 @@ export type TrackAction =
 export type TreeAction =
   | `exportTo:${string}`
   | "exportM3u8"
+  | "exportM3u"
+  | "exportPls"
   | "exportTxt"
+  | "importPlaylistFiles"
   | "createPlaylist"
   | "importFolderPlaylist"
   | "createSmartPlaylist"
@@ -286,6 +289,9 @@ export function treeMenu(
       { label: "Create New Playlist", action: "createPlaylist" },
       { label: "Create New Intelligent Playlist", action: "createSmartPlaylist" },
       { label: "Create New Folder", action: "createFolder" },
+      SEPARATOR,
+      // Not rekordbox's: a playlist another app wrote, here or in a folder.
+      { label: "Import playlist files (m3u, m3u8, pls)…", action: "importPlaylistFiles" },
       ...(hasChildren ? [SEPARATOR, { label: "Sort Items", action: "sortItems" as const }] : []),
     ];
   }
@@ -302,6 +308,8 @@ export function treeMenu(
       { label: "Create New Playlist", action: "createPlaylist" },
       { label: "Create New Intelligent Playlist", action: "createSmartPlaylist" },
       { label: "Create New Folder", action: "createFolder" },
+      SEPARATOR,
+      { label: "Import playlist files (m3u, m3u8, pls)…", action: "importPlaylistFiles" },
       SEPARATOR,
       { label: "Playlist display setting", action: null },
       SEPARATOR,
@@ -338,6 +346,8 @@ export function treeMenu(
       submenu: true,
       items: [
         { label: "m3u8", action: "exportM3u8" },
+        { label: "m3u", action: "exportM3u" },
+        { label: "pls", action: "exportPls" },
         { label: "txt", action: "exportTxt" },
       ],
     },
@@ -577,6 +587,7 @@ const WRITES: ReadonlySet<string> = new Set([
   "relocate",
   "createPlaylist",
   "importFolderPlaylist",
+  "importPlaylistFiles",
   "createFolder",
   "rename",
   "delete",

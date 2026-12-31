@@ -31,6 +31,7 @@ import { toCamelot } from "@/lib/camelot";
 import { wholeBpm } from "@/lib/trackFilter";
 import { STOCK_COLOR_NAMES } from "@/lib/colorNames";
 import { MY_TAG_LIMIT, newMyTagName } from "@/lib/myTags";
+import { PLAYLIST_FILE } from "@/lib/playlistFile";
 import { referenceDeviceSettings } from "./mock-device-settings";
 import { createMockDeviceLibraries, type MockImportEntry } from "./mock-device-library";
 
@@ -3794,7 +3795,8 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     // before an earlier one.
     // `copy` names it as the real backend does beside a clash: "<name> (1)".
     importFolderPlaylist: async (path, parent, replace, given, copy) => {
-      const name = path.split(/[\\/]/).filter(Boolean).pop() ?? "";
+      // A playlist file makes a playlist too, named without its extension.
+      const name = (path.split(/[\\/]/).filter(Boolean).pop() ?? "").replace(PLAYLIST_FILE, "");
       const report = {
         name, renamed: null, replaced: null, playlist: null, conflict: null, folder: false, imported: 0, skipped: [],
         tracks: [],
@@ -3927,6 +3929,7 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     // The mock's phrases are drawn from a table, not a file: nothing to cut.
     editPhrase: () => wait(false),
     exportPlaylistFile: () => wait(null),
+    choosePlaylistFiles: () => wait([]),
     exportXml: () => wait(null),
     importTraktor: () => {
       [0, 1, 2].forEach((done) => importListeners.forEach((listener) =>

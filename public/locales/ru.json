@@ -2119,5 +2119,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "Смена низких: следующий трек вступает с отключенной полосой низких частот (kill). В точке смены его низкие включаются, а низкие играющего трека отключаются до конца микса, чтобы две басовые линии никогда не звучали одновременно. Точка смены всегда находится до конца микса.",
   "Swap the low band during the mix": "Менять полосу низких частот во время микса",
   "Swap after {count} beats": "Смена после удара {count}",
-  "Low swap point": "Точка смены низких"
+  "Low swap point": "Точка смены низких",
+  "Import playlist files (m3u, m3u8, pls)…": "Импортировать файлы списков воспроизведения (m3u, m3u8, pls)…",
+  "Importing playlist files…": "Импорт файлов списков воспроизведения…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "Список с именем {name} уже существовал, поэтому файл списка воспроизведения импортирован как {copy}.",
+  "No playlist was made: none of the listed tracks could be found.": "Список воспроизведения не создан: ни один из указанных треков не найден.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

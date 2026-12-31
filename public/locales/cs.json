@@ -2115,5 +2115,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "Prohození basů: další skladba nastoupí s vypnutým nízkým pásmem (kill). V bodě prohození se její basy zapnou a basy hrající skladby se vypnou až do konce mixu, takže nikdy nezní dvě basové linky současně. Bod prohození je vždy před koncem mixu.",
   "Swap the low band during the mix": "Prohodit nízké pásmo během mixu",
   "Swap after {count} beats": "Prohodit po {count} dobách",
-  "Low swap point": "Bod prohození basů"
+  "Low swap point": "Bod prohození basů",
+  "Import playlist files (m3u, m3u8, pls)…": "Importovat soubory seznamu skladeb (m3u, m3u8, pls)…",
+  "Importing playlist files…": "Import souborů seznamu skladeb…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "Seznam s názvem {name} již existoval, proto byl soubor seznamu skladeb importován jako {copy}.",
+  "No playlist was made: none of the listed tracks could be found.": "Nebyl vytvořen žádný seznam skladeb: žádná z uvedených skladeb nebyla nalezena.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

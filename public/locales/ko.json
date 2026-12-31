@@ -2114,5 +2114,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "저음 전환: 다음 트랙은 저음 대역이 킬된 상태로 들어옵니다. 전환 지점에서 다음 트랙의 저음이 켜지고 재생 중인 트랙의 저음은 믹스가 끝날 때까지 킬되므로, 두 베이스라인이 동시에 울리지 않습니다. 전환 지점은 항상 믹스가 끝나기 전에 있습니다.",
   "Swap the low band during the mix": "믹스 중에 저음 대역 전환",
   "Swap after {count} beats": "{count}비트 후 전환",
-  "Low swap point": "저음 전환 지점"
+  "Low swap point": "저음 전환 지점",
+  "Import playlist files (m3u, m3u8, pls)…": "플레이리스트 파일 가져오기 (m3u, m3u8, pls)…",
+  "Importing playlist files…": "플레이리스트 파일을 가져오는 중…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "{name}(이)라는 목록이 이미 있어서 플레이리스트 파일을 {copy}(으)로 가져왔습니다.",
+  "No playlist was made: none of the listed tracks could be found.": "플레이리스트를 만들지 않았습니다. 목록에 있는 트랙을 하나도 찾을 수 없습니다.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

@@ -1325,15 +1325,24 @@ button.cueDelete:disabled { color: var(--c-icon-off); }
    pressed pad is, until they stop and the grid takes it. */
 .bpmField[data-tapping] { color: var(--c-pad-set); }
 
+/* The tempo slider's column, and the rows beside it, which end where it
+   starts: it covers no waveform and no phrase. The title row is above it. */
+.player { --tempo-slider-w: 76px; }
+.player[data-tempo-slider] .overviewRow,
+.player[data-tempo-slider] .phrase,
+.player[data-tempo-slider] .detailRow { margin-right: var(--tempo-slider-w); }
+.player[data-dual][data-tempo-slider] .phrase { margin-right: calc(var(--tempo-slider-w) + var(--s-player-inset)); }
+.player[data-dual][data-tempo-slider] .main > [data-testid="player-controls"] {
+  margin-right: calc(var(--tempo-slider-w) + var(--s-player-dual-control-inset));
+}
 .tempoOverlay {
   position: absolute;
   z-index: 10;
   top: var(--s-player-title-h);
   bottom: var(--s-player-pad-h);
   right: 0;
-  width: 76px;
+  width: var(--tempo-slider-w);
   display: grid;
-  box-shadow: -4px 0 12px var(--c-shadow-side);
 }
 .player[data-dual] .tempoOverlay { top: var(--s-player-dual-title-h); bottom: 0; }
 .player[data-dual][data-flipped] .tempoOverlay { top: 0; bottom: var(--s-player-dual-title-hb); }

@@ -2055,5 +2055,11 @@
   "{count} tracks added to the queue.",
   "Shuffle",
   "Put the tracks that have not been played in a random order. Played rows stay where they are.",
-  "Resize the queue panel"
+  "Resize the queue panel",
+  "Import playlist files (m3u, m3u8, pls)…",
+  "Importing playlist files…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.",
+  "No playlist was made: none of the listed tracks could be found.",
+  "m3u",
+  "pls"
 ]

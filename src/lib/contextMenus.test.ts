@@ -117,12 +117,14 @@ describe("treeMenu", () => {
       "Create New Playlist",
       "Create New Intelligent Playlist",
       "Create New Folder",
+      "Import playlist files (m3u, m3u8, pls)…",
       "Sort Items",
     ]);
     expect(entriesOf(treeMenu("collection", [], false)).map((e) => e.label)).toEqual([
       "Create New Playlist",
       "Create New Intelligent Playlist",
       "Create New Folder",
+      "Import playlist files (m3u, m3u8, pls)…",
     ]);
     expect(treeMenu("collection", [], false).at(-1)).not.toBe(SEPARATOR);
   });
@@ -243,6 +245,7 @@ describe("treeMenu", () => {
       "Create New Playlist",
       "Create New Intelligent Playlist",
       "Create New Folder",
+      "Import playlist files (m3u, m3u8, pls)…",
       "Playlist display setting",
       "Rename Folder",
       "Delete Folder",
@@ -279,6 +282,16 @@ describe("treeMenu", () => {
       expect(enabled(rows[at]!, OPEN), kind).toBe(true);
       expect(enabled(rows[at]!, { ...OPEN, readOnly: true }), kind).toBe(false);
     }
+  });
+
+  it("imports playlist files into the heading and a folder, and exports a playlist to each format", () => {
+    for (const kind of ["collection", "folder"] as const) {
+      const row = entriesOf(treeMenu(kind)).find((e) => e.action === "importPlaylistFiles")!;
+      expect(enabled(row, OPEN), kind).toBe(true);
+      expect(enabled(row, { ...OPEN, readOnly: true }), kind).toBe(false);
+    }
+    const out = entriesOf(treeMenu("playlist")).find((e) => e.label === "Export a playlist to a file");
+    expect(entriesOf(out?.items ?? []).map((e) => e.label)).toEqual(["m3u8", "m3u", "pls", "txt"]);
   });
 
   it("takes the node's own word for what is being deleted", () => {

@@ -2116,5 +2116,11 @@
   "Low swap: the next track comes in with its low band killed. At the swap point its low comes on and the playing track's low is killed until the end of the mix, so two basslines never sound together. The swap point is always before the end of the mix.": "Bascule des basses : le morceau suivant entre avec sa bande des basses coupée (kill). Au point de bascule, ses basses sont rétablies et celles du morceau en cours sont coupées jusqu'à la fin du mix, pour que deux lignes de basse ne s'entendent jamais ensemble. Le point de bascule se situe toujours avant la fin du mix.",
   "Swap the low band during the mix": "Basculer la bande des basses pendant le mix",
   "Swap after {count} beats": "Bascule après {count} temps",
-  "Low swap point": "Point de bascule des basses"
+  "Low swap point": "Point de bascule des basses",
+  "Import playlist files (m3u, m3u8, pls)…": "Importer des fichiers de liste de lecture (m3u, m3u8, pls)…",
+  "Importing playlist files…": "Importation des fichiers de liste de lecture…",
+  "A list named {name} was already there, so the playlist file was imported as {copy}.": "Une liste nommée {name} existait déjà, le fichier de liste de lecture a donc été importé sous le nom {copy}.",
+  "No playlist was made: none of the listed tracks could be found.": "Aucune liste de lecture n'a été créée : aucun des morceaux répertoriés n'a été trouvé.",
+  "m3u": "m3u",
+  "pls": "pls"
 }

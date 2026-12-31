@@ -29,6 +29,7 @@ pub mod new_library;
 pub mod nml;
 pub mod nml_source;
 pub mod path_map;
+pub mod playlist_file;
 pub mod write;
 pub mod xml;
 mod schema;

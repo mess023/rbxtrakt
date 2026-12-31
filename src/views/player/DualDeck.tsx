@@ -53,7 +53,7 @@ export interface DualHeadProps {
 
 /**
  * The title row: sleeve, title over artist, and at the right two rows of
- * controls — KEY SYNC and BEAT SYNC over the readouts, the key shift and
+ * controls — the key shift, KEY SYNC and BEAT SYNC over the readouts and
  * MASTER.
  *
  * Deck B draws the same row at the bottom of its panel; the stylesheet moves
@@ -75,7 +75,10 @@ export const DualHead = memo(function DualHead({
         </span>
       </div>
       <div className={styles.right}>
-        {queueToggle ? <span className={styles.queue}>{queueToggle}</span> : null}
+        <div className={styles.upper}>
+          {queueToggle}
+          {keyControl}
+        </div>
         {/* Rekordbox's readouts, hairline-separated: the remaining and
             elapsed times share a cell, then the key, then the BPM. Drawn
             only with a track, as the one-deck title row does. */}
@@ -124,7 +127,6 @@ export const DualHead = memo(function DualHead({
         >
           BEAT SYNC
         </button>
-        {keyControl}
         <button
           type="button"
           className={styles.masterButton}

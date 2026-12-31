@@ -4278,6 +4278,12 @@ fn import_files_with_artwork(
 /// `at` is the drop's insert index among `parent`'s children (`None`: the
 /// end). rekordbox puts every folder of one drop at that same index, so the
 /// caller passes each folder the `at` the previous one returned.
+///
+/// `path` may also be a playlist file another app wrote (see
+/// [`rbl_db::playlist_file`]): the playlist is then named after the file and
+/// holds the tracks it lists, in its order. A track the collection lacks is
+/// imported, and one whose file is gone is skipped. A list none of whose
+/// files can be found makes nothing.
 #[tauri::command]
 pub async fn import_folder_playlist<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -4291,8 +4297,8 @@ pub async fn import_folder_playlist<R: tauri::Runtime>(
     let writing = Arc::clone(&state);
     let report = blocking("import_folder_playlist", move || {
         let dir = std::path::PathBuf::from(&path);
-        let name = dir
-            .file_name()
+        let list = rbl_db::playlist_file::is_playlist_file(&dir) && dir.is_file();
+        let name = if list { dir.file_stem() } else { dir.file_name() }
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let mut report = FolderPlaylistDto {
@@ -4301,7 +4307,7 @@ pub async fn import_folder_playlist<R: tauri::Runtime>(
             replaced: None,
             playlist: None,
             conflict: None,
-            folder: dir.is_dir(),
+            folder: list || dir.is_dir(),
             imported: 0,
             skipped: Vec::new(),
             tracks: Vec::new(),
@@ -4311,8 +4317,12 @@ pub async fn import_folder_playlist<R: tauri::Runtime>(
         if !report.folder || name.is_empty() {
             return Ok(report);
         }
-        let mut budget = rbl_db::import::WalkBudget::new(IMPORT_MAX_DEPTH, IMPORT_MAX_ENTRIES);
-        let files = rbl_db::import::audio_files_in(&dir, &mut budget);
+        let files = if list {
+            files_listed_in(&writing, &dir, &mut report.skipped)?
+        } else {
+            let mut budget = rbl_db::import::WalkBudget::new(IMPORT_MAX_DEPTH, IMPORT_MAX_ENTRIES);
+            rbl_db::import::audio_files_in(&dir, &mut budget)
+        };
         // Held from the write to the history entry, so no Undo runs between.
         let _gate = writing.edit_gate.lock();
         let mut outcome = writing
@@ -4341,7 +4351,7 @@ pub async fn import_folder_playlist<R: tauri::Runtime>(
         let replacement = outcome.replacement.take();
         report.imported = u32::try_from(outcome.imported.len()).unwrap_or(u32::MAX);
         report.existing = u32::try_from(outcome.existing.len()).unwrap_or(u32::MAX);
-        report.skipped = outcome.skipped;
+        report.skipped.extend(outcome.skipped);
         report.at = outcome.at.map(|at| u32::try_from(at).unwrap_or(u32::MAX)).or(at);
         report.tracks = outcome
             .imported
@@ -4374,6 +4384,30 @@ pub async fn import_folder_playlist<R: tauri::Runtime>(
         let _ = tauri::Emitter::emit(&app, "edit-history:changed", history);
     }
     Ok(report)
+}
+
+/// The files the playlist file at `path` lists, or none when not one of them
+/// is on disk or in the collection. What cannot be a track is added to
+/// `skipped`, one line each.
+fn files_listed_in(
+    state: &AppState,
+    path: &std::path::Path,
+    skipped: &mut Vec<String>,
+) -> AppResult<Vec<std::path::PathBuf>> {
+    let list = rbl_db::playlist_file::read(path).map_err(|e| {
+        AppError::new(ErrorKind::Internal, "The playlist file could not be read.").with_detail(e.to_string())
+    })?;
+    skipped.extend(list.remote.iter().map(|address| format!("{address}: not a file on this computer")));
+    let library = state.library()?;
+    let held = |file: &std::path::Path| {
+        let stored = rbl_db::write::rekordbox_folder_path(&file.to_string_lossy());
+        library.row_for_path(std::path::Path::new(&stored)).is_some()
+    };
+    if list.files.iter().any(|file| file.is_file() || held(file)) {
+        return Ok(list.files);
+    }
+    skipped.extend(list.files.iter().map(|file| rbl_db::write::skipped_file(file, "the file was not found")));
+    Ok(Vec::new())
 }
 
 /// The history's name for every relocation run (#502): Undo Relocate.
@@ -5287,9 +5321,9 @@ pub async fn export_loop_wav(
     .await
 }
 
-/// Export a playlist to a file: `m3u8`, which any player reads, or the
-/// tab-separated `txt` rekordbox writes. An intelligent playlist is what
-/// its rule admits now. Resolves to how many tracks were written.
+/// Export a playlist to a file: `m3u8`, which any player reads, its older
+/// form `m3u`, `pls`, or the tab-separated `txt` rekordbox writes. An
+/// intelligent playlist is what its rule admits now. Resolves to how many tracks were written.
 #[tauri::command]
 pub async fn export_playlist_file(
     state: State<'_, Arc<AppState>>,
@@ -5319,13 +5353,15 @@ pub async fn export_playlist_file(
         };
         let rows = library.source_rows_unlocked(&playlists, &source);
         drop(playlists);
-        // M3U8 writes nothing for zero rows; TXT still writes its header.
+        // The playlist formats write nothing for zero rows; TXT still writes its header.
         if rows.is_empty() && format != "txt" {
             return Ok(0);
         }
         let text = match format.as_str() {
-            "txt" => playlist_txt(&library, &rows),
-            _ => playlist_m3u8(&library, &rows),
+            "txt" => playlist_txt(&library, &rows).into_bytes(),
+            "pls" => playlist_pls(&library, &rows).into_bytes(),
+            "m3u" => rbl_db::playlist_file::m3u_bytes(&playlist_m3u8(&library, &rows)),
+            _ => playlist_m3u8(&library, &rows).into_bytes(),
         };
         std::fs::write(&path, text).map_err(|e| {
             AppError::new(ErrorKind::Internal, "The playlist file could not be written.").with_detail(e.to_string())
@@ -5335,15 +5371,39 @@ pub async fn export_playlist_file(
     .await
 }
 
+/// A track as a playlist file names it, on one line: `artist - title`.
+fn listed_name(library: &rbl_index::Library, row: u32) -> String {
+    let artist = library.artist_name(row);
+    let title = library.title.get(row as usize);
+    let name = if artist.is_empty() { title.to_owned() } else { format!("{artist} - {title}") };
+    name.replace(['\r', '\n'], " ")
+}
+
+/// A PLS: the file, name and length of each track under its number.
+fn playlist_pls(library: &rbl_index::Library, rows: &[u32]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::from("[playlist]\n");
+    for (n, &row) in (1..).zip(rows) {
+        let i = row as usize;
+        let _ = writeln!(
+            out,
+            "File{n}={}\nTitle{n}={}\nLength{n}={}",
+            library.folder_path.get(i),
+            listed_name(library, row),
+            library.length_sec.get(i).copied().unwrap_or(0),
+        );
+    }
+    let _ = writeln!(out, "NumberOfEntries={}\nVersion=2", rows.len());
+    out
+}
+
 /// An extended M3U: a line of length and title, then the file, per track.
 fn playlist_m3u8(library: &rbl_index::Library, rows: &[u32]) -> String {
     use std::fmt::Write as _;
     let mut out = String::from("#EXTM3U\n");
     for &row in rows {
         let i = row as usize;
-        let artist = library.artist_name(row);
-        let title = library.title.get(i);
-        let name = if artist.is_empty() { title.to_owned() } else { format!("{artist} - {title}") };
+        let name = listed_name(library, row);
         let _ = writeln!(out, "#EXTINF:{},{name}\n{}", library.length_sec.get(i).copied().unwrap_or(0), library.folder_path.get(i));
     }
     out
