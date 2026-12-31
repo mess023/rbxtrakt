@@ -2126,6 +2126,9 @@
   "Keep this flow going": "Διατήρηση αυτού του flow",
   "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Διατήρηση αυτού του flow: όσο παίζει μια συσκευή αναπαραγωγής και στην ουρά απομένουν λιγότερα από 5 κομμάτια που δεν έχουν παιχτεί, προστίθενται 3 νέα από τη συλλογή σας. Ταιριάζουν με τα τελευταία 6 κομμάτια της ουράς: ίδιο είδος και εντός 5% από το μέσο BPM τους. Τα κομμάτια με κοινό My Tag προηγούνται.",
   "Keep this flow going found no other track that fits the end of the queue.": "Διατήρηση αυτού του flow: δεν βρέθηκε άλλο κομμάτι που να ταιριάζει με το τέλος της ουράς.",
-  "Hide iTunes panel": "Hide iTunes panel",
-  "Leave the iTunes column out of Sync Manager.": "Leave the iTunes column out of Sync Manager."
+  "Hide iTunes panel": "Απόκρυψη πίνακα iTunes",
+  "Leave the iTunes column out of Sync Manager.": "Παραλείπει τη στήλη iTunes από το Sync Manager.",
+  "iTunes Library File": "Αρχείο βιβλιοθήκης iTunes",
+  "(no recently selected files)": "(δεν υπάρχουν πρόσφατα επιλεγμένα αρχεία)",
+  "Couldn’t read the iTunes library at {path}: {reason}": "Δεν ήταν δυνατή η ανάγνωση της βιβλιοθήκης iTunes στο {path}: {reason}"
 }

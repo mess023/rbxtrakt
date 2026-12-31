@@ -444,7 +444,7 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         shell: bash
-        run: pnpm exec vitest run src/app src/store src/views/browser/TrackTable.dragOrder.test.tsx
+        run: pnpm exec vitest run src/app src/store src/views/browser/TrackTable.dragOrder.test.tsx src/components/ContextMenu.test.tsx src/views/sync/SyncManager.test.tsx src/views/settings
 
       # Regression information only: the engine's older tests, which had not
       # run in this fork before AutoMix and partly wait in real time.
@@ -472,6 +472,9 @@ jobs:
         run: |
           failed=0
           cargo test --locked -p rbl-core -p rbl-db -p rbl-index --no-fail-fast || failed=1
+          # The crates only the upstream picks touch.
+          cargo test --locked -p rbl-anlz -p rbl-audio -p rbl-pdb -p rbl-prolink --no-fail-fast || failed=1
+          cargo test --locked -p rbl-export --test cover_sizes --no-fail-fast || failed=1
           mt=$(/usr/bin/find "/c/Program Files (x86)/Windows Kits/10/bin" -path '*/x64/mt.exe' | /usr/bin/sort -r | head -n 1)
           if [ -z "$mt" ]; then
             echo "::error::The Windows SDK x64 mt.exe was not found."

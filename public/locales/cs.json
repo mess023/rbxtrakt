@@ -2125,6 +2125,9 @@
   "Keep this flow going": "Udržet tento flow",
   "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Udržet tento flow: dokud některý přehrávač hraje a ve frontě je méně než 5 nepřehraných skladeb, přidají se 3 nové z vaší kolekce. Hodí se k posledním 6 skladbám ve frontě: stejný žánr a do 5 % od jejich průměrného BPM. Skladby se společným My Tag mají přednost.",
   "Keep this flow going found no other track that fits the end of the queue.": "Udržet tento flow: nebyla nalezena žádná další skladba, která se hodí ke konci fronty.",
-  "Hide iTunes panel": "Hide iTunes panel",
-  "Leave the iTunes column out of Sync Manager.": "Leave the iTunes column out of Sync Manager."
+  "Hide iTunes panel": "Skrýt panel iTunes",
+  "Leave the iTunes column out of Sync Manager.": "Vynechá sloupec iTunes ze Sync Manageru.",
+  "iTunes Library File": "Soubor knihovny iTunes",
+  "(no recently selected files)": "(žádné nedávno vybrané soubory)",
+  "Couldn’t read the iTunes library at {path}: {reason}": "Knihovnu iTunes v {path} se nepodařilo načíst: {reason}"
 }

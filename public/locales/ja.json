@@ -2133,6 +2133,9 @@
   "Keep this flow going": "このフローを続ける",
   "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "このフローを続ける: プレーヤーの再生中にキューの未再生トラックが 5 曲未満になると、コレクションから新しい 3 曲を追加します。キューの最後の 6 曲に合う曲、つまり同じジャンルで、平均 BPM の 5% 以内の曲が選ばれます。共通の My Tag がある曲が優先されます。",
   "Keep this flow going found no other track that fits the end of the queue.": "このフローを続ける: キューの最後に合う曲はほかに見つかりませんでした。",
-  "Hide iTunes panel": "Hide iTunes panel",
-  "Leave the iTunes column out of Sync Manager.": "Leave the iTunes column out of Sync Manager."
+  "Hide iTunes panel": "iTunes パネルを隠す",
+  "Leave the iTunes column out of Sync Manager.": "Sync Manager に iTunes の列を表示しません。",
+  "iTunes Library File": "iTunes ライブラリファイル",
+  "(no recently selected files)": "(最近選択したファイルはありません)",
+  "Couldn’t read the iTunes library at {path}: {reason}": "{path} の iTunes ライブラリを読み込めませんでした: {reason}"
 }

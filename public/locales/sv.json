@@ -2122,6 +2122,9 @@
   "Keep this flow going": "Behåll det här flowet",
   "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Behåll det här flowet: så länge en spelare spelar och färre än 5 spår i kön är ospelade läggs 3 nya till från din samling. De passar till köns 6 sista spår: samma genre och inom 5 % av deras genomsnittliga BPM. Spår med en gemensam My Tag kommer först.",
   "Keep this flow going found no other track that fits the end of the queue.": "Behåll det här flowet hittade inget annat spår som passar till slutet av kön.",
-  "Hide iTunes panel": "Hide iTunes panel",
-  "Leave the iTunes column out of Sync Manager.": "Leave the iTunes column out of Sync Manager."
+  "Hide iTunes panel": "Dölj iTunes-panelen",
+  "Leave the iTunes column out of Sync Manager.": "Utelämnar iTunes-kolumnen i Sync Manager.",
+  "iTunes Library File": "iTunes-biblioteksfil",
+  "(no recently selected files)": "(inga nyligen valda filer)",
+  "Couldn’t read the iTunes library at {path}: {reason}": "Det gick inte att läsa iTunes-biblioteket på {path}: {reason}"
 }
