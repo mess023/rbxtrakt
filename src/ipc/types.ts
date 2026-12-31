@@ -308,8 +308,8 @@ export interface Backend {
   /** The rating of each track now, 0 to 5; null for one the library does not hold. */
   trackRatings(tracks: readonly string[]): Promise<(number | null)[]>;
   /**
-   * At most `count` tracks that go on from `seeds`: in a genre of theirs,
-   * near their average BPM and sharing a My Tag, the most shared tags first.
+   * At most `count` tracks that go on from `seeds`: in a genre of theirs and
+   * near their average BPM, those sharing the most My Tags first.
    * Tracks in `exclude` and tracks whose file is gone are left out.
    */
   flowTracks(seeds: readonly string[], exclude: readonly string[], count: number): Promise<RowDto[]>;

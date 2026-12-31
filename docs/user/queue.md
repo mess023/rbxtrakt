@@ -47,10 +47,12 @@ A new track has to fit the last 6 tracks in the queue, played or not:
 | --- | --- |
 | Genre | Its genre is that of one of the 6. |
 | BPM | It is within 5% of the average BPM of the 6. At 126 BPM that is 120 to 132. |
-| My Tag | It has at least one My Tag in common with the 6. The tracks with the most tags in common come first; among equals the choice is random. |
 
-- What none of the 6 tracks has is not looked at. With no My Tag on any of
-  them, genre and BPM decide.
+- My Tag is a preference, not a condition. Of the tracks that fit, those with
+  the most My Tags in common with the 6 are added first. Tracks without a
+  shared tag follow; among equals the choice is random.
+- A genre or BPM that none of the 6 tracks has is not looked at. If they have
+  neither, a track needs a My Tag in common with them.
 - A track that is already in the queue or on a player is not added, and
   neither is one whose file is gone.
 - With an empty queue, the tracks on the players are used instead of the

@@ -2127,6 +2127,6 @@
   "m3u": "m3u",
   "pls": "pls",
   "Keep this flow going": "保持这个节奏",
-  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "保持这个节奏：当播放器正在播放且队列中未播放的曲目少于 5 首时，会从您的收藏中添加 3 首新曲目。它们与队列中最后 6 首曲目相配：流派相同，与其平均 BPM 相差不超过 5%，并且至少有一个相同的 My Tag。",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "保持这个节奏：当播放器正在播放且队列中未播放的曲目少于 5 首时，会从您的收藏中添加 3 首新曲目。它们与队列中最后 6 首曲目相配：流派相同，且与其平均 BPM 相差不超过 5%。有相同 My Tag 的曲目优先。",
   "Keep this flow going found no other track that fits the end of the queue.": "保持这个节奏：未找到与队列末尾相配的其他曲目。"
 }

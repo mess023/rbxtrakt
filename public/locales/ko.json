@@ -2122,6 +2122,6 @@
   "m3u": "m3u",
   "pls": "pls",
   "Keep this flow going": "이 플로우 유지",
-  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "이 플로우 유지: 플레이어가 재생 중이고 대기열에 재생하지 않은 트랙이 5개 미만이면 컬렉션에서 새 트랙 3개를 추가합니다. 대기열의 마지막 6개 트랙에 어울리는 트랙으로, 장르가 같고 평균 BPM의 5% 이내이며 공통 My Tag가 하나 이상 있습니다.",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "이 플로우 유지: 플레이어가 재생 중이고 대기열에 재생하지 않은 트랙이 5개 미만이면 컬렉션에서 새 트랙 3개를 추가합니다. 대기열의 마지막 6개 트랙에 어울리는 트랙으로, 장르가 같고 평균 BPM의 5% 이내입니다. 공통 My Tag가 있는 트랙이 먼저 추가됩니다.",
   "Keep this flow going found no other track that fits the end of the queue.": "이 플로우 유지: 대기열 끝부분에 어울리는 다른 트랙을 찾지 못했습니다."
 }

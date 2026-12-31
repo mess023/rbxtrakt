@@ -187,7 +187,7 @@ export function QueuePanel({
           type="button"
           className={styles.save}
           aria-pressed={keepFlow}
-          title={tip("Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.")}
+          title={tip("Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.")}
           onClick={onKeepFlow}
         >
           Keep this flow going

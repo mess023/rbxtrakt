@@ -2121,6 +2121,6 @@
   "m3u": "m3u",
   "pls": "pls",
   "Keep this flow going": "Diesen Flow beibehalten",
-  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Diesen Flow beibehalten: Solange ein Player spielt und weniger als 5 Titel in der Warteschlange noch nicht gespielt sind, werden 3 neue aus deiner Sammlung hinzugefügt. Sie passen zu den letzten 6 Titeln der Warteschlange: gleiches Genre, höchstens 5 % von deren durchschnittlicher BPM entfernt und mindestens ein gemeinsamer My Tag.",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Diesen Flow beibehalten: Solange ein Player spielt und weniger als 5 Titel in der Warteschlange noch nicht gespielt sind, werden 3 neue aus deiner Sammlung hinzugefügt. Sie passen zu den letzten 6 Titeln der Warteschlange: gleiches Genre und höchstens 5 % von deren durchschnittlicher BPM entfernt. Titel mit einem gemeinsamen My Tag kommen zuerst.",
   "Keep this flow going found no other track that fits the end of the queue.": "Diesen Flow beibehalten hat keinen weiteren Titel gefunden, der zum Ende der Warteschlange passt."
 }

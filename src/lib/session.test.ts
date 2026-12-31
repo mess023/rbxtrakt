@@ -56,6 +56,7 @@ describe("sanitiseSession", () => {
       queueWidth: 400,
       queue: [{ id: "q-1", row: { id: "100", title: "One", artist: "A" }, played: true }],
       playQueue: true,
+      keepFlow: true,
       automix: false,
     };
     expect(sanitiseSession(session)).toEqual(session);

@@ -2123,6 +2123,6 @@
   "m3u": "m3u",
   "pls": "pls",
   "Keep this flow going": "Bu flow devam etsin",
-  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre, within 5% of their average BPM, and at least one My Tag in common.": "Bu flow devam etsin: bir oynatıcı çalarken ve sırada çalınmamış 5'ten az parça varken koleksiyonunuzdan 3 yeni parça eklenir. Sıradaki son 6 parçaya uyarlar: aynı tür, ortalama BPM değerlerinin %5'i içinde ve en az bir ortak My Tag.",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Bu flow devam etsin: bir oynatıcı çalarken ve sırada çalınmamış 5'ten az parça varken koleksiyonunuzdan 3 yeni parça eklenir. Sıradaki son 6 parçaya uyarlar: aynı tür ve ortalama BPM değerlerinin %5'i içinde. Ortak My Tag'i olan parçalar önce gelir.",
   "Keep this flow going found no other track that fits the end of the queue.": "Bu flow devam etsin: sıranın sonuna uyan başka parça bulunamadı."
 }
