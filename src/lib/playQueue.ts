@@ -120,7 +120,9 @@ export function withoutTracks(
 ): { left: QueueEntry[]; next: QueueEntry | null } {
   const stays = (entry: QueueEntry) => !gone.has(entry.row.id);
   const left = entries.filter(stays);
-  const at = entries.map((entry) => entry.row.id).lastIndexOf(playing ?? "");
+  // Of a track queued twice, the copy that plays is the last one marked played.
+  const played = entries.map((entry) => (entry.played ? entry.row.id : null)).lastIndexOf(playing ?? "");
+  const at = played >= 0 ? played : entries.findIndex((entry) => entry.row.id === playing);
   return { left, next: nextUnplayed(entries.slice(at + 1).filter(stays)) ?? nextUnplayed(left) };
 }
 

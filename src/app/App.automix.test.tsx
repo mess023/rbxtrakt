@@ -244,6 +244,39 @@ it("deletes a queued track's file once confirmed: its deck stops at once and the
   }
 });
 
+it("stops a deleted track in FULL BROWSER too, where no player is drawn", async () => {
+  vi.spyOn(backend, "confirm").mockResolvedValue(true);
+  vi.spyOn(backend.edits, "removeFromCollectionAndDeleteFiles")
+    .mockResolvedValue({ generation: 1, removed: 1, extra: ["100001"], deleted: ["C:/Fixture.mp3"], failed: [] });
+  const deckUnload = vi.spyOn(backend, "deckUnload");
+  // The player goes away with the layout, and its controls with it.
+  const off = registerDeck("a", {
+    track: () => held.players.a?.track?.id ?? null, idle: () => false, playing: () => false, error: () => null, togglePlay: vi.fn(),
+  });
+  try {
+    await mount({});
+    act(() => { queueRow("100000").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+    await settle();
+    await settle(150);
+  } finally {
+    off();
+  }
+  act(() => { host.querySelector<HTMLButtonElement>('button[aria-label="Layout"]')!.click(); });
+  act(() => {
+    [...host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((item) => item.textContent === "FULL BROWSER")!.click();
+  });
+  act(() => { queueRow("100000").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
+  act(() => { queueRow("100000").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  act(() => {
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === "Remove from Collection and Delete File")!.click();
+  });
+  await settle(150);
+  expect(deckUnload).toHaveBeenCalledWith("a");
+  // The other track on that file went along.
+  expect(host.querySelectorAll('[role="option"]')).toHaveLength(0);
+});
+
 it("keeps the flow going: three fitting tracks whenever fewer than five are unplayed, while a deck plays", async () => {
   let made = 0;
   const flowTracks = vi.spyOn(backend, "flowTracks").mockImplementation((_seeds, _exclude, count) =>

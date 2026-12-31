@@ -130,6 +130,11 @@ describe("withoutTracks", () => {
     expect(next?.id).toBe("e");
   });
 
+  it("goes on below the copy that plays, not below one still to come", () => {
+    const twice = [entry("a", true), entry("b"), { ...entry("c"), row: row("ta") }, entry("d")];
+    expect(withoutTracks(twice, new Set(["ta"]), "ta").next?.id).toBe("b");
+  });
+
   it("goes on from the top with nothing unplayed below, or with a track that is not in the queue", () => {
     expect(withoutTracks(list, new Set(["te"]), "te").next?.id).toBe("a");
     expect(withoutTracks(list, new Set(["tx"]), "tx").next?.id).toBe("a");

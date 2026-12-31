@@ -41,11 +41,13 @@ tracks that do are added, in list order, and a note says how many were not.
 same as in a track list: it removes the selected tracks from the collection and
 deletes their files from the disk for good. It asks first. Once you confirm:
 
-- Every row of those tracks leaves the queue, repeats included.
+- Every row of those tracks leaves the queue, repeats included. So do other
+  tracks in the collection that use the same file.
 - A player that holds one of them stops at once and is emptied.
 - If no other player is playing then, the next unplayed row below it starts on
   PLAYER 1, with or without Play Queue. If there is none below it, the first
   unplayed row starts. If there is none at all, the music stops.
+- In FULL BROWSER the music stops: there is no player to start the next row on.
 - During an AutoMix mix the other player plays on, at full volume.
 
 The entry is unavailable for tracks that are not in the collection and while
@@ -73,7 +75,6 @@ These keys mix, in Camelot codes and for a track in 8A or 8B:
 | --- | --- | --- | --- | --- | --- |
 | 8A (A minor) | 8A | 7A, 9A | 10A | 8B, 7B, 9B | 11B (A major) |
 | 8B (C major) | 8B | 7B, 9B | 10B | 8A, 7A, 9A | 5A (C minor) |
-
 
 - My Tag is a preference, not a condition. Of the tracks that fit, those with
   the most My Tags in common with the 6 are added first. Tracks without a

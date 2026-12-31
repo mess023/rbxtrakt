@@ -2610,9 +2610,10 @@ function AppBody() {
   // for good. Other tracks in the collection that use one of those files go
   // with them. Asked on its own, in its own words, because nothing brings a
   // file back; `removeFromCollection` above is left exactly as it was.
-  // `confirmed` runs once the user has said yes, before anything is removed.
+  // `leaving` is told which tracks go: the selected ones once the user has
+  // said yes, before anything is removed, and then the others with their files.
   const removeFromCollectionAndDeleteFiles = useCallback(
-    async (ids: readonly string[], confirmed?: () => void): Promise<boolean> => {
+    async (ids: readonly string[], leaving?: (ids: readonly string[]) => void): Promise<boolean> => {
       if (ids.length === 0) return false;
       const backend = await getBackend();
       const title = t("Remove from Collection and Delete File");
@@ -2622,7 +2623,7 @@ function AppBody() {
       const sharing = await backend.edits.tracksSharingFiles([...ids]).catch(() => null);
       const sure = await backend.confirm(removalQuestion(ids.length, sharing), { yes: t("Delete"), no: t("Cancel"), title });
       if (!sure) return false;
-      confirmed?.();
+      leaving?.(ids);
       jobs.add({
         label: t("Removing {count} from the collection and deleting the files", { count: ids.length }),
         total: ids.length,
@@ -2637,7 +2638,9 @@ function AppBody() {
             await removeInSlices(
               ids,
               async (slice) => {
-                addRemovedFiles(files, await backend.edits.removeFromCollectionAndDeleteFiles(slice));
+                const gone = await backend.edits.removeFromCollectionAndDeleteFiles(slice);
+                addRemovedFiles(files, gone);
+                if (gone.extra.length > 0) leaving?.(gone.extra);
               },
               signal,
               (count) => {
@@ -2682,18 +2685,26 @@ function AppBody() {
     const stopped = decks.find((held) => held.gone && held.playing);
     const goOn = withoutTracks(queue, gone, stopped?.track?.id ?? null);
     setQueue((list) => withoutTracks(list, gone, null).left);
-    for (const held of decks) if (held.gone) deckLoaders[held.deck](null);
+    for (const { deck, gone: emptied } of decks) {
+      if (!emptied) continue;
+      deckLoaders[deck](null);
+      // FULL BROWSER draws no player to unload the deck, which plays on there.
+      if (deckControls(deck) === undefined) void getBackend().then((backend) => backend.deckUnload(deck)).catch(() => undefined);
+    }
     if (stopped === undefined) return;
     const still = decks.find((held) => held.playing && !held.gone);
     if (still === undefined) {
-      if (deckCount(layout) > 0) void playNextInQueue(true, goOn);
+      if (deckCount(layout) === 0) return;
+      // The crossfader may still be at the player that has just been emptied.
+      if (stopped.deck === "b") void getBackend().then((backend) => backend.setCrossfade(0)).catch(() => undefined);
+      void playNextInQueue(true, goOn);
     } else if (automix) {
       // Halfway a mix: the one that stays is heard in full.
       void getBackend().then((backend) => backend.setCrossfade(still.deck === "b" ? 1 : 0)).catch(() => undefined);
     }
   });
   const deleteQueuedFiles = useCallback((ids: readonly string[]) => {
-    void removeFromCollectionAndDeleteFiles(ids, () => dropDeletedTracks(ids));
+    void removeFromCollectionAndDeleteFiles(ids, dropDeletedTracks);
   }, [removeFromCollectionAndDeleteFiles, dropDeletedTracks]);
 
   // A missing track's menu [OBS rekordbox 7.2.14, issue #201]. Auto

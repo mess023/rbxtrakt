@@ -1193,7 +1193,7 @@ impl AppState {
             return Ok(None);
         }
         let master = self.location()?.master_db;
-        // The id must still name the file that played, as `loaded_rows` checks.
+        // The id must still name the file that played.
         // Resolved as `deck_load` resolved it: a cloud copy has two paths.
         if self.library()?.current_audio_path_of(track).is_none_or(|path| path != loaded) {
             return Ok(None);
