@@ -237,7 +237,7 @@ describe("QueueTable rows", () => {
 
   it("reads the rows again when a cue of a queued track changes", async () => {
     let cueChanged!: (track: string) => void;
-    vi.spyOn(backend, "onCuesChanged").mockImplementation((listener) => { cueChanged = listener as typeof cueChanged; return () => {}; });
+    vi.spyOn(backend, "onCuesChanged").mockImplementation((listener) => { cueChanged = listener; return () => {}; });
     await render();
     act(() => cueChanged("9"));
     expect(requests()).toHaveLength(1);
