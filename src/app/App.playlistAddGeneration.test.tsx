@@ -74,14 +74,15 @@ it("uses the add response to show the first unfiltered playlist row before the n
   const add = vi.spyOn(backend.edits, "addTracksToPlaylist");
   const duplicates = vi.spyOn(backend.edits, "playlistDuplicates");
   const onChanged = backend.onLibraryChanged.bind(backend);
-  let attach: () => void = () => { throw new Error("The app did not register its listener."); };
-  let dispatch: ((generation: number) => void) | undefined;
+  // More than one part of the app listens: each registration waits here.
+  const waiting: (() => void)[] = [];
+  const listeners: ((generation: number) => void)[] = [];
   backend.onLibraryChanged = listener => {
     let off: (() => void) | undefined;
-    attach = () => {
+    waiting.push(() => {
       off = onChanged(listener);
-      dispatch = listener;
-    };
+      listeners.push(listener);
+    });
     return () => off?.();
   };
 
@@ -119,7 +120,7 @@ it("uses the add response to show the first unfiltered playlist row before the n
       await flush();
       expect(status()).toContain("Added 1 track to Unfiltered target 444.");
     });
-    expect(dispatch).toBeUndefined();
+    expect(listeners).toHaveLength(0);
     expect(duplicates).toHaveBeenCalledTimes(1);
     expect(await duplicates.mock.results[0]?.value).toEqual([]);
     expect(add).toHaveBeenCalledTimes(1);
@@ -138,9 +139,9 @@ it("uses the add response to show the first unfiltered playlist row before the n
     });
     expect(view()?.getAttribute("data-generation")).toBe(String(receipt.generation));
 
-    await flush(() => { attach(); });
-    expect(dispatch).toBeDefined();
-    await flush(() => { dispatch?.(receipt.generation - 1); });
+    await flush(() => { waiting.forEach((attach) => { attach(); }); });
+    expect(listeners.length).toBeGreaterThan(0);
+    await flush(() => { listeners.forEach((listener) => { listener(receipt.generation - 1); }); });
     expect(view()?.getAttribute("data-generation")).toBe(String(receipt.generation));
     expect(view()?.textContent).toBe(member?.id);
 
