@@ -20,7 +20,6 @@ import { getBackend } from "@/ipc/client";
 import type { DatabaseDrive, LibrarySummary } from "@/ipc/types";
 import { useTranslation } from "@/i18n";
 import { errorMessage } from "@/lib/errorMessage";
-import { detectPlatform } from "@/lib/shortcuts";
 import { PLAYBACK_TIME, QUANTIZE_BEATS } from "@/lib/preferences";
 import { detectPlatform } from "@/lib/shortcuts";
 import { colorDot, colorNameOf, STOCK_COLOR_NAMES, useColorNames } from "@/store/useColorNames";

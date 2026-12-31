@@ -437,14 +437,14 @@ jobs:
           pnpm exec vitest run src/components/ConfirmDialog.test.tsx src/views/statusbar/StatusBar.test.tsx || failed=1
           exit "$failed"
 
-      # Regression information only: the app and store tests that load the code
-      # AutoMix changed and that have not run in this fork before. A failure
-      # from before this work must not block the installer.
-      - name: Test the app and the stores (informational)
+      # Regression information only: every frontend test, the many files no
+      # step above names included. A failure from before this fork's work must
+      # not block the installer.
+      - name: Test the whole frontend (informational)
         if: ${{ !cancelled() }}
         continue-on-error: true
         shell: bash
-        run: pnpm exec vitest run src/app src/store src/views/browser/TrackTable.dragOrder.test.tsx src/components/ContextMenu.test.tsx src/views/sync/SyncManager.test.tsx src/views/settings
+        run: pnpm exec vitest run
 
       # Regression information only: the engine's older tests, which had not
       # run in this fork before AutoMix and partly wait in real time.
@@ -474,7 +474,7 @@ jobs:
           cargo test --locked -p rbl-core -p rbl-db -p rbl-index --no-fail-fast || failed=1
           # The crates only the upstream picks touch.
           cargo test --locked -p rbl-anlz -p rbl-audio -p rbl-pdb -p rbl-prolink --no-fail-fast || failed=1
-          cargo test --locked -p rbl-export --test cover_sizes --no-fail-fast || failed=1
+          cargo test --locked -p rbl-export -p rbl-devices -p rbl-link -p rbl-onelibrary --no-fail-fast || failed=1
           mt=$(/usr/bin/find "/c/Program Files (x86)/Windows Kits/10/bin" -path '*/x64/mt.exe' | /usr/bin/sort -r | head -n 1)
           if [ -z "$mt" ]; then
             echo "::error::The Windows SDK x64 mt.exe was not found."

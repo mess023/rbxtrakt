@@ -288,6 +288,7 @@
 
 /* Folded: the tree keeps its state but takes no room and cannot be reached;
    the gutter stays as the way back. */
+.body[data-tree-collapsed] > [data-palette-part="bar"],
 .body[data-tree-collapsed] > [data-browser-pane="tree"] {
   visibility: hidden;
   overflow: hidden;

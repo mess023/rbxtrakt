@@ -327,7 +327,8 @@ Manager. It is unchanged and works as before. The two screens differ:
 | Groups listed | The first 100 | Every group |
 | Order in a group | Not ranked | Best first, by the quality order |
 | Action | **Merge**: one copy stays as the representative, the others leave the collection | **DELETE SELECTED PERMANENTLY**: the ticked tracks leave the collection |
-| Playlists and cues of the copies that go | Not handed over | Go to the copy that stays |
+| Playlists of the copies that go | The representative is added at the end, unless it is already there | The copy that stays takes their place |
+| Cues of the copies that go | Not handed over | Go to the copy that stays |
 | Music files | Stay on the disk | Deleted for good |
 | Undo | **Edit › Undo** puts the copies back | None |
 
