@@ -106,6 +106,34 @@ export function shuffleUnplayed(entries: readonly QueueEntry[], random: () => nu
   return entries.map((entry) => (entry.played ? entry : pool.splice(Math.floor(random() * pool.length), 1)[0] ?? entry));
 }
 
+/**
+ * The unplayed entries in the order `ids` has their tracks, over the places
+ * they held between them. Played entries stay where they are. A track that is
+ * not in `ids` comes last; copies of a track keep their order.
+ */
+export function sortUnplayed(entries: readonly QueueEntry[], ids: readonly string[]): QueueEntry[] {
+  const rank = new Map(ids.map((id, at) => [id, at]));
+  const of = (entry: QueueEntry) => rank.get(entry.row.id) ?? ids.length;
+  const sorted = entries.filter((entry) => !entry.played).sort((a, b) => of(a) - of(b));
+  return entries.map((entry) => (entry.played ? entry : sorted.shift() ?? entry));
+}
+
+/** A change made in the Queue panel, which may be in a window of its own. */
+export type QueueOp =
+  | { kind: "remove" | "unplayed"; ids: readonly string[] }
+  | { kind: "move"; ids: readonly string[]; at: number }
+  | { kind: "clearPlayed" | "shuffle" };
+
+export function applyQueueOp(entries: readonly QueueEntry[], op: QueueOp): QueueEntry[] {
+  switch (op.kind) {
+    case "remove": return removeEntries(entries, new Set(op.ids));
+    case "unplayed": return markPlayed(entries, op.ids, false);
+    case "move": return moveEntries(entries, new Set(op.ids), op.at);
+    case "clearPlayed": return clearPlayed(entries);
+    case "shuffle": return shuffleUnplayed(entries);
+  }
+}
+
 export function removeEntries(entries: readonly QueueEntry[], ids: ReadonlySet<string>): QueueEntry[] {
   return entries.filter((entry) => !ids.has(entry.id));
 }

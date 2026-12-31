@@ -291,6 +291,8 @@ async function realBackend(): Promise<Backend> {
     fetchRows: (viewId, offset, len, extraColumns) => invoke<RowDto[]>("fetch_rows", { viewId, offset, len, extraColumns }),
     trackRatings: (tracks) => invoke<(number | null)[]>("track_ratings", { tracks }),
     flowTracks: (seeds, exclude, count) => invoke<RowDto[]>("flow_tracks", { seeds, exclude, count }),
+    trackRows: (tracks, extraColumns = []) => invoke<(RowDto | null)[]>("track_rows", { tracks, extraColumns }),
+    sortTracks: (tracks, column, descending) => invoke<string[]>("sort_tracks", { tracks, column, descending }),
     viewIdsInRange: (viewId, from, to) => invoke<string[]>("view_ids_in_range", { viewId, from, to }),
     trackWaveform: async (trackId, kind, window) => {
       // Raw bytes rather than a JSON number array: the three-band detail tag
@@ -589,6 +591,11 @@ async function realBackend(): Promise<Backend> {
     appDiagnostics: () => invoke<Diagnostics>("app_diagnostics"),
     appVersion: () => invoke<string>("app_version"),
     openLog: () => invoke<void>("open_log"),
+    openQueueWindow: async () => { await invoke<void>("open_queue_window"); return true; },
+    closeQueueWindow: () => invoke<void>("close_queue_window"),
+    pinQueueWindow: (on) => invoke<void>("pin_queue_window", { on }),
+    onQueueWindowClosed: (listener) => subscribe<null>("queue-window:closed", () => listener()),
+    focusMainWindow: () => invoke<void>("focus_main_window"),
     openLogWindow: async () => { await invoke<void>("open_log_window"); return true; },
     logLines: (after) => invoke<LogPage>("log_lines", { after }),
     openLogFolder: () => invoke<void>("open_log_folder"),

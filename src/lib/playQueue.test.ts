@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RowDto } from "@/ipc/types";
 import {
-  addFlow, clearPlayed, flowSeeds, flowWanted, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, withoutTracks, type QueueEntry,
+  addFlow, applyQueueOp, clearPlayed, flowSeeds, flowWanted, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, sortUnplayed, withoutTracks, type QueueEntry,
 } from "./playQueue";
 
 const row = (id: string) => ({ id, title: `Title ${id}`, artist: `Artist ${id}` }) as RowDto;
@@ -111,6 +111,24 @@ describe("shuffleUnplayed", () => {
   it("neither loses nor repeats an entry", () => {
     const list = Array.from({ length: 50 }, (_, i) => entry(String(i), i % 7 === 0));
     expect(ids(shuffleUnplayed(list)).sort()).toEqual(ids(list).sort());
+  });
+});
+
+describe("sortUnplayed", () => {
+  it("sorts the unplayed entries over their own places, unknown tracks last", () => {
+    const list = [entry("a"), entry("b", true), entry("c"), { ...entry("d"), row: row("ta") }, entry("e")];
+    expect(ids(sortUnplayed(list, ["te", "ta", "tb"]))).toEqual(["e", "b", "a", "d", "c"]);
+  });
+});
+
+describe("applyQueueOp", () => {
+  it("does what the panel asks for", () => {
+    const list = [entry("a"), entry("b", true), entry("c")];
+    expect(ids(applyQueueOp(list, { kind: "remove", ids: ["b"] }))).toEqual(["a", "c"]);
+    expect(applyQueueOp(list, { kind: "unplayed", ids: ["b"] }).some((e) => e.played)).toBe(false);
+    expect(ids(applyQueueOp(list, { kind: "move", ids: ["a"], at: 3 }))).toEqual(["b", "c", "a"]);
+    expect(applyQueueOp(list, { kind: "clearPlayed" }).some((e) => e.played)).toBe(false);
+    expect(ids(applyQueueOp(list, { kind: "shuffle" })).sort()).toEqual(["a", "b", "c"]);
   });
 });
 

@@ -336,6 +336,17 @@ export interface Backend {
    * Tracks in `exclude` and tracks whose file is gone are left out.
    */
   flowTracks(seeds: readonly string[], exclude: readonly string[], count: number): Promise<RowDto[]>;
+  /**
+   * Each track as the library has it now, with `extraColumns` as `fetchRows`
+   * takes them, in the order asked for; null for one the library does not
+   * hold. At most 1,000 ids.
+   */
+  trackRows(tracks: readonly string[], extraColumns?: readonly string[]): Promise<(RowDto | null)[]>;
+  /**
+   * The ids, each once, in the order a track list sorted by `column` has them.
+   * Ids the library does not hold come last, in the order they were given.
+   */
+  sortTracks(tracks: readonly string[], column: SortKey, descending: boolean): Promise<string[]>;
   /** Ids between two row indices inclusive; used for shift-click across unfetched rows. */
   viewIdsInRange(viewId: number, from: number, to: number): Promise<string[]>;
   /**
@@ -982,6 +993,16 @@ export interface Backend {
    * there are no windows — a browser — and the shell draws the log over itself.
    */
   openLogWindow(): Promise<boolean>;
+  /** Opens the Queue's own window, or brings it to the front. False where there are no such windows. */
+  openQueueWindow(): Promise<boolean>;
+  /** Closes the Queue's window; `onQueueWindowClosed` hears of it as of any other close. */
+  closeQueueWindow(): Promise<void>;
+  /** Keeps the Queue's window above every other window, or no longer. */
+  pinQueueWindow(on: boolean): Promise<void>;
+  /** The Queue's window has closed, by its close box or `closeQueueWindow`. Not when the app quits. */
+  onQueueWindowClosed(listener: () => void): () => void;
+  /** Brings the main window to the front: it asks something the Queue's window started. */
+  focusMainWindow(): Promise<void>;
   /** The lines this process has logged after line `after`; 0 for all held. */
   logLines(after: number): Promise<LogPage>;
   /** Opens the folder the daily log files are in. */

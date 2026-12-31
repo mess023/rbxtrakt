@@ -2761,6 +2761,14 @@ export function createMockBackend(options: MockOptions = {}): Backend {
 
     trackRatings: (tracks) => wait(tracks.map((track) => all.find((row) => row.id === track)?.rating ?? null)),
 
+    trackRows: (tracks) => wait(tracks.map((track) => all.find((row) => row.id === track && !removedAway.has(row.id)) ?? null)),
+    sortTracks: (tracks, column, descending) => {
+      const unique = [...new Set(tracks)];
+      const known = unique.flatMap((track) => all.find((row) => row.id === track) ?? [])
+        .sort((a, b) => compare(a, b, column) * (descending ? -1 : 1)).map((row) => row.id);
+      return wait([...known, ...unique.filter((track) => !known.includes(track))]);
+    },
+
     // Genre and average BPM as the backend compares them; the mock's rows
     // carry no My Tags to compare, and it does not look at their keys.
     flowTracks: (seeds, exclude, count) => {
@@ -3571,6 +3579,11 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     openLog: () => wait(undefined),
     // The browser preview's own log: what the app said since the page loaded.
     openLogWindow: () => wait(false),
+    openQueueWindow: () => wait(false),
+    closeQueueWindow: () => wait(undefined),
+    pinQueueWindow: () => wait(undefined),
+    onQueueWindowClosed: () => () => undefined,
+    focusMainWindow: () => wait(undefined),
     logLines: (after) => {
       const oldest = mockLog[0]?.seq ?? mockLogNext;
       return wait({ lines: mockLog.filter(line => line.seq > after).map(line => ({ ...line })), oldest });
