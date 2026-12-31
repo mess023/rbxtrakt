@@ -161,7 +161,6 @@ const PlaylistMigrationDialog = lazy(() => import("@/views/sync/PlaylistMigratio
 const SmartPlaylistEditor = lazy(() => import("@/views/tree/SmartPlaylistEditor").then(m => ({ default: m.SmartPlaylistEditor })));
 const prepareMissingFiles = () => import("@/views/library/MissingFileManager").then(m => ({ default: m.MissingFileManager }));
 const MissingFileManager = lazy(prepareMissingFiles);
-const DuplicatedFileManager = lazy(() => import("@/views/library/DuplicatedFileManager").then(m => ({ default: m.DuplicatedFileManager })));
 const AllDuplicates = lazy(() => import("@/views/library/AllDuplicates").then(m => ({ default: m.AllDuplicates })));
 
 const SHOW_MAIN_SUPPORT = true;
@@ -378,8 +377,6 @@ function AppBody() {
   // configured on a drive that is not connected.
   const [missingLibrary, setMissingLibrary] = useState<LibraryQuestion | null>(null);
   /** File › Display All Missing Files: the Missing File Manager is open. */
-  /** File › Display All Duplicated Files: the Duplicated File Manager is open. */
-  const [duplicatesOpen, setDuplicatesOpen] = useState(false);
   /** File › All Duplicates…: this fork's All Duplicates screen is open. */
   const [allDuplicatesOpen, setAllDuplicatesOpen] = useState(false);
   const { open: missingFilesOpen, show: showMissingFiles, close: closeMissingFiles, ready: missingFilesReady } = useMissingFilesManager(prepareMissingFiles);
@@ -3399,10 +3396,6 @@ function AppBody() {
       void showMissingFiles().catch(() => {});
       return;
     }
-    if (outcome.action === "duplicates") {
-      setDuplicatesOpen(true);
-      return;
-    }
     if (outcome.action === "all-duplicates") {
       setAllDuplicatesOpen(true);
       return;
@@ -4846,14 +4839,6 @@ function AppBody() {
           onFailed={refuse}
           onClose={closeMissingFiles}
           onReady={missingFilesReady}
-        /></Suspense>
-      ) : null}
-      {duplicatesOpen ? (
-        <Suspense fallback={null}><DuplicatedFileManager
-          readOnly={readOnly}
-          onWrote={(said) => { void afterWrite(said); }}
-          onFailed={refuse}
-          onClose={() => setDuplicatesOpen(false)}
         /></Suspense>
       ) : null}
       {allDuplicatesOpen ? (

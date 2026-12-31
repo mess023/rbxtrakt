@@ -57,7 +57,6 @@ fn the_menu_builds_and_carries_the_ids_the_frontend_switches_on() {
         "import",
         "import-folder",
         "missing",
-        "duplicates",
         "all-duplicates",
         "info",
         "sub",

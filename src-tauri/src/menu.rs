@@ -277,13 +277,9 @@ fn build_with_labels<R: Runtime>(
     // [OBS rekordbox 7.2.14, issue #201].
     let missing = MenuItemBuilder::with_id("missing", label(labels, "Display All Missing Files"))
         .build(app)?;
-    // File › Display All Duplicated Files follows it, as in rekordbox
-    // (0x200c, alphatheta-docs platform/rekordbox-auto-relocate.md:68):
-    // the Duplicated File Manager, issue #864.
-    let duplicates = MenuItemBuilder::with_id("duplicates", label(labels, "Display All Duplicated Files"))
-        .build(app)?;
-    // This fork's own screen beside it: every group of copies, the best
-    // first, with the delete that also removes the files.
+    // This fork's own screen, in the place of rekordbox's Display All
+    // Duplicated Files: every group of copies, the best first, with the
+    // delete that also removes the files.
     let all_duplicates = MenuItemBuilder::with_id("all-duplicates", label(labels, "All Duplicates…"))
         .build(app)?;
     // rekordbox's own two, worded as its File menu words them.
@@ -369,7 +365,6 @@ fn build_with_labels<R: Runtime>(
         .item(&import_traktor)
         .separator()
         .item(&missing)
-        .item(&duplicates)
         .item(&all_duplicates)
         .separator()
         .item(&export_xml)

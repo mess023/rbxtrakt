@@ -78,10 +78,8 @@ describe("menu", () => {
     expect(resolveMenu("missing", true)).toEqual({ action: "missing" });
   });
 
-  it("opens the Duplicated File Manager on a read-only library", () => {
-    // Its list only reads; Merge is greyed.
-    expect(resolveMenu("duplicates", true)).toEqual({ action: "duplicates" });
-    expect(menuCommand("duplicates")?.writes).toBe(false);
+  it("has no Display All Duplicated Files: All Duplicates replaces it", () => {
+    expect(menuCommand("duplicates")).toBeNull();
   });
 
   it("opens All Duplicates on a read-only library", () => {

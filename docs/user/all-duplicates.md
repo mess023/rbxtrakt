@@ -25,7 +25,7 @@ it RBXport on every page.
 ## Open the screen
 
 1. Choose **File › All Duplicates…**. The item is directly below **Display
-   All Duplicated Files**.
+   All Missing Files**.
 2. The list appears. It is made from what the library already knows about
    each track; the only things read from the disk are whether each file is
    there and how large it is.
@@ -315,22 +315,7 @@ Hover the disabled button for the reason.
 A click that lands while a newly read list is not drawn yet does nothing.
 Click again once the list has settled.
 
-## All Duplicates and the Duplicated File Manager
-
-**File › Display All Duplicated Files** still opens the Duplicated File
-Manager. It is unchanged and works as before. The two screens differ:
-
-| | Duplicated File Manager | All Duplicates |
-| --- | --- | --- |
-| Menu item | **File › Display All Duplicated Files** | **File › All Duplicates…** |
-| A duplicate is | The same title and artist | The same title and artist, and lengths less than 3 seconds apart |
-| Groups listed | The first 100 | Every group |
-| Order in a group | Not ranked | Best first, by the quality order |
-| Action | **Merge**: one copy stays as the representative, the others leave the collection | **DELETE SELECTED PERMANENTLY**: the ticked tracks leave the collection |
-| Playlists of the copies that go | The representative is added at the end, unless it is already there | The copy that stays takes their place |
-| Cues of the copies that go | Not handed over | Go to the copy that stays |
-| Music files | Stay on the disk | Deleted for good |
-| Undo | **Edit › Undo** puts the copies back | None |
+## Remove a single track
 
 To remove single tracks with their files from a track list instead, see
 [Can I remove a track and delete its file from the

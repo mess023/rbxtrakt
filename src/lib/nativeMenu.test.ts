@@ -26,5 +26,5 @@ it("sends every native menu label through the active translator", () => {
   expect(labels["Hide rbxtrakt"]).toBe("translated:Hide rbxtrakt");
   expect(labels["Quit rbxtrakt"]).toBe("translated:Quit rbxtrakt");
   expect(labels).not.toHaveProperty("About rbxport");
-  expect(Object.keys(labels)).toHaveLength(66);
+  expect(Object.keys(labels)).toHaveLength(65);
 });

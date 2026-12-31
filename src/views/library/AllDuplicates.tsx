@@ -1,6 +1,6 @@
 /**
- * All Duplicates: File › All Duplicates…, this fork's own screen. It stands
- * beside the Duplicated File Manager and leaves that one as it is.
+ * All Duplicates: File › All Duplicates…, this fork's own screen, in the
+ * place of rekordbox's Duplicated File Manager.
  *
  * The backend lists every group of tracks with the same title and artist
  * whose lengths are less than 3 s apart, each group best first by its

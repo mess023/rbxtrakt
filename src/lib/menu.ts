@@ -20,7 +20,6 @@ export type MenuAction =
   | "export-traktor"
   | "write-traktor"
   | "missing"
-  | "duplicates"
   | "all-duplicates"
   | "info"
   | "locate-loaded"
@@ -57,12 +56,9 @@ const COMMANDS: Record<string, MenuCommand> = {
   // Listing missing files reads; the manager's own buttons are what write,
   // and they are greyed while the library is read-only.
   missing: { action: "missing", writes: false },
-  // Likewise the Duplicated File Manager: listing reads, and its Merge is
-  // greyed while the library is read-only [OBS rekordbox 0x200c, File ›
-  // Display All Duplicated Files, after Display All Missing Files].
-  duplicates: { action: "duplicates", writes: false },
-  // This fork's own All Duplicates screen, after it: listing reads, and its
-  // delete button is greyed while the library is read-only.
+  // This fork's own All Duplicates screen, in the place of rekordbox's
+  // Display All Duplicated Files: listing reads, and its delete button is
+  // greyed while the library is read-only.
   "all-duplicates": { action: "all-duplicates", writes: false },
   info: { action: "info", writes: false },
   // Track › Locate track loaded on deck, rekordbox's b139 (command + L).

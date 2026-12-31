@@ -9,9 +9,11 @@ first of each group; `DELETE SELECTED PERMANENTLY` removes the ticked
 tracks from the collection and deletes their files for good, after the copy
 that stays has taken over their playlists and cues. The list is
 made from the library index and one look at each listed file for its
-size: no audio is decoded and nothing is written. The Duplicated File
-Manager (`find_duplicates`, `merge_duplicates`) is a separate screen and is
-unchanged.
+size: no audio is decoded and nothing is written. It replaces the
+Duplicated File Manager of the original project, whose menu item and screen
+this fork does not have. The backend commands of that screen
+(`find_duplicates`, `merge_duplicates`) are still there; nothing in the
+interface calls them.
 
 | Part | Where |
 | --- | --- |
@@ -25,8 +27,8 @@ unchanged.
 | Slices and the report's wording | `removeInSlices`, `removedFilesReport` in `src/lib/bulkJobs.ts` |
 | Wire types and calls | `src/ipc/types.ts`, `src/ipc/client.ts`, `src/ipc/backend-mock.ts` |
 
-The menu item sits in the File menu directly after `duplicates` (Display
-All Duplicated Files). `src/lib/menu.ts` registers it with `writes: false`,
+The menu item sits in the File menu directly after `missing` (Display All
+Missing Files). `src/lib/menu.ts` registers it with `writes: false`,
 so it opens on a read-only library too.
 
 ## Input
@@ -602,7 +604,7 @@ In CI (`.github/workflows/build-windows.yml`):
 
 | Step | What gates |
 | --- | --- |
-| "Lint and test All Duplicates and the rbxtrakt name (frontend)" | ESLint with `--max-warnings 0` on the screen's files, the IPC files, the menu files, `src/app/App.tsx` and `e2e/app.spec.ts`, and vitest on the test files above. It also runs `src/lib/bulkJobs.test.ts`, `src/i18n/index.test.ts` and `src/views/library/DuplicatedFileManager.test.tsx`, the proof that the existing manager is unchanged. A test file that is not found fails the step. |
+| "Lint and test All Duplicates and the rbxtrakt name (frontend)" | ESLint with `--max-warnings 0` on the screen's files, the IPC files, the menu files, `src/app/App.tsx` and `e2e/app.spec.ts`, and vitest on the test files above. It also runs `src/lib/bulkJobs.test.ts` and `src/i18n/index.test.ts`. A test file that is not found fails the step. |
 | "Clippy Last played crates" | Any Clippy diagnostic in `all_duplicates.rs` or `delete_files.rs`. |
 | "Test Last played crates" | The filters `all_duplicates::` and `delete_files::`, run from the `rbxport` lib test executable. The second selects both modules of `delete_files.rs`. A filter that selects no test fails. |
 

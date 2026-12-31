@@ -173,17 +173,15 @@ jobs:
       # that this work wrote, or that a step above gates already. Every command
       # always runs, so one run reports on all of them.
       #
-      # DuplicatedFileManager.test.tsx has not run in CI until now. It gates
-      # here because it is the proof that the existing manager still behaves
-      # as it did. vitest does not mind a named file that is not there, so
-      # each one is looked for first.
+      # vitest does not mind a named file that is not there, so each one is
+      # looked for first.
       - name: Lint and test All Duplicates and the rbxtrakt name (frontend)
         if: ${{ !cancelled() }}
         shell: bash
         run: |
           failed=0
           pnpm exec eslint src/lib/allDuplicates.ts src/lib/allDuplicates.test.ts src/views/library/AllDuplicates.tsx src/views/library/AllDuplicates.test.tsx src/ipc/types.ts src/ipc/client.ts src/ipc/backend-mock.ts src/ipc/backend-mock.test.ts src/lib/menu.ts src/lib/menu.test.ts src/lib/nativeMenu.ts src/lib/nativeMenu.test.ts src/app/App.tsx e2e/app.spec.ts --max-warnings 0 || failed=1
-          tests="src/lib/allDuplicates.test.ts src/views/library/AllDuplicates.test.tsx src/lib/menu.test.ts src/lib/nativeMenu.test.ts src/ipc/backend-mock.test.ts src/lib/bulkJobs.test.ts src/views/library/DuplicatedFileManager.test.tsx src/i18n/index.test.ts"
+          tests="src/lib/allDuplicates.test.ts src/views/library/AllDuplicates.test.tsx src/lib/menu.test.ts src/lib/nativeMenu.test.ts src/ipc/backend-mock.test.ts src/lib/bulkJobs.test.ts src/i18n/index.test.ts"
           for file in $tests; do
             if [ ! -f "$file" ]; then
               echo "::error::Test file not found: $file"
