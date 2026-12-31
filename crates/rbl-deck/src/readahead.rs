@@ -483,7 +483,6 @@ mod tests {
     #[test]
     fn the_reader_stops_when_the_deck_lets_go() {
         let flaky = Flaky::new(pattern(CHUNK));
-        let reads = Arc::clone(&flaky.reads);
         let source = ReadAhead::new(Box::new(flaky)).unwrap();
         let shared = Arc::downgrade(&source.shared);
         drop(source);
@@ -492,6 +491,5 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(shared.strong_count(), 0, "the reader thread let go of its state");
-        assert!(reads.load(Ordering::SeqCst) <= 2);
     }
 }

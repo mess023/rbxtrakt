@@ -305,7 +305,7 @@ pub fn subset(library: &XmlLibrary, keep: &std::collections::BTreeSet<usize>) ->
 
 /// Imports a parsed document through the writer.
 ///
-/// `progress` is told how many tracks are done of how many, after each.
+/// `progress` is told how many tracks are done of how many, after each batch.
 pub fn import(writer: &mut Writer, library: &XmlLibrary, progress: &mut dyn FnMut(usize, usize)) -> Result<XmlImportReport> {
     let mut report = XmlImportReport::default();
     // `TrackID` → the library's content id, for the playlists.
