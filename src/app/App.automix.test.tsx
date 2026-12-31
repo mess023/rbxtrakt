@@ -18,7 +18,8 @@ interface Held {
 const held = vi.hoisted((): Held => ({ backend: null, players: {} }));
 vi.mock("@/ipc/client", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/ipc/client")>();
-  return { ...original, getBackend: () => Promise.resolve(held.backend) };
+  // Modules that ask while they are imported get no answer.
+  return { ...original, getBackend: () => (held.backend ? Promise.resolve(held.backend) : new Promise(() => {})) };
 });
 vi.mock("@/views/player/Player", () => ({
   Player: (props: PlayerProps) => {
@@ -27,7 +28,10 @@ vi.mock("@/views/player/Player", () => ({
   },
 }));
 vi.mock("@/views/tree/TreeView", () => ({ TreeView: () => null }));
-vi.mock("@/views/browser/TrackTable", () => ({ TrackTable: () => null }));
+vi.mock("@/views/browser/TrackTable", async (importOriginal) => ({
+  // The queue's rows are the track list's.
+  ...await importOriginal<typeof import("@/views/browser/TrackTable")>(), TrackTable: () => null,
+}));
 
 const silent: DeckTick = {
   frames: 0, totalFrames: 1_000, generation: 0, playing: false, loaded: true, loadId: 1, tempo: 1,
@@ -65,8 +69,9 @@ async function mount(session: Partial<Session>) {
   }));
   await act(async () => { root.render(<App />); await new Promise((resolve) => setTimeout(resolve, 50)); });
 }
+const queueRows = () => [...host.querySelectorAll<HTMLElement>('[role="grid"][aria-label="Queue"] [role="row"][aria-selected]')];
 const queueRow = (id: string) =>
-  [...host.querySelectorAll<HTMLElement>('[role="option"]')].find((row) => row.textContent?.includes(`Fixture ${id}`))!;
+  queueRows().find((row) => row.textContent?.includes(`Fixture ${id}`))!;
 
 /** The app's backend from here on, with the ticks `tick` sends. */
 function takeBackend(next: Backend) {
@@ -74,6 +79,7 @@ function takeBackend(next: Backend) {
     tickListeners.add(listener);
     return () => { tickListeners.delete(listener); };
   };
+  next.trackRows = (tracks) => Promise.resolve(tracks.map((id) => entry(id).row));
   backend = next;
   held.backend = next;
 }
@@ -82,6 +88,9 @@ beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  // The queue draws the rows that fit its height.
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 600 });
+  Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 1200 });
   tickListeners = new Set();
   takeBackend(createMockBackend({ trackCount: 4, latencyMs: 0 }));
   held.players = {};
@@ -91,6 +100,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
+  Reflect.deleteProperty(HTMLElement.prototype, "offsetHeight");
+  Reflect.deleteProperty(HTMLElement.prototype, "offsetWidth");
   host.remove();
   localStorage.clear();
   vi.unstubAllGlobals();
@@ -173,7 +184,7 @@ async function onDeckTwo() {
 it("loads a queue row dropped on deck 1 while deck 2 plays, without starting it", async () => {
   const { togglePlay, off } = await onDeckTwo();
   try {
-    const drag = Object.assign(new Event("dragstart", { bubbles: true }), { dataTransfer: { setData: vi.fn(), effectAllowed: "" } });
+    const drag = Object.assign(new Event("dragstart", { bubbles: true }), { dataTransfer: { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: "" } });
     act(() => { queueRow("100001").dispatchEvent(drag); });
     act(() => { player("a").onDropTrack?.(); });
     await settle(150);
@@ -199,7 +210,7 @@ it("lets a double-clicked queue row be heard: deck 1 starts, the crossfader come
     expect(togglePlay).toHaveBeenCalledTimes(1);
     expect(setCrossfade).toHaveBeenLastCalledWith(0);
     expect(deckPause).toHaveBeenLastCalledWith("b");
-    expect(queueRow("100001").dataset.played).toBe("");
+    expect(queueRow("100001").dataset.played).toBeDefined();
   } finally {
     off();
   }
@@ -251,7 +262,7 @@ it("deletes a queued track's file once confirmed: its deck stops at once and the
     expect(removed).toHaveBeenCalledWith(["100000"]);
     expect(player("a").track?.id).toBe("100001");
     expect(playingId).toBe("100001");
-    expect(queueRow("100001").dataset.played).toBe("");
+    expect(queueRow("100001").dataset.played).toBeDefined();
   } finally {
     off();
   }
@@ -281,7 +292,7 @@ it("stops a deleted track in FULL BROWSER too, where no player is drawn", async 
   deleteWithFile("100000");
   await settle(150);
   expect(deckUnload).toHaveBeenCalledWith("a");
-  expect(host.querySelectorAll('[role="option"]')).toHaveLength(0);
+  expect(queueRows()).toHaveLength(0);
 });
 
 it("keeps the flow going: three fitting tracks whenever fewer than five are unplayed, while a deck plays", async () => {
@@ -289,7 +300,7 @@ it("keeps the flow going: three fitting tracks whenever fewer than five are unpl
   const flowTracks = vi.spyOn(backend, "flowTracks").mockImplementation((_seeds, _exclude, count) =>
     Promise.resolve(Array.from({ length: count }, () => entry(String(200_000 + made++)).row)));
   await mount({ keepFlow: true });
-  const listed = () => host.querySelectorAll('[role="option"]').length;
+  const listed = () => queueRows().length;
   await tick({ playing: false });
   expect(flowTracks).not.toHaveBeenCalled();
   await tick({ playing: true });
@@ -301,7 +312,7 @@ it("keeps the flow going: three fitting tracks whenever fewer than five are unpl
   expect(flowTracks).toHaveBeenCalledTimes(1);
   // One row taken out leaves four.
   act(() => { queueRow("100000").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
-  act(() => { host.querySelector('[role="listbox"][aria-label="Queue"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
+  act(() => { host.querySelector('[role="grid"][aria-label="Queue"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
   await settle();
   expect(flowTracks).toHaveBeenCalledTimes(2);
   expect(listed()).toBe(7);

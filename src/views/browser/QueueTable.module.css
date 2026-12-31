@@ -1,0 +1,16 @@
+/* The queue's rows. The headings, rows and cells are the track list's own
+   (TrackTable.module.css); this is only what the queue does differently. */
+.scroll { flex: 1; }
+.scroll:has(> .grid:focus-visible) { outline: 1px solid var(--c-accent); outline-offset: -1px; }
+
+.grid { min-width: var(--table-w); outline: none; }
+
+/* Played from the queue: grey, not the track list's played green, which says
+   the track was played at all. */
+.grid [role="row"][data-played] [role="gridcell"] { color: var(--c-text-dim); }
+
+.empty {
+  margin: 12px var(--s-mytag-name-x);
+  color: var(--c-mytag-text-off);
+  white-space: normal;
+}

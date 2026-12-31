@@ -3,7 +3,7 @@
  * be sent to another window: the panel is drawn in the main window, or in the
  * Queue's own, and the shell keeps the queue either way.
  */
-import type { SortColumn } from "@/ipc/types";
+import type { RowDto, SortColumn } from "@/ipc/types";
 import type { QueueEntry, QueueOp } from "./playQueue";
 
 export interface QueueState {
@@ -16,6 +16,8 @@ export interface QueueState {
   readOnly: boolean;
   /** Bumped when the library changes, so the rows are read again. */
   libraryGeneration: number;
+  /** Edits by track id that are not in the library's rows yet, shown at once. */
+  pending: ReadonlyMap<string, Partial<RowDto>>;
   /** The tracks the decks hold, by id. */
   loaded: readonly string[];
   /** The column the queue was last sorted by, while it is still in that order. */

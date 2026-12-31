@@ -14,7 +14,8 @@ above My Tag. The Queue panel takes the place My Tag and Information use:
 opening one of the three closes the other two. Closing the panel keeps the
 queue.
 
-Drag the left edge of the panel to make it wider or narrower.
+Drag the left edge of the panel to make it wider or narrower. To see more of
+the queue at once, give it [a window of its own](#a-window-of-its-own).
 
 ## Fill and arrange the queue
 
@@ -23,17 +24,73 @@ Drag the left edge of the panel to make it wider or narrower.
 | Add tracks | Right-click a track in a track list and choose **Add To Queue**: every selected track goes at the end, in list order, also while the panel is closed. |
 | Add tracks at a place | Drag them in from a track list. They land before the row under the pointer, or after it on its lower half; dropped below the rows, they go at the end. |
 | Reorder | Drag queue rows up or down. A drag on a selected row moves the whole selection. |
+| Sort | Click a column heading; see [Columns and sorting](#columns-and-sorting). |
 | Shuffle | Click **Shuffle** at the top of the panel. The rows that have not been played get a random order; played rows stay where they are. Undo does not bring the old order back. |
 | Select | Click a row; Ctrl-click (⌘-click on macOS) adds or removes one; Shift-click selects a range. Up and Down move the selection one row. |
 | Remove | Press Delete or Backspace, or choose **Remove from queue** in the right-click menu. Nothing asks for confirmation: the queue is not library data. |
 | Delete the file | Choose **Remove from Collection and Delete File** in the right-click menu; see [Delete a track from the queue](#delete-a-track-from-the-queue). |
 | Play a row now | Double-click it, select it and press Enter, or drag it onto PLAYER 1. With AutoMix on, see [When you step in](#when-you-step-in). |
 
-The same track can be in the queue more than once. Each row shows the title
-and artist the track had when it was queued.
+The same track can be in the queue more than once.
 
 The queue holds at most 1,000 tracks. If not every track fits, only the first
 tracks that do are added, in list order, and a note says how many were not.
+
+## Columns and sorting
+
+The queue has the same columns as the track list, among them Preview, Artwork,
+BPM, Key, Rating and My Tag. It opens with title, artist, BPM, key and rating.
+Its layout is its own: a change here does not touch the track list, and the
+other way around. The panel and the Queue window share one layout.
+
+| To | Do |
+| --- | --- |
+| Show or hide a column | Right-click a heading and choose the column. |
+| Move a column | Drag its heading. |
+| Make a column wider or narrower | Drag the right edge of its heading, or double-click that edge for its standard width. |
+| Change a rating | Click the stars in the Rating column. This is the one thing you can edit here, and only for tracks in the collection. |
+
+The first column, **#**, is the place in the queue.
+
+The rows show the tracks as they are in the collection now, so a rating or a
+key you change elsewhere changes here too. A track that is not in the
+collection, or no longer is, keeps the data it had when it was queued.
+
+A click on a heading puts the queue itself in that order, and the tracks play
+in it. A second click reverses it.
+
+- Only the unplayed rows are sorted. Played rows stay where they are.
+- The arrow in the heading shows the order the queue is in. It goes away when
+  you drag a row to another place, shuffle, or add tracks. The queue does not
+  sort itself again.
+- You can still drag rows afterwards.
+- There is no way back to the order from before, and Undo does not bring it
+  back either.
+
+## A window of its own
+
+Click the button with the arrow at the top right of the panel, **Open the
+queue in its own window**. The Queue moves to a window of its own and the
+panel in the main window closes. You can put that window anywhere, also on
+another screen.
+
+Everything works there as it does in the panel:
+
+| To | Do |
+| --- | --- |
+| Add tracks | Drag them from a track list in the main window into the Queue window. They land at the line shown. |
+| Play a row | Double-click it, or drag it onto PLAYER 1 in the main window. |
+| Keep the window in sight | Click the pin, **Keep the window on top**. The window then stays above every other one, also those of other programs. It is off until you switch it on. |
+| Bring the window to the front | Click **Queue** in the icon column of the main window. |
+| Put the Queue back in the main window | Close the window, or click the button with the arrow again. |
+
+Messages show in the status bar of the main window. **Remove from Collection
+and Delete File** brings the main window to the front, because it asks its
+question there. A pinned Queue window lets go of its pin until you answer, so
+it does not cover the question.
+
+If the window cannot be opened, the panel stays in the main window and the
+status bar says why.
 
 ## Delete a track from the queue
 
@@ -323,6 +380,14 @@ library is read-only.
 
 ## After a restart
 
-RBXport remembers the queue, the played marks, the Play Queue, AutoMix
-and Keep this flow going switches, whether the Queue panel was open, and its width. The mix length and
-the low swap are kept with the other Preferences.
+RBXport remembers:
+
+- the queue and the played marks;
+- the columns, their order and their widths;
+- the Play Queue, AutoMix and Keep this flow going switches;
+- whether the Queue panel was open, and its width;
+- whether the Queue was in its own window, the place and size of that window,
+  and its pin.
+
+If you quit with the Queue window open, it opens again at the next start. The
+mix length and the low swap are kept with the other Preferences.

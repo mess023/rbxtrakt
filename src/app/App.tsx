@@ -89,7 +89,9 @@ import { RightRail } from "@/views/browser/RightRail";
 import { InfoSlot } from "@/views/info/InfoSlot";
 import { MyTagPanel } from "@/views/browser/MyTagPanel";
 import { QueuePanel } from "@/views/browser/QueuePanel";
-import { addFlow, FLOW_ADD, flowSeeds, flowWanted, markPlayed, nextUnplayed, QUEUE_LIMIT, queueRows, withoutTracks, type QueueEntry } from "@/lib/playQueue";
+import { addFlow, applyQueueOp, FLOW_ADD, flowSeeds, flowWanted, followsOrder, markPlayed, nextUnplayed, QUEUE_LIMIT, queueRows, sortUnplayed, withoutTracks, type QueueEntry } from "@/lib/playQueue";
+import { askInMainWindow, useQueueWindowLink } from "@/lib/queueBridge";
+import type { QueueActions, QueueState } from "@/lib/queueShell";
 import { PAGE_SIZE } from "@/lib/rowCache";
 import { columnContextFor, useColumns, type ColumnContext } from "@/store/useColumns";
 import { useAutomix, type AutomixLoad } from "@/store/useAutomix";
@@ -170,6 +172,9 @@ const SHOW_MAIN_SUPPORT = true;
  * in and the longest a Stop waits.
  */
 const ADD_SLICE = 100;
+
+/** How long after a track drag ended its drop in the Queue's own window still counts. */
+const QUEUE_DROP_GRACE_MS = 2000;
 
 /**
  * The rows a track drag carries, in list order, for the queue: the one row it
@@ -312,6 +317,8 @@ function AppBody() {
   // the other two. The queue itself and deck 1's Play queue switch outlive
   // the panel, and the session keeps all three.
   const [queueOpen, setQueueOpen] = useState(restored.queueOpen);
+  // The queue in a window of its own, in place of the panel.
+  const [queueDetached, setQueueDetached] = useState(restored.queueDetached);
   const [queueWidth, setQueueWidth] = useState<number | null>(restored.queueWidth);
   const [queue, setQueue] = useState<QueueEntry[]>(restored.queue);
   const [playQueue, setPlayQueue] = useState(restored.playQueue);
@@ -844,7 +851,13 @@ function AppBody() {
   // What is in flight out of the browser: a playlist takes the ids, a deck
   // takes the one row under the hand.
   const [draggedTracks, setDraggedTracks] = useState<TrackDrag | null>(null);
+  // The drag that last ended: a drop in the Queue's own window is heard of by
+  // message, which can come after the drag's end.
+  const endedDrag = useRef<{ drag: TrackDrag; at: number } | null>(null);
   const receiveTrackDrag = useCallback((drag: TrackDrag | null, expected?: TrackDrag) => {
+    endedDrag.current = drag === null && expected ? { drag: expected, at: performance.now() } : null;
+    // The end of a row's drag in the Queue's window may still be on its way.
+    if (drag !== null) setQueueDrag(null);
     setDraggedTracks(current => drag === null && current !== expected ? current : drag);
   }, []);
   /**
@@ -1349,6 +1362,7 @@ function AppBody() {
     [runEdit, showPending, showDeckRating, readDeckRatings, refuseLoose],
   );
   const rateTrack = useCallback((id: string, stars: number) => rateTracks([id], stars), [rateTracks]);
+  const rateQueued = useEventCallback(rateTrack);
 
   const commentTracks = useCallback(
     (ids: readonly string[], comment: string) => {
@@ -2002,11 +2016,45 @@ function AppBody() {
       (error: unknown) => refuse(error instanceof Error ? error.message : t("Those tracks could not be added to the queue.")),
     );
   });
-  const addDraggedToQueue = useCallback((at: number) => {
-    const drag = draggedTracks;
+  const addDraggedToQueue = useEventCallback((at: number) => {
+    const ended = endedDrag.current;
+    const drag = draggedTracks ?? (ended && performance.now() - ended.at < QUEUE_DROP_GRACE_MS ? ended.drag : null);
+    endedDrag.current = null;
     setDraggedTracks(null);
     if (drag) addToQueue(drag, at);
-  }, [draggedTracks, addToQueue]);
+  });
+
+  // The column the queue was last sorted by, and the order that gave: the
+  // heading's arrow shows for as long as the unplayed rows are still in it.
+  const [queueSorted, setQueueSorted] = useState<(NonNullable<QueueState["sort"]> & { ids: string[] }) | null>(null);
+  const queueSort = useMemo(
+    () => (queueSorted && followsOrder(queue, queueSorted.ids) ? { column: queueSorted.column, descending: queueSorted.descending } : null),
+    [queue, queueSorted],
+  );
+  /** The order the backend gave the entries `asked`, for the queue as it is by now. */
+  const applyQueueSort = useEventCallback((asked: readonly QueueEntry[], order: string[], sort: NonNullable<QueueState["sort"]>) => {
+    const ids = new Set(asked.map((entry) => entry.id));
+    // Put in another order by hand meanwhile: that came last, so it stays.
+    if (!followsOrder(queue.filter((entry) => ids.has(entry.id)), [...ids])) return;
+    setQueue((list) => sortUnplayed(list, order));
+    // Tracks that came in meanwhile are not in the order, so no arrow shows.
+    setQueueSorted({ ...sort, ids: sortUnplayed(asked, order).map((entry) => entry.id) });
+  });
+  const queueSortRequest = useRef(0);
+  const sortQueue = useEventCallback((column: SortColumn, descending: boolean) => {
+    const request = ++queueSortRequest.current;
+    const asked = queue.filter((entry) => !entry.played);
+    void getBackend()
+      .then((backend) => backend.sortTracks(
+        [...new Set(asked.map((entry) => entry.row.id))],
+        column === "key" && viewPrefs.keySort === "musical" ? "keyCamelot" : column,
+        descending,
+      ))
+      .then(
+        (order) => { if (request === queueSortRequest.current) applyQueueSort(asked, order, { column, descending }); },
+        (error: unknown) => refuse(error instanceof Error ? error.message : t("The queue could not be sorted.")),
+      );
+  });
 
   /**
    * Keep this flow going: while a deck plays and few queued tracks are left
@@ -2048,7 +2096,10 @@ function AppBody() {
     if (keepFlow && anyPlaying && flowWanted(queue)) void addToFlow();
   }, [keepFlow, anyPlaying, queue, addToFlow]);
 
-  const playQueueEntry = useCallback((entry: QueueEntry) => { void playFromQueue(entry, true, true); }, [playFromQueue]);
+  const playQueueEntry = useEventCallback((id: string) => {
+    const entry = queue.find((item) => item.id === id);
+    if (entry) void playFromQueue(entry, true, true);
+  });
 
   /**
    * The track skip buttons on deck 1. rekordbox loads the row with the deck's
@@ -2202,7 +2253,7 @@ function AppBody() {
    * into a playlist; a stick's track or an Explorer file is left out, and the
    * note says how many.
    */
-  const saveQueueAsPlaylist = useCallback(
+  const saveQueueAsPlaylist = useEventCallback(
     (name: string) => {
       if (readOnly) { explainEditLock(); return; }
       const { context, epoch } = playlistTree;
@@ -2234,7 +2285,6 @@ function AppBody() {
           : "Saved the queue as {name}. {count} tracks not in the collection were left out.", { name, count: leftOut });
       });
     },
-    [readOnly, explainEditLock, playlistTree, queue, writeNow, refuse, t, observeLibraryGeneration, refreshPlaylistTree],
   );
 
   // The intelligent playlist editor: over a new rule under a node, or over
@@ -2703,9 +2753,64 @@ function AppBody() {
       void getBackend().then((backend) => backend.setCrossfade(still.deck === "b" ? 1 : 0)).catch(() => undefined);
     }
   });
-  const deleteQueuedFiles = useCallback((ids: readonly string[]) => {
-    void removeFromCollectionAndDeleteFiles(ids, dropDeletedTracks);
-  }, [removeFromCollectionAndDeleteFiles, dropDeletedTracks]);
+  const deleteQueuedFiles = useEventCallback((ids: readonly string[]) => {
+    const ask = () => removeFromCollectionAndDeleteFiles(ids, dropDeletedTracks);
+    void (queueDetached ? askInMainWindow(ask) : ask());
+  });
+
+  // The Queue panel's whole world, the same in the main window and in the
+  // Queue's own: the state it draws, and what it can have the shell do.
+  const queueActions = useMemo<QueueActions>(() => ({
+    change: (op) => setQueue((list) => applyQueueOp(list, op)),
+    sort: sortQueue,
+    dropTracks: addDraggedToQueue,
+    play: playQueueEntry,
+    dragEntry: setQueueDrag,
+    toggleKeepFlow: () => setKeepFlow((on) => !on),
+    save: saveQueueAsPlaylist,
+    deleteFiles: deleteQueuedFiles,
+    rate: rateQueued,
+  }), [sortQueue, addDraggedToQueue, playQueueEntry, saveQueueAsPlaylist, deleteQueuedFiles, rateQueued]);
+  const draggingTracks = draggedTracks !== null;
+  const queueState = useMemo<QueueState>(() => ({
+    entries: queue, dragging: draggingTracks, keepFlow, readOnly, libraryGeneration, pending: pendingEdits,
+    loaded: [playerTrack?.id, playerTrackB?.id].flatMap((id) => id ?? []), sort: queueSort,
+  }), [queue, draggingTracks, keepFlow, readOnly, libraryGeneration, pendingEdits, playerTrack?.id, playerTrackB?.id, queueSort]);
+  useQueueWindowLink(queueDetached, queueState, queueActions);
+
+  const dockQueue = useCallback(() => {
+    setQueueDetached(false);
+    setQueueDrag(null);
+    setQueueOpen(true);
+    setInfoOpen(false);
+    setMyTagOpen(false);
+  }, []);
+  const openingQueueWindow = useRef(false);
+  /** Opens the Queue's window, or brings it to the front; without one the panel stays docked. */
+  const detachQueue = useEventCallback(async () => {
+    if (openingQueueWindow.current) return;
+    openingQueueWindow.current = true;
+    try {
+      if (!await (await getBackend()).openQueueWindow()) throw new Error(t("The Queue can only have a window of its own in the desktop app."));
+      setQueueDetached(true);
+      setQueueOpen(false);
+    } catch (error) {
+      dockQueue();
+      refuse(error instanceof Error ? error.message : t("The Queue's window could not be opened."));
+    } finally {
+      openingQueueWindow.current = false;
+    }
+  });
+  // Detached at the last exit: once the library can be read, so are its rows.
+  useEffect(() => {
+    if (sessionReady && restored.queueDetached) void detachQueue();
+  }, [sessionReady, restored.queueDetached, detachQueue]);
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void getBackend().then((backend) => { if (live) stop = backend.onQueueWindowClosed(dockQueue); });
+    return () => { live = false; stop?.(); };
+  }, [dockQueue]);
 
   // A missing track's menu [OBS rekordbox 7.2.14, issue #201]. Auto
   // Relocate searches the enabled folders in Preferences (Music, Movies
@@ -4135,13 +4240,14 @@ function AppBody() {
       jumpSize,
       dualControl: dual,
       queueOpen,
+      queueDetached,
       queueWidth,
       queue,
       playQueue,
       keepFlow,
       automix,
     });
-  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, myTagWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queueWidth, queue, playQueue, keepFlow, automix]);
+  }, [sessionReady, treeWidth, treeCollapsed, selectedNode, treeExpansion, sortState, subSummarySort, infoOpen, myTagOpen, subOpen, filterOpen, tree, screen, layout, subLayout, paletteOpen, palette, subWidth, subTreeWidth, subHeight, infoWidth, myTagWidth, trafficLight, savedArtworkMode, waveformZoom, jumpSize, dual, queueOpen, queueDetached, queueWidth, queue, playQueue, keepFlow, automix]);
 
   // The last screen, handed to the table until the backend answers. Dropped as
   // soon as the library is up, so a stale row cannot outlive its replacement —
@@ -4674,25 +4780,13 @@ function AppBody() {
         {queueOpen ? (
           <InfoSlot className={spanRows ? styles.belowSpan : undefined} label={t("Resize the queue panel")}
             width={queueShown} bounds={queueBoundsNow} onWidthChange={setQueueWidth}>
-            <QueuePanel
-              entries={queue}
-              onChange={setQueue}
-              dragging={draggedTracks !== null}
-              onDropTracks={addDraggedToQueue}
-              onPlay={playQueueEntry}
-              onDragEntry={setQueueDrag}
-              keepFlow={keepFlow}
-              onKeepFlow={() => setKeepFlow((on) => !on)}
-              onSave={saveQueueAsPlaylist}
-              onDeleteFiles={deleteQueuedFiles}
-              readOnly={readOnly}
-            />
+            <QueuePanel {...queueState} actions={queueActions} detached={false} onDetach={() => { void detachQueue(); }} />
           </InfoSlot>
         ) : null}
         <RightRail
           className={styles.rightRail}
-          queueOpen={queueOpen}
-          onToggleQueue={() => { setQueueOpen((open) => !open); setInfoOpen(false); setMyTagOpen(false); }}
+          queueOpen={queueOpen || queueDetached}
+          onToggleQueue={queueDetached ? () => { void detachQueue(); } : () => { setQueueOpen((open) => !open); setInfoOpen(false); setMyTagOpen(false); }}
           myTagOpen={myTagOpen}
           onToggleMyTag={() => { setMyTagOpen((open) => !open); setInfoOpen(false); setQueueOpen(false); }}
           infoOpen={infoOpen}

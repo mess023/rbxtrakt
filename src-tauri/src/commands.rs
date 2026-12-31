@@ -358,6 +358,78 @@ pub async fn flow_tracks(
     .await
 }
 
+/// The most tracks [`track_rows`] and [`sort_tracks`] take: as many as the
+/// queue holds (`QUEUE_LIMIT` in `src/lib/playQueue.ts`).
+const MAX_QUEUE_TRACKS: usize = 1000;
+
+fn within_the_queue(tracks: &[String]) -> AppResult<()> {
+    if tracks.len() > MAX_QUEUE_TRACKS {
+        return Err(AppError::new(ErrorKind::Malformed, "Too many tracks requested at once.")
+            .with_detail(format!("{} tracks exceed the {MAX_QUEUE_TRACKS}-track cap", tracks.len())));
+    }
+    Ok(())
+}
+
+/// Each of `tracks` as the library has it now, in the order asked for, for
+/// the queue, whose own rows are the ones it was given. `None` for a track
+/// the library does not hold.
+#[tauri::command]
+pub async fn track_rows(
+    state: State<'_, Arc<AppState>>,
+    tracks: Vec<String>,
+    extra_columns: Option<Vec<String>>,
+) -> AppResult<Vec<Option<RowDto>>> {
+    within_the_queue(&tracks)?;
+    let extra_columns = extra_columns.unwrap_or_default();
+    let library = state.library()?;
+    let handle = Arc::clone(&state);
+    blocking("track_rows", move || {
+        let found: Vec<_> = tracks.iter().map(|id| library.row_of(id)).collect();
+        let held: Vec<_> = found.iter().flatten().copied().collect();
+        let mut rows = rows_to_dto(&library, &held, 0);
+        if !extra_columns.is_empty() { enrich_rows(&handle, &mut rows, &extra_columns)?; }
+        crate::system_dates::rows(&mut rows, &extra_columns);
+        let mut rows = rows.into_iter();
+        Ok(found.into_iter().map(|row| row.and_then(|_| rows.next())).collect())
+    })
+    .await
+}
+
+/// `tracks`, each once, in the order a track list sorted by `column` has
+/// them. The ones the library does not hold come last, in the given order.
+#[tauri::command]
+pub async fn sort_tracks(
+    state: State<'_, Arc<AppState>>,
+    tracks: Vec<String>,
+    column: String,
+    descending: bool,
+) -> AppResult<Vec<String>> {
+    within_the_queue(&tracks)?;
+    let library = state.library()?;
+    let handle = Arc::clone(&state);
+    blocking("sort_tracks", move || {
+        let mut seen = std::collections::HashSet::new();
+        let (held, others): (Vec<_>, Vec<_>) =
+            tracks.iter().filter(|&id| seen.insert(id)).partition(|id| library.row_of(id).is_some());
+        let mut rows: Vec<_> = held.iter().filter_map(|id| library.row_of(id)).collect();
+        let column = crate::state::sort_from_wire(&column);
+        if column == rbl_index::SortColumn::TrackNo {
+            // Not a rank but the list's own order, as in `open_view`.
+            if descending { rows.reverse(); }
+        } else {
+            if column == rbl_index::SortColumn::Buildup { handle.ensure_buildup(&library); }
+            library.sort_rows(&mut rows, column, descending);
+        }
+        let sorted = rows.iter().filter_map(|&row| library.ids.get(row as usize)).map(u64::to_string);
+        Ok(sorted.chain(others.into_iter().cloned()).collect())
+    })
+    .await
+}
+
+#[cfg(test)]
+#[path = "queue_rows_tests.rs"]
+mod queue_rows_tests;
+
 #[tauri::command]
 pub async fn fetch_rows(
     state: State<'_, Arc<AppState>>,

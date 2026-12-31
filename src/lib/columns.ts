@@ -256,6 +256,14 @@ export function folderLayout(): Layout {
   return { order: [...FOLDER_VISIBLE], widths: { ...FOLDER_WIDTHS } };
 }
 
+/** What the Queue opens with. Its panel is narrow: the rating is past its edge until it is widened or scrolled. */
+export function queueLayout(): Layout {
+  return {
+    order: ["title", "artist", "bpm", "key", "rating"],
+    widths: { trackNo: 36, title: 110, artist: 70, bpm: 50, key: 44, rating: 84 },
+  };
+}
+
 /**
  * The whole-artwork layout a table opens with, from its upper-part default.
  *

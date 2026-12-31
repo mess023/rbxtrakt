@@ -749,6 +749,18 @@ mod tests {
     }
 
     #[test]
+    fn a_sort_of_queued_tracks_by_the_preview_column_reads_the_overviews_itself() {
+        use tauri::Manager as _;
+
+        let fixture = Fixture::new();
+        let app = tauri::test::mock_app();
+        app.manage(std::sync::Arc::new(fixture.launch()));
+        let queued: Vec<String> = (0..6).map(rbl_db::fixture::track_id).collect();
+        let sorted = tauri::async_runtime::block_on(crate::commands::sort_tracks(app.state(), queued, "preview".to_owned(), true));
+        assert_eq!(sorted.unwrap(), [2, 0, 4, 1, 5, 3].map(rbl_db::fixture::track_id));
+    }
+
+    #[test]
     fn the_first_sort_after_a_start_uses_what_was_kept() {
         let fixture = Fixture::new();
         assert_eq!(sorted(&fixture.launch(), true), vec![2, 0, 4, 1, 5, 3]);

@@ -138,6 +138,7 @@ reading paths, API maps, and validation workflows.
 | Collection browsing | `src/store/useTrackView.ts`, `src-tauri/src/commands.rs`, `crates/rbl-index/`. |
 | Library metadata and playlists | `src-tauri/src/commands.rs`, `state.rs`, `crates/rbl-db/src/write.rs`. |
 | Analysis queue | `src/store/useAnalysis.ts`, `src-tauri/src/analysis.rs`, `crates/rbl-analysis/`. |
+| Play queue and its window | `src/lib/playQueue.ts`, `queueBridge.ts` (the messages between the main window, which holds the queue, and the Queue's own), `src/views/browser/QueuePanel.tsx`, `src/views/queue/`, `src-tauri/src/queue_window.rs`. |
 | Playback and scrubbing | `src/store/usePlayback.ts`, `src-tauri/src/player.rs`, `crates/rbl-deck/`. |
 | USB export and sync | `src-tauri/src/commands.rs`, `crates/rbl-export/`, `rbl-devices`, `rbl-pdb`, `rbl-onelibrary`, `rbl-anlz`. |
 | Traktor NML export and import | `src/lib/traktor.ts`, `src-tauri/src/traktor.rs`, `crates/rbl-core/src/nml/`, `crates/rbl-index/src/nml_export.rs`, `crates/rbl-db/src/nml.rs`, `nml_source.rs`; see [Traktor Pro](../user/traktor.md). |

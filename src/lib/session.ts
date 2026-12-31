@@ -100,6 +100,8 @@ export interface Session {
   dualControl: boolean;
   /** The Queue panel, which shares the information window's place. */
   queueOpen: boolean;
+  /** The Queue is in a window of its own, which opens again at the next start. */
+  queueDetached: boolean;
   /** The Queue panel's width; null is its default, until it is dragged. */
   queueWidth: number | null;
   /** The queue's entries, in order, with their played marks. */
@@ -174,6 +176,7 @@ export const DEFAULT_SESSION: Session = {
   jumpSize: { a: JUMP_SIZE_ID, b: JUMP_SIZE_ID },
   dualControl: false,
   queueOpen: false,
+  queueDetached: false,
   queueWidth: null,
   queue: [],
   playQueue: false,
@@ -307,7 +310,8 @@ export function sanitiseSession(value: unknown): Session {
         : { a: JUMP_SIZE_ID, b: JUMP_SIZE_ID },
     dualControl: raw.dualControl === true,
     // One of the three at most: they share a place.
-    queueOpen: raw.queueOpen === true && raw.infoOpen !== true && raw.myTagOpen !== true,
+    queueOpen: raw.queueOpen === true && raw.queueDetached !== true && raw.infoOpen !== true && raw.myTagOpen !== true,
+    queueDetached: raw.queueDetached === true,
     queueWidth: raw.queueWidth === null ? null : widthOrDefault(raw.queueWidth, 0) || null,
     queue: sanitiseQueue(raw.queue),
     playQueue: raw.playQueue === true,

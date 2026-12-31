@@ -30,7 +30,7 @@ Commands in these guides run from the repository root unless stated otherwise.
 - [Backups](user/backups.md): backup contents, storage, and restoration.
 - [Waveform scrubbing](user/waveform-scrubbing.md): drag behavior and its audio filter.
 - [Sort by build-up](user/build-up-sort.md): sorting by the Preview column, where the beat starts and what counts as build-up, why a track can land somewhere unexpected, and how to correct a drop by hand.
-- [Queue](user/queue.md): lining up tracks for PLAYER 1, Play Queue, AutoMix (mixing the next track into the last beats with a kick, with the mix length and the low swap from Preferences › AutoMix), played marks, and saving the queue as a playlist.
+- [Queue](user/queue.md): lining up tracks for PLAYER 1, its columns and sorting, the Queue in a window of its own, Play Queue, AutoMix (mixing the next track into the last beats with a kick, with the mix length and the low swap from Preferences › AutoMix), played marks, and saving the queue as a playlist.
 - [All Duplicates](user/all-duplicates.md): listing every group of duplicate tracks best first, what counts as a duplicate, the quality order, `select all lowest quality`, deleting the ticked tracks with their files for good, and what goes to the copy that stays.
 - [AppleScript](user/applescript.md): macOS automation, objects, commands, and examples.
 - [Linux](user/linux.md): starting a library from scratch without rekordbox, importing, and exporting to a USB stick.

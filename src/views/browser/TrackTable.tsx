@@ -63,7 +63,7 @@ import { useCommands } from "@/store/useCommands";
 import { publishListMenuState } from "@/lib/menuBar";
 import { locateLoadedTrack, locateStep, needsCentering, registerLocateLoaded, restoredScrollTop, type SavedScroll } from "@/lib/locateLoaded";
 
-const ROW_H = 25; // --s-row-height
+export const ROW_H = 25; // --s-row-height
 /** The list's commands its keyboard handler runs: selection and the cursor. */
 const LIST_COMMANDS: ReadonlySet<Action> = new Set<Action>([
   "selectAll", "moveUp", "moveDown", "pageUp", "pageDown", "toTop", "toBottom", "extendUp", "extendDown",
@@ -90,7 +90,7 @@ const PREFETCH_MARGIN = PAGE_SIZE * 2;
 const SKELETON_WIDTHS = ["42%", "66%", "54%"];
 /// --s-col-header-h. The column header sits inside the scroller so it moves
 /// with the rows horizontally, which costs it this much of the vertical scroll.
-const COL_HEADER_H = 24;
+export const COL_HEADER_H = 24;
 /** No deck holds anything: the table outside the app's own decks. */
 const NO_DECKS: readonly (string | null)[] = [];
 
@@ -102,16 +102,16 @@ export type Column = ColumnSpec;
  * columns. Below that sum the row's `min-width` takes over and the scroller
  * does its job.
  */
-function gridOf(columns: readonly ColumnSpec[]): string {
+export function gridOf(columns: readonly ColumnSpec[]): string {
   return `${columns.map((c) => `${c.width}px`).join(" ")} 1fr`;
 }
 
-function totalWidthOf(columns: readonly ColumnSpec[]): number {
+export function totalWidthOf(columns: readonly ColumnSpec[]): number {
   return columns.reduce((a, c) => a + c.width, 0);
 }
 
 /** The header row's headings, leaving out the floating copy of a dragged one. */
-function headingsOf(head: HTMLElement): Element[] {
+export function headingsOf(head: HTMLElement): Element[] {
   return [...head.children].filter((cell) => cell.getAttribute("role") === "columnheader");
 }
 
@@ -429,10 +429,11 @@ const EditableCell = memo(function EditableCell({
   );
 });
 
-const TrackRow = memo(function TrackRow({
+export const TrackRow = memo(function TrackRow({
   row, top, selected, played, loaded, onSelect, onOpen, onDragStart, onDragEnd, index, columns, onRate,
   onComment, onEditField, onEditColor, onColorMenu, onEditBlocked, onMenu, keyDisplay, keyChoices, onOpenKeys, previewCues, clickToEdit, tooltips, trafficKey, trafficReach,
-  reorderable, isLocalDrag, dropEdge, onReorderOver, onReorderDrop, startupCache, previewHeight, colorNames, locale,
+  reorderable, isLocalDrag, dropEdge, onReorderOver, onReorderDrop, startupCache, previewHeight, colorNames, locale, title,
+  nativeDrag = nativeTrackDragging(),
 }: {
   row: RowDto | undefined;
   /** The library's colour names, 1 to 8 (`useColorNames`). */
@@ -491,6 +492,10 @@ const TrackRow = memo(function TrackRow({
   onReorderOver: (index: number, below: boolean) => void;
   onReorderDrop: (at: { index: number; below: boolean }) => void;
   startupCache: boolean;
+  /** The row's own tooltip, under those of its cells. */
+  title?: string | undefined;
+  /** Dragged as files the desktop takes. The queue's rows never are: they only move inside the app. */
+  nativeDrag?: boolean;
 }) {
   const t = useTranslation();
   // Stops watching a press that might become a native drag. The pointer is
@@ -553,7 +558,7 @@ const TrackRow = memo(function TrackRow({
   const takeReorder = (e: React.DragEvent<HTMLDivElement>) => {
     if (!reorderable || !isLocalDrag()) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = nativeTrackDragging() ? "copy" : "move";
+    e.dataTransfer.dropEffect = nativeDrag ? "copy" : "move";
     const box = e.currentTarget.getBoundingClientRect();
     onReorderOver(index, e.clientY > box.top + box.height / 2);
   };
@@ -570,7 +575,7 @@ const TrackRow = memo(function TrackRow({
       onPointerDown={(e) => {
         suppressClick.current = false;
         stopNativePress.current?.();
-        if (nativeTrackDragging() && e.button === 0 && row &&
+        if (nativeDrag && e.button === 0 && row &&
             !(e.target as HTMLElement).closest("input, button, [contenteditable=true]")) {
           const start = { x: e.clientX, y: e.clientY };
           const stop = () => {
@@ -610,7 +615,7 @@ const TrackRow = memo(function TrackRow({
         }
         onMenu(index, row, { x: e.clientX, y: e.clientY });
       }}
-      draggable={!nativeTrackDragging()}
+      draggable={!nativeDrag}
       onDragStart={(e) => {
         if (onDragStart(row, index)) {
           // Replace the HTML source with a native file source. Destinations
@@ -649,6 +654,7 @@ const TrackRow = memo(function TrackRow({
       data-drop={dropEdge ?? undefined}
       role="row"
       aria-selected={selected}
+      title={title}
     >
       {columns.map((col) => {
         if (col.key === "attr") {
@@ -790,7 +796,8 @@ const TrackRow = memo(function TrackRow({
         if (col.key === "rating") {
           return (
             <div key={col.key} className={styles.cell} data-col={col.key} role="gridcell">
-              <Stars rating={row.rating} onRate={(stars) => onEditBlocked ? onEditBlocked() : onRate?.(row.id, stars)} />
+              <Stars rating={row.rating}
+                {...(onRate || onEditBlocked ? { onRate: (stars: number) => onEditBlocked ? onEditBlocked() : onRate?.(row.id, stars) } : {})} />
             </div>
           );
         }

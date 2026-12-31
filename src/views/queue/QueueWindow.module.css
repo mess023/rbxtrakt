@@ -1,0 +1,12 @@
+.window { display: flex; flex-direction: column; height: 100vh; background: var(--c-panel); color: var(--c-text); }
+.window > section { flex: 1; min-width: 0; min-height: 0; }
+.title {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: var(--s-pref-title-h);
+  background: var(--c-titlebar);
+  color: var(--c-icon-on);
+  font-size: var(--f-size-pref-window-title);
+  font-weight: 700;
+}

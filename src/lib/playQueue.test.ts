@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RowDto } from "@/ipc/types";
 import {
-  addFlow, applyQueueOp, clearPlayed, flowSeeds, flowWanted, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, sortUnplayed, withoutTracks, type QueueEntry,
+  addFlow, applyQueueOp, clearPlayed, flowSeeds, flowWanted, followsOrder, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, sortUnplayed, withoutTracks, type QueueEntry,
 } from "./playQueue";
 
 const row = (id: string) => ({ id, title: `Title ${id}`, artist: `Artist ${id}` }) as RowDto;
@@ -118,6 +118,18 @@ describe("sortUnplayed", () => {
   it("sorts the unplayed entries over their own places, unknown tracks last", () => {
     const list = [entry("a"), entry("b", true), entry("c"), { ...entry("d"), row: row("ta") }, entry("e")];
     expect(ids(sortUnplayed(list, ["te", "ta", "tb"]))).toEqual(["e", "b", "a", "d", "c"]);
+  });
+});
+
+describe("followsOrder", () => {
+  it("holds while the unplayed entries keep their order, whatever is played or taken out", () => {
+    const list = [entry("a"), entry("b"), entry("c")];
+    const order = ["a", "b", "c"];
+    expect(followsOrder(list, order)).toBe(true);
+    expect(followsOrder(markPlayed(list, ["b"]), order)).toBe(true);
+    expect(followsOrder(removeEntries(list, new Set(["a"])), order)).toBe(true);
+    expect(followsOrder(moveEntries(list, new Set(["a"]), 3), order)).toBe(false);
+    expect(followsOrder([...list, entry("d")], order)).toBe(false);
   });
 });
 

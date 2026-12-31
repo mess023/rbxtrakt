@@ -54,6 +54,7 @@ describe("sanitiseSession", () => {
       jumpSize: { a: "8bars", b: "fine" },
       dualControl: true,
       queueOpen: false,
+      queueDetached: true,
       queueWidth: 400,
       queue: [{ id: "q-1", row: { id: "100", title: "One", artist: "A" }, played: true }],
       playQueue: true,
@@ -296,6 +297,11 @@ describe("queue restoration", () => {
   it("keeps the Queue panel closed when the information window or My Tag had the place", () => {
     expect(sanitiseSession({ queueOpen: true, infoOpen: true }).queueOpen).toBe(false);
     expect(sanitiseSession({ queueOpen: true, myTagOpen: true }).queueOpen).toBe(false);
+  });
+
+  it("keeps the Queue detached, and its panel closed then", () => {
+    expect(sanitiseSession({ queueOpen: true, queueDetached: true })).toMatchObject({ queueOpen: false, queueDetached: true });
+    expect(sanitiseSession({ queueOpen: true, queueDetached: "yes" })).toMatchObject({ queueOpen: true, queueDetached: false });
   });
 });
 

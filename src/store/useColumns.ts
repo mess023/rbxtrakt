@@ -15,6 +15,7 @@ import {
   folderLayout,
   fullArtworkLayout,
   moveColumn,
+  queueLayout,
   resizeColumn,
   resolve,
   sanitise,
@@ -36,8 +37,9 @@ import type { ArtworkMode } from "@/lib/session";
  * scratch.
  */
 /// The sub-browser keeps its own set: it is usually left narrow, and sharing
-/// the main table's widths would make it unusable.
-export type ColumnContext = "collection" | "playlist" | "history" | "subBrowser" | "folder";
+/// the main table's widths would make it unusable. So does the Queue, which
+/// has one layout for its panel and its own window.
+export type ColumnContext = "collection" | "playlist" | "history" | "subBrowser" | "folder" | "queue";
 
 /**
  * The layout a tree node's table uses.
@@ -68,13 +70,14 @@ export function columnContextFor(kind: TreeNode["kind"] | undefined): ColumnCont
 }
 
 /**
- * What each context opens with. Only the Explorer's differs from the rest.
+ * What each context opens with. Only the Explorer's and the Queue's differ
+ * from the rest.
  * Showing the whole artwork, each table opens with the whole-artwork form of
  * its own default; the Explorer's keeps the columns Summary repeats, as
  * rekordbox's folder table does.
  */
 function defaultFor(context: ColumnContext, mode: ArtworkMode = "partial"): () => Layout {
-  const base = context === "folder" ? folderLayout : defaultLayout;
+  const base = context === "folder" ? folderLayout : context === "queue" ? queueLayout : defaultLayout;
   return mode === "full" ? () => fullArtworkLayout(base(), context !== "folder") : base;
 }
 

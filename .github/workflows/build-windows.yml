@@ -249,6 +249,17 @@ jobs:
           failed=0
           pnpm exec eslint src/lib/playQueue.ts src/lib/playQueue.test.ts src/components/RatingStars.tsx src/store/useDeckRatings.ts src/views/browser/QueuePanel.tsx src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.tsx src/views/browser/RightRail.test.tsx src/components/icons.tsx src/views/player/DualDeck.tsx src/lib/splitter.ts src/lib/splitter.test.ts src/views/info/InfoSlot.tsx src/views/browser/TrackTable.addToQueue.test.tsx src/views/player/KeyShift.tsx src/views/player/KeyShift.test.tsx e2e/browser-chrome.spec.ts --max-warnings 0 || failed=1
           pnpm exec vitest run src/lib/playQueue.test.ts src/views/browser/QueuePanel.test.tsx src/views/browser/RightRail.test.tsx src/views/info/InfoSlot.test.tsx src/views/browser/TrackTable.addToQueue.test.tsx src/views/player/KeyShift.test.tsx || failed=1
+          # The Queue's columns and its own window. vitest does not mind a
+          # named file that is not there, so each one is looked for first.
+          tests="src/views/browser/QueueTable.test.tsx src/lib/queueBridge.test.tsx src/views/queue/QueueWindow.test.tsx src/app/App.queueWindow.test.tsx"
+          for file in $tests; do
+            if [ ! -f "$file" ]; then
+              echo "::error::Test file not found: $file"
+              failed=1
+            fi
+          done
+          pnpm exec eslint src/views/browser/QueueTable.tsx src/store/useQueueRows.ts src/lib/queueShell.ts src/lib/queueBridge.ts src/views/queue/QueueWindow.tsx src/main.tsx $tests --max-warnings 0 || failed=1
+          pnpm exec vitest run $tests || failed=1
           exit "$failed"
 
       # The files of the All Duplicates screen and of the rename to rbxtrakt
@@ -302,9 +313,9 @@ jobs:
       # No -D warnings: pedantic warnings elsewhere in these crates, or ones a
       # newer toolchain adds, must not block the installer. The step fails on
       # any diagnostic in a file the Last played, Delete File, build-up sort,
-      # All Duplicates or AutoMix work touched, and on any non-zero exit: a
-      # compile error or deny-level lint anywhere stops Clippy from linting
-      # the crates that depend on it. All of rbl-deck counts as touched: it is
+      # All Duplicates, AutoMix or Queue window work touched, and on any
+      # non-zero exit: a compile error or deny-level lint anywhere stops Clippy
+      # from linting the crates that depend on it. All of rbl-deck counts as touched: it is
       # unchanged from upstream but for AutoMix, and upstream's CI allows no
       # Clippy warning on this same toolchain.
       - name: Clippy Last played crates
@@ -316,10 +327,10 @@ jobs:
           cargo clippy --locked -p rbl-index -p rbl-db -p rbl-deck -p rbxport --all-targets --no-deps --keep-going --message-format=short --color never 2>&1 | tee "$log"
           status=${PIPESTATUS[0]}
           set -e
-          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|related|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\](playlist_file|write)|tests[/\\]writes)|crates[/\\]rbl-deck[/\\][^:]+|src-tauri[/\\]src[/\\](all_duplicates|automix|buildup|commands|delete_files|drop_override|dto|last_played|lib|menu|player|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
+          touched='(^|[ /\\])(crates[/\\]rbl-index[/\\](src[/\\](buildup|file_time|lib|related|view|folder)|tests[/\\](buildup|last_played))|crates[/\\]rbl-db[/\\](src[/\\](playlist_file|write)|tests[/\\]writes)|crates[/\\]rbl-deck[/\\][^:]+|src-tauri[/\\]src[/\\](all_duplicates|automix|buildup|commands|delete_files|drop_override|dto|last_played|lib|menu|player|queue_rows_tests|queue_window|state))\.rs:[0-9]+:[0-9]+: (warning|error)'
           failed=0
           if grep -E "$touched" "$log"; then
-            echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File, build-up sort, All Duplicates or AutoMix work touched."
+            echo "::error::Clippy reports the diagnostics above in files the Last played, Delete File, build-up sort, All Duplicates, AutoMix or Queue window work touched."
             failed=1
           fi
           if [ "$status" -ne 0 ]; then
@@ -330,7 +341,7 @@ jobs:
           exit "$failed"
 
       # Only the Last played tests, the Delete File tests, the build-up sort
-      # tests, the All Duplicates tests and the playback tests gate the
+      # tests, the All Duplicates tests, the Queue tests and the playback tests gate the
       # installer: the rest of these crates' suites holds tests that fail on
       # Windows. A filter that selects no test fails instead of passing.
       - name: Test Last played crates
@@ -393,6 +404,9 @@ jobs:
           # The sort by a file's creation time, whose read on worker threads
           # the build-up sort now shares.
           check -p rbl-index --test file_created || failed=1
+          # The Queue: its rows and sort from the library, and its own window.
+          lib commands::queue_rows_tests:: || failed=1
+          lib queue_window:: || failed=1
           # The store of build-up outcomes and the sort through the app state.
           lib buildup:: || failed=1
           # The manual drop override: its store, commands and the sort through it.

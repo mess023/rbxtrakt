@@ -53,6 +53,7 @@ mod path_mappings;
 mod preferences;
 mod browse_settings;
 mod protocol;
+mod queue_window;
 mod relocate;
 mod traktor;
 mod missing_files;
@@ -303,6 +304,8 @@ const SETTLE_WINDOW: std::time::Duration = std::time::Duration::from_secs(2);
 /// Registered after the window-state plugin, which is told to
 /// `skip_initial_state` so that the restore happens here instead — the check
 /// has to follow it, and it cannot follow something this does not control.
+/// The Queue's window is put back the same way: it is as easily left on a
+/// screen that is gone.
 fn window_geometry() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     use tauri_plugin_window_state::{AppHandleExt, WindowExt};
 
@@ -311,7 +314,7 @@ fn window_geometry() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             // Every window, not only the main one: each is built hidden and waits
             // for its page to show it.
             startup::reveal_if_page_stalls(&window);
-            if window.label() != MAIN_WINDOW {
+            if ![MAIN_WINDOW, queue_window::WINDOW].contains(&window.label()) {
                 return;
             }
             if let Err(e) = window.restore_state(WINDOW_STATE) {
@@ -406,7 +409,13 @@ fn fit_window<R: tauri::Runtime>(window: &tauri::Window<R>) {
     // Size first: moving a window that is still too big only pins it to a
     // corner with the far edge still off.
     if (fitted.width, fitted.height) != (current.width, current.height) {
-        let _ = window.set_size(PhysicalSize::new(fitted.width, fitted.height));
+        // What was fitted has the frame around it, and `set_size` takes the
+        // size without. On Windows the difference is the title bar's height.
+        let inner = window.inner_size().unwrap_or(size);
+        let _ = window.set_size(PhysicalSize::new(
+            fitted.width.saturating_sub(size.width.saturating_sub(inner.width)),
+            fitted.height.saturating_sub(size.height.saturating_sub(inner.height)),
+        ));
     }
     if (fitted.x, fitted.y) != (current.x, current.y) {
         let _ = window.set_position(PhysicalPosition::new(fitted.x, fitted.y));
@@ -482,6 +491,7 @@ pub fn run() {
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(WINDOW_STATE)
                 .skip_initial_state(MAIN_WINDOW)
+                .skip_initial_state(queue_window::WINDOW)
                 .build(),
         )
         .plugin(window_geometry())
@@ -575,6 +585,7 @@ pub fn run() {
                         let _ = extra.close();
                     }
                 }
+                queue_window::close_with_app(window.app_handle());
             }
         })
         // Asynchronous, not the plain form. `wry` calls a synchronous handler
@@ -621,6 +632,8 @@ pub fn run() {
             commands::fetch_rows,
             commands::track_ratings,
             commands::flow_tracks,
+            commands::track_rows,
+            commands::sort_tracks,
             commands::view_ids_in_range,
             commands::track_waveform,
             commands::track_pcm_waveform,
@@ -670,6 +683,10 @@ pub fn run() {
             log_window::log_status_message,
             log_window::open_log_folder,
             log_window::save_log_text,
+            queue_window::open_queue_window,
+            queue_window::close_queue_window,
+            queue_window::pin_queue_window,
+            queue_window::focus_main_window,
             commands::reveal_track,
             commands::set_master_level,
             commands::audio_devices,

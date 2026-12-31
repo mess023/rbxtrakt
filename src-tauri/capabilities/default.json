@@ -1,13 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window, the Preferences, Sync Manager, Report bug and Log windows",
+  "description": "Capability for the main window, the Preferences, Sync Manager, Report bug, Log and Queue windows",
   "windows": [
     "main",
     "preferences",
     "sync",
     "report",
-    "log"
+    "log",
+    "queue"
   ],
   "permissions": [
     "core:default",

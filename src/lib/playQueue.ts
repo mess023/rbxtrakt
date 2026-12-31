@@ -118,6 +118,18 @@ export function sortUnplayed(entries: readonly QueueEntry[], ids: readonly strin
   return entries.map((entry) => (entry.played ? entry : sorted.shift() ?? entry));
 }
 
+/** Whether the unplayed entries are all among `ids`, entry ids, and in that order. */
+export function followsOrder(entries: readonly QueueEntry[], ids: readonly string[]): boolean {
+  const rank = new Map(ids.map((id, at) => [id, at]));
+  let last = -1;
+  return entries.filter((entry) => !entry.played).every((entry) => {
+    const at = rank.get(entry.id) ?? -1;
+    const follows = at > last;
+    last = at;
+    return follows;
+  });
+}
+
 /** A change made in the Queue panel, which may be in a window of its own. */
 export type QueueOp =
   | { kind: "remove" | "unplayed"; ids: readonly string[] }
