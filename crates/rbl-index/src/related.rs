@@ -313,7 +313,7 @@ mod tests {
     #[test]
     fn the_flow_goes_on_in_the_genre_and_the_average_bpm_with_shared_tags_first() {
         use crate::testing::{library_from, set_track_my_tags, TestTrack};
-        let track = |id: u64, genre: &'static str, bpm_x100: u32| TestTrack { id, genre, bpm_x100, ..TestTrack::default() };
+        let track = |id: u64, genre: &'static str, bpm_x100: u32| TestTrack { id, bpm_x100, genre, ..TestTrack::default() };
         let tracks = [
             track(1, "House", 12800), // the seeds: 126 BPM on average
             track(2, "house", 12400),
