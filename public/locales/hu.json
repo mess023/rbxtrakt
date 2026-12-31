@@ -2096,7 +2096,7 @@
   "m3u": "m3u",
   "pls": "pls",
   "Keep this flow going": "Maradjon ez a flow",
-  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Maradjon ez a flow: amíg egy lejátszó szól, és a várólistán 5-nél kevesebb le nem játszott szám van, 3 új kerül hozzá a gyűjteményedből. Illenek a várólista utolsó 6 számához: azonos műfaj és legfeljebb 5% eltérés az átlagos BPM-jüktől. A közös My Taggel rendelkező számok kerülnek előre.",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Each is in a key that mixes with the track before it. Tracks with a My Tag in common come first.": "Maradjon ez a flow: amíg egy lejátszó szól, és a várólistán 5-nél kevesebb le nem játszott szám van, 3 új kerül hozzá a gyűjteményedből. Illenek a várólista utolsó 6 számához: azonos műfaj és legfeljebb 5% eltérés az átlagos BPM-jüktől. Mindegyik hangneme illik az előtte lévő számhoz. A közös My Taggel rendelkező számok kerülnek előre.",
   "Keep this flow going found no other track that fits the end of the queue.": "Maradjon ez a flow: nincs más szám, amely illik a várólista végéhez.",
   "Hide iTunes panel": "iTunes panel elrejtése",
   "Leave the iTunes column out of Sync Manager.": "Kihagyja az iTunes oszlopot a Sync Managerből.",

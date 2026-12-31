@@ -330,9 +330,14 @@ pub async fn track_ratings(state: State<'_, Arc<AppState>>, tracks: Vec<String>)
     .await
 }
 
+/// The most tracks "Keep this flow going" adds at a time: the search for an
+/// order that fits by key steps back from dead ends, so it has to stay short.
+const MAX_FLOW: u32 = 5;
+
 /// The queue's "Keep this flow going": at most `count` tracks that go on from
-/// `seeds` (see [`rbl_index::Library::flow_rows`]) and whose file is there.
-/// None of them is in `exclude`.
+/// `seeds` (see [`rbl_index::Library::flow_rows`]) and whose file is there,
+/// each in a key that mixes with the track before it, the first with the last
+/// seed (see [`rbl_index::Library::flow_chain`]). None of them is in `exclude`.
 #[tauri::command]
 pub async fn flow_tracks(
     state: State<'_, Arc<AppState>>,
@@ -343,12 +348,11 @@ pub async fn flow_tracks(
     let library = state.library()?;
     blocking("flow_tracks", move || {
         let rows = |ids: &[String]| ids.iter().filter_map(|id| library.row_of(id)).collect::<Vec<_>>();
-        let found: Vec<_> = library
-            .flow_rows(&rows(&seeds), &rows(&exclude))
-            .into_iter()
-            .filter(|&row| std::path::Path::new(library.folder_path.get(row as usize)).is_file())
-            .take(count.min(MAX_ROWS) as usize)
-            .collect();
+        let last = seeds.last().and_then(|id| library.row_of(id));
+        let ranked = library.flow_rows(&rows(&seeds), &rows(&exclude));
+        let found = library.flow_chain(last, &ranked, count.min(MAX_FLOW) as usize, |row| {
+            std::path::Path::new(library.folder_path.get(row as usize)).is_file()
+        });
         Ok(rows_to_dto(&library, &found, 0))
     })
     .await

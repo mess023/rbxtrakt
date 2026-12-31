@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RowDto } from "@/ipc/types";
 import {
-  clearPlayed, flowSeeds, flowWanted, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, type QueueEntry,
+  addFlow, clearPlayed, flowSeeds, flowWanted, markPlayed, moveEntries, nextUnplayed, QUEUE_LIMIT, queueRows, removeEntries, sanitiseQueue, shuffleUnplayed, withoutTracks, type QueueEntry,
 } from "./playQueue";
 
 const row = (id: string) => ({ id, title: `Title ${id}`, artist: `Artist ${id}` }) as RowDto;
@@ -52,6 +52,21 @@ describe("Keep this flow going", () => {
     const list = ["a", "b", "c", "d", "e", "f", "g"].map((id, at) => entry(id, at < 4));
     expect(flowSeeds(list)).toEqual(["tb", "tc", "td", "te", "tf", "tg"]);
     expect(flowSeeds(list.slice(0, 2))).toEqual(["ta", "tb"]);
+  });
+
+  it("wants nothing in a full queue, which would only be asked again and again", () => {
+    expect(flowWanted(Array.from({ length: QUEUE_LIMIT }, (_, i) => entry(String(i), true)))).toBe(false);
+  });
+
+  it("adds what was found only behind the track it follows in key", () => {
+    const list = [entry("a"), entry("b")];
+    expect(addFlow(list, [row("7"), row("8")], "tb").map((e) => e.row.id)).toEqual(["ta", "tb", "7", "8"]);
+    expect(addFlow([], [row("7")], undefined).map((e) => e.row.id)).toEqual(["7"]);
+    // Another last track, or one of them queued by hand: a new list, unchanged.
+    for (const after of [addFlow(list, [row("7")], "ta"), addFlow(list, [row("ta"), row("8")], "tb")]) {
+      expect(after).toEqual(list);
+      expect(after).not.toBe(list);
+    }
   });
 });
 
@@ -103,6 +118,22 @@ describe("removeEntries", () => {
   it("takes out only the entries named, not other copies of the same track", () => {
     const list = [entry("a"), { ...entry("b"), row: row("ta") }, entry("c")];
     expect(ids(removeEntries(list, new Set(["a"])))).toEqual(["b", "c"]);
+  });
+});
+
+describe("withoutTracks", () => {
+  const list = [entry("a"), entry("b", true), { ...entry("c"), row: row("tb") }, entry("d", true), entry("e")];
+
+  it("takes out every copy and goes on below the track that played", () => {
+    const { left, next } = withoutTracks(list, new Set(["tb"]), "tb");
+    expect(ids(left)).toEqual(["a", "d", "e"]);
+    expect(next?.id).toBe("e");
+  });
+
+  it("goes on from the top with nothing unplayed below, or with a track that is not in the queue", () => {
+    expect(withoutTracks(list, new Set(["te"]), "te").next?.id).toBe("a");
+    expect(withoutTracks(list, new Set(["tx"]), "tx").next?.id).toBe("a");
+    expect(withoutTracks([entry("a")], new Set(["ta"]), "ta")).toEqual({ left: [], next: null });
   });
 });
 

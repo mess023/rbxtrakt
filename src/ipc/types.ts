@@ -331,7 +331,8 @@ export interface Backend {
   trackRatings(tracks: readonly string[]): Promise<(number | null)[]>;
   /**
    * At most `count` tracks that go on from `seeds`: in a genre of theirs and
-   * near their average BPM, those sharing the most My Tags first.
+   * near their average BPM, those sharing the most My Tags first, each in a
+   * key that mixes with the track before it, the first with the last seed.
    * Tracks in `exclude` and tracks whose file is gone are left out.
    */
   flowTracks(seeds: readonly string[], exclude: readonly string[], count: number): Promise<RowDto[]>;

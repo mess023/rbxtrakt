@@ -26,6 +26,7 @@ Drag the left edge of the panel to make it wider or narrower.
 | Shuffle | Click **Shuffle** at the top of the panel. The rows that have not been played get a random order; played rows stay where they are. Undo does not bring the old order back. |
 | Select | Click a row; Ctrl-click (⌘-click on macOS) adds or removes one; Shift-click selects a range. Up and Down move the selection one row. |
 | Remove | Press Delete or Backspace, or choose **Remove from queue** in the right-click menu. Nothing asks for confirmation: the queue is not library data. |
+| Delete the file | Choose **Remove from Collection and Delete File** in the right-click menu; see [Delete a track from the queue](#delete-a-track-from-the-queue). |
 | Play a row now | Double-click it, select it and press Enter, or drag it onto PLAYER 1. With AutoMix on, see [When you step in](#when-you-step-in). |
 
 The same track can be in the queue more than once. Each row shows the title
@@ -34,6 +35,22 @@ and artist the track had when it was queued.
 The queue holds at most 1,000 tracks. If not every track fits, only the first
 tracks that do are added, in list order, and a note says how many were not.
 
+## Delete a track from the queue
+
+**Remove from Collection and Delete File** in the right-click menu does the
+same as in a track list: it removes the selected tracks from the collection and
+deletes their files from the disk for good. It asks first. Once you confirm:
+
+- Every row of those tracks leaves the queue, repeats included.
+- A player that holds one of them stops at once and is emptied.
+- If no other player is playing then, the next unplayed row below it starts on
+  PLAYER 1, with or without Play Queue. If there is none below it, the first
+  unplayed row starts. If there is none at all, the music stops.
+- During an AutoMix mix the other player plays on, at full volume.
+
+The entry is unavailable for tracks that are not in the collection and while
+the library is read-only.
+
 ## Keep this flow going
 
 Switch on **Keep this flow going** under the heading of the panel to have the
@@ -41,16 +58,29 @@ queue fill itself. While a player plays and fewer than 5 rows are unplayed,
 RBXport adds 3 tracks from your collection at the end. It does so again each
 time fewer than 5 are left, until you stop the music or switch it off.
 
-A new track has to fit the last 6 tracks in the queue, played or not:
+A new track has to fit the last 6 tracks in the queue, played or not. For the
+key only the track right before it counts:
 
 | Looks at | A track fits when |
 | --- | --- |
 | Genre | Its genre is that of one of the 6. |
 | BPM | It is within 5% of the average BPM of the 6. At 126 BPM that is 120 to 132. |
+| Key | It mixes with the key of the track before it: the first with the last track in the queue, the second with the first, the third with the second. |
+
+These keys mix, in Camelot codes and for a track in 8A or 8B:
+
+| After | Same | One step | Two steps up | Relative and its neighbors | Same root |
+| --- | --- | --- | --- | --- | --- |
+| 8A (A minor) | 8A | 7A, 9A | 10A | 8B, 7B, 9B | 11B (A major) |
+| 8B (C major) | 8B | 7B, 9B | 10B | 8A, 7A, 9A | 5A (C minor) |
+
 
 - My Tag is a preference, not a condition. Of the tracks that fit, those with
   the most My Tags in common with the 6 are added first. Tracks without a
   shared tag follow; among equals the choice is random.
+- If the track before it has no key, any key fits, and tracks with a key go
+  first. A track without a key is never added after one that has a key.
+- If fewer than 3 tracks can follow each other in key, fewer are added.
 - A genre or BPM that none of the 6 tracks has is not looked at. If they have
   neither, a track needs a My Tag in common with them.
 - A track that is already in the queue or on a player is not added, and

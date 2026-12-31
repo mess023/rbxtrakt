@@ -9,6 +9,8 @@
  * - A double-click (or Enter) loads the row on PLAYER 1 and plays it.
  * - Delete, ⌫ or Remove from queue in the right-click menu take the selected
  *   rows out, without asking: the queue is not library data.
+ * - Remove from Collection and Delete File is the track list's own command,
+ *   for the selected rows that are in the collection. The shell asks first.
  * - A row started on deck 1 from the queue is drawn grey (played) and stays;
  *   Play queue skips it. Mark as unplayed and Clear played marks undo that.
  * - Shuffle puts the unplayed rows in a random order.
@@ -23,6 +25,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ContextMenu } from "@/components/ContextMenu";
 import { useTranslation } from "@/i18n";
+import { SEPARATOR } from "@/lib/contextMenus";
 import {
   clearPlayed, markPlayed, moveEntries, removeEntries, shuffleUnplayed, type QueueEntry,
 } from "@/lib/playQueue";
@@ -34,7 +37,7 @@ import styles from "./QueuePanel.module.css";
 
 const MAC = detectPlatform().mac;
 
-type MenuAction = "remove" | "unplayed" | "clearPlayed";
+type MenuAction = "remove" | "unplayed" | "clearPlayed" | "deleteFiles";
 
 export interface QueuePanelProps {
   entries: readonly QueueEntry[];
@@ -53,12 +56,14 @@ export interface QueuePanelProps {
   onKeepFlow: () => void;
   /** Saves every entry, in order, as a new playlist with this name. */
   onSave: (name: string) => void;
-  /** The library cannot be written to, so no playlist can be made. */
+  /** Removes these tracks from the collection and deletes their files, once confirmed. */
+  onDeleteFiles: (trackIds: string[]) => void;
+  /** The library cannot be written to: no new playlist, and no track removed. */
   readOnly: boolean;
 }
 
 export function QueuePanel({
-  entries, onChange, dragging, onDropTracks, onPlay, onDragEntry, keepFlow, onKeepFlow, onSave, readOnly,
+  entries, onChange, dragging, onDropTracks, onPlay, onDragEntry, keepFlow, onKeepFlow, onSave, onDeleteFiles, readOnly,
 }: QueuePanelProps) {
   const tip = useTooltip();
   const [selection, setSelection] = useState<SelectionState>(emptySelection);
@@ -86,8 +91,12 @@ export function QueuePanel({
     setSelection(emptySelection);
   };
 
+  // A device's or a folder's file has no numeric id and is not in the collection.
+  const inCollection = [...new Set(entries.filter((e) => selected.has(e.id) && /^\d+$/.test(e.row.id)).map((e) => e.row.id))];
+
   const choose = (action: MenuAction) => {
     if (action === "remove") remove();
+    else if (action === "deleteFiles") onDeleteFiles(inCollection);
     else if (action === "unplayed") onChange((list) => markPlayed(list, selected, false));
     else onChange(clearPlayed);
   };
@@ -187,7 +196,7 @@ export function QueuePanel({
           type="button"
           className={styles.save}
           aria-pressed={keepFlow}
-          title={tip("Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.")}
+          title={tip("Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Each is in a key that mixes with the track before it. Tracks with a My Tag in common come first.")}
           onClick={onKeepFlow}
         >
           Keep this flow going
@@ -248,6 +257,8 @@ export function QueuePanel({
             { label: "Remove from queue", action: selected.size > 0 ? "remove" as const : null },
             { label: "Mark as unplayed", action: selectedPlayed ? "unplayed" as const : null },
             { label: "Clear played marks", action: anyPlayed ? "clearPlayed" as const : null },
+            SEPARATOR,
+            { label: "Remove from Collection and Delete File", action: inCollection.length > 0 && !readOnly ? "deleteFiles" as const : null },
           ]}
           onClose={() => setMenu(null)}
           onChoose={choose}

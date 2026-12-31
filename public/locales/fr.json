@@ -2098,7 +2098,7 @@
   "m3u": "m3u",
   "pls": "pls",
   "Keep this flow going": "Garder ce flow",
-  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Tracks with a My Tag in common come first.": "Garder ce flow : tant qu'un lecteur joue et que moins de 5 morceaux de la file d'attente n'ont pas été lus, 3 nouveaux morceaux de votre collection sont ajoutés. Ils correspondent aux 6 derniers morceaux de la file : même genre et à moins de 5 % de leur BPM moyen. Les morceaux ayant un My Tag en commun passent en premier.",
+  "Keep this flow going: while a player plays and fewer than 5 tracks in the queue are unplayed, 3 new ones are added from your collection. They fit the last 6 tracks in the queue: the same genre and within 5% of their average BPM. Each is in a key that mixes with the track before it. Tracks with a My Tag in common come first.": "Garder ce flow : tant qu'un lecteur joue et que moins de 5 morceaux de la file d'attente n'ont pas été lus, 3 nouveaux morceaux de votre collection sont ajoutés. Ils correspondent aux 6 derniers morceaux de la file : même genre et à moins de 5 % de leur BPM moyen. Chacun est dans une tonalité qui s'accorde avec le morceau précédent. Les morceaux ayant un My Tag en commun passent en premier.",
   "Keep this flow going found no other track that fits the end of the queue.": "Garder ce flow n'a trouvé aucun autre morceau qui corresponde à la fin de la file d'attente.",
   "Hide iTunes panel": "Masquer le panneau iTunes",
   "Leave the iTunes column out of Sync Manager.": "Retire la colonne iTunes de Sync Manager.",

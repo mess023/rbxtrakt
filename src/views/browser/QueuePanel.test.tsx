@@ -31,6 +31,7 @@ function render(extra: Partial<QueuePanelProps> = {}) {
     keepFlow: false,
     onKeepFlow: vi.fn(),
     onSave: vi.fn(),
+    onDeleteFiles: vi.fn(),
     readOnly: false,
     ...extra,
   };
@@ -91,6 +92,27 @@ describe("QueuePanel", () => {
     act(() => clear.click());
     const update = vi.mocked(props.onChange).mock.calls[0]![0];
     expect(update([...props.entries]).some((e) => e.played)).toBe(false);
+  });
+
+  it("hands the selected collection tracks over for deletion, each once, and leaves the queue to the shell", () => {
+    const track = (id: string, trackId: string): QueueEntry => ({ ...entry(id), row: { ...entry(id).row, id: trackId } });
+    const list = [track("a", "7"), track("b", "7"), track("c", "file:C:/loose.mp3")];
+    const item = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((b) => b.textContent === "Remove from Collection and Delete File")!;
+    const open = (at: number, ctrlKey = false) => {
+      act(() => { rows()[at]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, ctrlKey })); });
+      act(() => { rows()[at]!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+    };
+    const props = render({ entries: list });
+    // Not in the collection: nothing to remove it from.
+    open(2);
+    expect(item().disabled || item().getAttribute("aria-disabled") === "true").toBe(true);
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    open(0, true);
+    open(1, true);
+    act(() => item().click());
+    expect(props.onDeleteFiles).toHaveBeenCalledWith(["7"]);
+    expect(props.onChange).not.toHaveBeenCalled();
   });
 
   it("shuffles the unplayed rows, and only with two or more of them", () => {

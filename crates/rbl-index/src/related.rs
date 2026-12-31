@@ -8,7 +8,7 @@
 
 use std::cmp::Reverse;
 use std::collections::hash_map::RandomState;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasher;
 
 use crate::key::camelot_rank;
@@ -94,6 +94,52 @@ fn keys_go_together(a: u32, b: u32) -> bool {
     }
     // Same letter, one step round the wheel of twelve either way.
     (a & 1) == (b & 1) && ((a + 2) % 24 == b || (b + 2) % 24 == a)
+}
+
+/// Whether a track in `to` can be mixed after one in `from`, for the queue's
+/// "Keep this flow going". Both are wheel positions. Seen from `8A` (Am) those
+/// are: the same key; one step either way (`7A`, `9A`); two steps up (`10A`),
+/// the energy boost; the relative key (`8B`) and its neighbours (`7B`, `9B`);
+/// and the major or minor on the same root (`11B`, A major).
+///
+/// Wider than [`keys_go_together`], which is rekordbox's own rule. After a
+/// track without a key anything goes; a track without a key follows no key.
+fn keys_mix(from: u32, to: u32) -> bool {
+    if from == u32::MAX {
+        return true;
+    }
+    if to == u32::MAX {
+        return false;
+    }
+    let up = (to / 2 + 12 - from / 2) % 12;
+    match (from & 1, to & 1) {
+        (0, 1) => matches!(up, 0 | 1 | 3 | 11),
+        (1, 0) => matches!(up, 0 | 1 | 9 | 11),
+        _ => matches!(up, 0 | 1 | 2 | 11),
+    }
+}
+
+/// Extends `chain`, whose last track is in the key `from`, to `count` tracks
+/// of `found`, trying them in order and stepping back from a dead end. The
+/// longest chain met is left in `best`; true once it is `count` long.
+fn extend_chain(from: u32, found: &[(u32, Row)], count: usize, chain: &mut Vec<Row>, best: &mut Vec<Row>) -> bool {
+    if chain.len() > best.len() {
+        best.clone_from(chain);
+    }
+    if chain.len() >= count {
+        return true;
+    }
+    for &(key, row) in found {
+        if chain.contains(&row) || !keys_mix(from, key) {
+            continue;
+        }
+        chain.push(row);
+        if extend_chain(key, found, count, chain, best) {
+            return true;
+        }
+        chain.pop();
+    }
+    false
 }
 
 impl Library {
@@ -219,13 +265,42 @@ impl Library {
         fits.into_iter().map(|(_, _, row)| row).collect()
     }
 
+    /// At most `count` of the `ranked` rows, in an order in which each one's
+    /// key mixes with the key of the row before it (see [`keys_mix`]); the
+    /// first follows `last`. A higher ranked row goes first where the keys
+    /// leave a choice. With no chain of `count` rows it is the longest there
+    /// is. A row that `usable` refuses is left out.
+    ///
+    /// The search steps back from dead ends, so `count` has to stay small.
+    #[must_use]
+    pub fn flow_chain(&self, last: Option<Row>, ranked: &[Row], count: usize, usable: impl Fn(Row) -> bool) -> Vec<Row> {
+        let key_of = |row: Row| self.key.get(row as usize).map_or(u32::MAX, |&id| camelot_rank(self.keys.name(id)));
+        // No chain needs more than `count` rows of one key.
+        let mut taken: HashMap<u32, usize> = HashMap::new();
+        let mut found: Vec<(u32, Row)> = Vec::new();
+        for &row in ranked {
+            let key = key_of(row);
+            let of_key = taken.entry(key).or_insert(0);
+            if *of_key < count && usable(row) {
+                *of_key += 1;
+                found.push((key, row));
+            }
+        }
+        // Rows without a key only where nothing else is left. The sort is
+        // stable, so the ranking stands.
+        found.sort_by_key(|&(key, _)| key == u32::MAX);
+        let mut best = Vec::new();
+        extend_chain(last.map_or(u32::MAX, key_of), &found, count, &mut Vec::new(), &mut best);
+        best
+    }
+
     /// The tracks that came right after `track` in the history sessions,
     /// the most often first and, among equals, the one played that way
     /// most recently first. Sessions are in the histories' order, which is
     /// by date, so a later session is a later play.
     fn followed_in_history(&self, track: Row) -> Vec<Row> {
         let histories = self.histories();
-        let mut count: std::collections::HashMap<Row, (u32, usize)> = std::collections::HashMap::new();
+        let mut count: HashMap<Row, (u32, usize)> = HashMap::new();
         for (session, members) in histories.members.iter().enumerate() {
             for pair in members.windows(2) {
                 if pair[0] == track && pair[1] != track {
@@ -340,6 +415,58 @@ mod tests {
         set_track_my_tags(&mut bare, vec![(0, 7), (1, 7)]);
         assert_eq!(bare.flow_rows(&[0], &[]), vec![1]);
         assert_eq!(bare.flow_rows(&[], &[]).first(), None);
+    }
+
+    #[test]
+    fn a_key_mixes_into_its_neighbours_its_relatives_and_the_same_root() {
+        // Every wheel position a track may go on to, by its Camelot code.
+        let after = |from: &str| -> Vec<String> {
+            let mut codes = Vec::new();
+            for number in 1..=12 {
+                for letter in ['A', 'B'] {
+                    let code = format!("{number}{letter}");
+                    if keys_mix(camelot_rank(from), camelot_rank(&code)) {
+                        codes.push(code);
+                    }
+                }
+            }
+            codes
+        };
+        assert_eq!(after("8A"), ["7A", "7B", "8A", "8B", "9A", "9B", "10A", "11B"]);
+        assert_eq!(after("8B"), ["5A", "7A", "7B", "8A", "8B", "9A", "9B", "10B"]);
+        // Round the wheel, past 12 and below 1.
+        assert_eq!(after("12A"), ["1A", "1B", "2A", "3B", "11A", "11B", "12A", "12B"]);
+        assert_eq!(after("1B"), ["1A", "1B", "2A", "2B", "3B", "10A", "12A", "12B"]);
+        assert!(keys_mix(u32::MAX, camelot_rank("8A")));
+        assert!(!keys_mix(camelot_rank("8A"), u32::MAX));
+    }
+
+    #[test]
+    fn a_flow_chain_mixes_each_key_into_the_next_from_the_last_track_on() {
+        use crate::testing::{library_from, TestTrack};
+        let track = |id: u64, key: &'static str| TestTrack { id, key, ..TestTrack::default() };
+        let lib = library_from(&[
+            track(1, "8A"), // the last of the queue
+            track(2, "2B"),
+            track(3, "10A"),
+            track(4, "9A"),
+            track(5, ""),
+            track(6, "3B"),
+        ]);
+        let any = |_: Row| true;
+        // 2B and 3B are out of reach, so 10A comes first; then 9A, a step back.
+        assert_eq!(lib.flow_chain(Some(0), &[1, 2, 3, 4, 5], 2, any), vec![2, 3]);
+        // No third one: the longest chain there is.
+        assert_eq!(lib.flow_chain(Some(0), &[1, 2, 3, 4, 5], 3, any), vec![2, 3]);
+        // A file that is gone.
+        assert_eq!(lib.flow_chain(Some(0), &[1, 2, 3, 4, 5], 2, |row| row != 2), vec![3]);
+        // After a track without a key anything goes, one with a key first.
+        assert_eq!(lib.flow_chain(Some(4), &[4, 3, 2], 2, any), vec![3, 2]);
+        assert_eq!(lib.flow_chain(None, &[4], 1, any), vec![4]);
+
+        // 7A is ranked first and mixes after 8A, but nothing goes on from it.
+        let lib = library_from(&[track(1, "8A"), track(2, "7A"), track(3, "10A"), track(4, "12A"), track(5, "1A")]);
+        assert_eq!(lib.flow_chain(Some(0), &[1, 2, 3, 4], 3, any), vec![2, 3, 4]);
     }
 
     #[test]

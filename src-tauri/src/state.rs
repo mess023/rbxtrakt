@@ -1194,7 +1194,8 @@ impl AppState {
         }
         let master = self.location()?.master_db;
         // The id must still name the file that played, as `loaded_rows` checks.
-        if self.library()?.audio_path_of(track).is_none_or(|path| std::path::Path::new(path) != loaded) {
+        // Resolved as `deck_load` resolved it: a cloud copy has two paths.
+        if self.library()?.current_audio_path_of(track).is_none_or(|path| path != loaded) {
             return Ok(None);
         }
         // Saved before waiting for the gate, which a backup or an import

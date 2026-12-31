@@ -200,6 +200,50 @@ it("lets a double-clicked queue row be heard: deck 1 starts, the crossfader come
   }
 });
 
+it("deletes a queued track's file once confirmed: its deck stops at once and the next one plays", async () => {
+  let playingId: string | null = null;
+  const track = () => held.players.a?.track?.id ?? null;
+  const playing = () => playingId !== null && playingId === track();
+  const off = registerDeck("a", {
+    track, idle: () => track() === null, playing, error: () => null, togglePlay: () => { playingId = playing() ? null : track(); },
+  });
+  const confirm = vi.spyOn(backend, "confirm").mockResolvedValue(false);
+  const removed = vi.spyOn(backend.edits, "removeFromCollectionAndDeleteFiles")
+    .mockResolvedValue({ generation: 1, removed: 1, extra: [], deleted: ["C:/Fixture.mp3"], failed: [] });
+  const deleteFirst = () => {
+    act(() => { queueRow("100000").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })); });
+    act(() => { queueRow("100000").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+    act(() => {
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+        .find((item) => item.textContent === "Remove from Collection and Delete File")!.click();
+    });
+  };
+  try {
+    await mount({});
+    act(() => { queueRow("100000").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+    await settle();
+    await settle(150);
+    expect(playingId).toBe("100000");
+    // Not confirmed: nothing changes.
+    deleteFirst();
+    await settle();
+    expect(player("a").track?.id).toBe("100000");
+    expect(queueRow("100000")).toBeDefined();
+    expect(removed).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
+    deleteFirst();
+    await settle();
+    await settle(150);
+    expect(queueRow("100000")).toBeUndefined();
+    expect(removed).toHaveBeenCalledWith(["100000"]);
+    expect(player("a").track?.id).toBe("100001");
+    expect(playingId).toBe("100001");
+    expect(queueRow("100001").dataset.played).toBe("");
+  } finally {
+    off();
+  }
+});
+
 it("keeps the flow going: three fitting tracks whenever fewer than five are unplayed, while a deck plays", async () => {
   let made = 0;
   const flowTracks = vi.spyOn(backend, "flowTracks").mockImplementation((_seeds, _exclude, count) =>

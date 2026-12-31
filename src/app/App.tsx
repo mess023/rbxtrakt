@@ -89,7 +89,7 @@ import { RightRail } from "@/views/browser/RightRail";
 import { InfoSlot } from "@/views/info/InfoSlot";
 import { MyTagPanel } from "@/views/browser/MyTagPanel";
 import { QueuePanel } from "@/views/browser/QueuePanel";
-import { FLOW_ADD, flowSeeds, flowWanted, markPlayed, nextUnplayed, QUEUE_LIMIT, queueRows, type QueueEntry } from "@/lib/playQueue";
+import { addFlow, FLOW_ADD, flowSeeds, flowWanted, markPlayed, nextUnplayed, QUEUE_LIMIT, queueRows, withoutTracks, type QueueEntry } from "@/lib/playQueue";
 import { PAGE_SIZE } from "@/lib/rowCache";
 import { columnContextFor, useColumns, type ColumnContext } from "@/store/useColumns";
 import { useAutomix, type AutomixLoad } from "@/store/useAutomix";
@@ -1925,11 +1925,12 @@ function AppBody() {
   /**
    * Play queue at the end of deck 1's track: the first unplayed entry, and
    * past any that will not load, unless something else was loaded meanwhile.
-   * An empty or played-out queue lets the deck stop.
+   * An empty or played-out queue lets the deck stop. `from` is another queue
+   * than the one of this render, and the entry to start with.
    */
-  const playNextInQueue = useEventCallback(async (play = true) => {
-    let pending = queue;
-    for (let next = nextUnplayed(pending); next; next = nextUnplayed(pending)) {
+  const playNextInQueue = useEventCallback(async (play = true, from?: { left: QueueEntry[]; next: QueueEntry | null }) => {
+    let pending = from?.left ?? queue;
+    for (let next = from ? from.next : nextUnplayed(pending); next; next = nextUnplayed(pending)) {
       pending = markPlayed(pending, [next.id]);
       const before = loadRequest.current.a;
       if (await playFromQueue(next, play)) return;
@@ -2012,17 +2013,24 @@ function AppBody() {
    * unplayed, tracks that fit the end of the queue are added to it. An empty
    * queue goes on from what the decks hold. Each change to the queue asks
    * again, so a search that found nothing is repeated at the next track.
+   *
+   * Each track goes with the one before it in key, so the last one asked for
+   * counts: of an empty queue that is the track that plays.
    */
   const [anyPlaying, setAnyPlaying] = useState(false);
   const flowSearching = useRef(false);
+  // Deleted from the queue: still in the collection until that job has run.
+  const deletedTracks = useRef(new Set<string>());
   const addToFlow = useEventCallback(async () => {
     if (flowSearching.current) return;
     flowSearching.current = true;
     const loaded = [playerTrack, playerTrackB].flatMap((row) => row?.id ?? []);
+    if (deckControls("a")?.playing() === true && deckControls("b")?.playing() !== true) loaded.reverse();
+    const after = queue.at(-1)?.row.id;
     try {
       const rows = await (await getBackend()).flowTracks(
         queue.length > 0 ? flowSeeds(queue) : loaded,
-        [...queue.map((entry) => entry.row.id), ...loaded],
+        [...queue.map((entry) => entry.row.id), ...loaded, ...deletedTracks.current],
         FLOW_ADD,
       );
       flowSearching.current = false;
@@ -2030,8 +2038,7 @@ function AppBody() {
         refuse(t("Keep this flow going found no other track that fits the end of the queue."));
         return;
       }
-      // One queued by hand while the search ran is not added a second time.
-      setQueue((list) => queueRows(list, rows.filter((row) => !list.some((entry) => entry.row.id === row.id)), list.length));
+      setQueue((list) => addFlow(list, rows, after));
     } catch (error) {
       flowSearching.current = false;
       refuse(error instanceof Error ? error.message : t("Those tracks could not be added to the queue."));
@@ -2603,8 +2610,9 @@ function AppBody() {
   // for good. Other tracks in the collection that use one of those files go
   // with them. Asked on its own, in its own words, because nothing brings a
   // file back; `removeFromCollection` above is left exactly as it was.
+  // `confirmed` runs once the user has said yes, before anything is removed.
   const removeFromCollectionAndDeleteFiles = useCallback(
-    async (ids: readonly string[]): Promise<boolean> => {
+    async (ids: readonly string[], confirmed?: () => void): Promise<boolean> => {
       if (ids.length === 0) return false;
       const backend = await getBackend();
       const title = t("Remove from Collection and Delete File");
@@ -2614,6 +2622,7 @@ function AppBody() {
       const sharing = await backend.edits.tracksSharingFiles([...ids]).catch(() => null);
       const sure = await backend.confirm(removalQuestion(ids.length, sharing), { yes: t("Delete"), no: t("Cancel"), title });
       if (!sure) return false;
+      confirmed?.();
       jobs.add({
         label: t("Removing {count} from the collection and deleting the files", { count: ids.length }),
         total: ids.length,
@@ -2657,6 +2666,35 @@ function AppBody() {
     },
     [jobs, report, t, refreshPlaylistTree],
   );
+
+  /**
+   * The same from the queue: the tracks leave it, and a player that holds one
+   * is emptied, which stops it at once. When that leaves no player playing,
+   * the next track of the queue starts on PLAYER 1, as a double-click starts it.
+   */
+  const dropDeletedTracks = useEventCallback((ids: readonly string[]) => {
+    const gone = new Set(ids);
+    for (const id of ids) deletedTracks.current.add(id);
+    const decks = [
+      { deck: "a" as const, track: playerTrack },
+      { deck: "b" as const, track: playerTrackB },
+    ].map((held) => ({ ...held, playing: deckControls(held.deck)?.playing() === true, gone: held.track !== null && gone.has(held.track.id) }));
+    const stopped = decks.find((held) => held.gone && held.playing);
+    const goOn = withoutTracks(queue, gone, stopped?.track?.id ?? null);
+    setQueue((list) => withoutTracks(list, gone, null).left);
+    for (const held of decks) if (held.gone) deckLoaders[held.deck](null);
+    if (stopped === undefined) return;
+    const still = decks.find((held) => held.playing && !held.gone);
+    if (still === undefined) {
+      if (deckCount(layout) > 0) void playNextInQueue(true, goOn);
+    } else if (automix) {
+      // Halfway a mix: the one that stays is heard in full.
+      void getBackend().then((backend) => backend.setCrossfade(still.deck === "b" ? 1 : 0)).catch(() => undefined);
+    }
+  });
+  const deleteQueuedFiles = useCallback((ids: readonly string[]) => {
+    void removeFromCollectionAndDeleteFiles(ids, () => dropDeletedTracks(ids));
+  }, [removeFromCollectionAndDeleteFiles, dropDeletedTracks]);
 
   // A missing track's menu [OBS rekordbox 7.2.14, issue #201]. Auto
   // Relocate searches the enabled folders in Preferences (Music, Movies
@@ -4635,6 +4673,7 @@ function AppBody() {
               keepFlow={keepFlow}
               onKeepFlow={() => setKeepFlow((on) => !on)}
               onSave={saveQueueAsPlaylist}
+              onDeleteFiles={deleteQueuedFiles}
               readOnly={readOnly}
             />
           </InfoSlot>

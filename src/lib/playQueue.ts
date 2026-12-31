@@ -43,14 +43,25 @@ export const FLOW_ADD = 3;
 /** that fit this many tracks at the end of the queue. */
 const FLOW_SEEDS = 6;
 
-/** Whether Keep this flow going has to add tracks. */
+/** Whether Keep this flow going has to add tracks, and there is room for them. */
 export function flowWanted(entries: readonly QueueEntry[]): boolean {
-  return entries.filter((entry) => !entry.played).length < FLOW_BELOW;
+  return entries.length < QUEUE_LIMIT && entries.filter((entry) => !entry.played).length < FLOW_BELOW;
 }
 
 /** The ids of the tracks the next ones have to fit: the last of the queue, played or not. */
 export function flowSeeds(entries: readonly QueueEntry[]): string[] {
   return entries.slice(-FLOW_SEEDS).map((entry) => entry.row.id);
+}
+
+/**
+ * The queue with `rows`, found by Keep this flow going, at its end. They
+ * follow the track `after` in key, and each other. If the queue has another
+ * last track by now, or one of them was queued by hand, they no longer do: then
+ * it is the queue as it was, as a new list, which has the shell look again.
+ */
+export function addFlow(entries: readonly QueueEntry[], rows: readonly RowDto[], after: string | undefined): QueueEntry[] {
+  const fits = entries.at(-1)?.row.id === after && !rows.some((row) => entries.some((entry) => entry.row.id === row.id));
+  return fits ? queueRows(entries, rows, entries.length) : [...entries];
 }
 
 /**
@@ -97,6 +108,20 @@ export function shuffleUnplayed(entries: readonly QueueEntry[], random: () => nu
 
 export function removeEntries(entries: readonly QueueEntry[], ids: ReadonlySet<string>): QueueEntry[] {
   return entries.filter((entry) => !ids.has(entry.id));
+}
+
+/**
+ * The queue without the tracks in `gone`, and the entry to go on with in place
+ * of the track `playing`, one of them: the first unplayed one below its row,
+ * or else the first unplayed one there is.
+ */
+export function withoutTracks(
+  entries: readonly QueueEntry[], gone: ReadonlySet<string>, playing: string | null,
+): { left: QueueEntry[]; next: QueueEntry | null } {
+  const stays = (entry: QueueEntry) => !gone.has(entry.row.id);
+  const left = entries.filter(stays);
+  const at = entries.map((entry) => entry.row.id).lastIndexOf(playing ?? "");
+  return { left, next: nextUnplayed(entries.slice(at + 1).filter(stays)) ?? nextUnplayed(left) };
 }
 
 /**

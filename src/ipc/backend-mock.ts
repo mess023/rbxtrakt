@@ -2762,7 +2762,7 @@ export function createMockBackend(options: MockOptions = {}): Backend {
     trackRatings: (tracks) => wait(tracks.map((track) => all.find((row) => row.id === track)?.rating ?? null)),
 
     // Genre and average BPM as the backend compares them; the mock's rows
-    // carry no My Tags to compare.
+    // carry no My Tags to compare, and it does not look at their keys.
     flowTracks: (seeds, exclude, count) => {
       const from = all.filter((row) => seeds.includes(row.id));
       const bpms = from.map((row) => row.bpmX100).filter((bpm) => bpm > 0);
